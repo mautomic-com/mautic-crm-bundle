@@ -10,12 +10,16 @@
         "deals",
         "pipeline"
     ],
+    "homepage": "https://github.com/mautomic-com/mautic-crm-bundle",
+    "support": {
+        "issues": "https://github.com/mautomic-com/mautic-crm-bundle/issues",
+        "source": "https://github.com/mautomic-com/mautic-crm-bundle"
+    },
     "extra": {
         "install-directory-name": "MautomicCrmBundle"
     },
-    "minimum-stability": "dev",
     "require": {
-        "mautic/core-lib": "^7.0"
+        "mautic/core-lib": "^7.2"
     },
     "autoload": {
         "psr-4": {
