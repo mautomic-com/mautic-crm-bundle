@@ -86,21 +86,25 @@ In production, these commands should be scheduled via cron (typically every 1-5 
 
 ## Requirements
 
-- Mautic 7.0+
+- Mautic 7.2+ (tested on 7.3)
 - PHP 8.2+
 
 ## Installation
 
 ### Via Composer (recommended)
 
+Run in the root of a Composer-based Mautic installation:
+
 ```bash
-composer require mautomic/mautic-crm-bundle
+composer require mautomic/mautic-crm-bundle:^1.0@beta
 php bin/console mautic:plugins:reload
 ```
 
+Releases are still tagged as beta, so the `@beta` flag is needed until a stable 1.0.0 is out.
+
 ### Manual
 
-1. Download and extract to `plugins/MautomicCrmBundle/`
+1. Download a release from [GitHub Releases](https://github.com/mautomic-com/mautic-crm-bundle/releases) and extract it to `plugins/MautomicCrmBundle/`
 2. Run `php bin/console mautic:plugins:reload`
 3. Clear cache: `php bin/console cache:clear`
 

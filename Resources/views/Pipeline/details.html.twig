@@ -68,53 +68,50 @@
                       {% endif %}
 
                       {% if boardData is defined and boardData|length > 0 %}
-                          <div id="pipeline-board" style="display: flex; overflow-x: auto; gap: 10px; padding-bottom: 10px;">
+                          <div id="pipeline-board" class="crm-board">
                               {% for stageId, column in boardData %}
-                                  <div class="board-column" data-stage-id="{{ stageId }}" style="min-width: 250px; max-width: 300px; flex: 0 0 270px;">
-                                      <div class="panel" style="margin-bottom: 0; height: 100%;">
-                                          <div class="panel-heading{% if column.stage.type == 'won' %} bg-success{% elseif column.stage.type == 'lost' %} bg-danger{% endif %}" style="padding: 8px 12px;">
-                                              <h5 style="margin: 0; font-weight: bold;{% if column.stage.type == 'won' or column.stage.type == 'lost' %} color: #fff;{% endif %}">
-                                                  {{ column.stage.name }}
-                                              </h5>
-                                              <small{% if column.stage.type == 'won' or column.stage.type == 'lost' %} style="color: #fff;"{% endif %}>
-                                                  {{ 'mautomic_crm.pipeline.board.deals_count'|trans({'%count%': column.count}) }}
-                                                  {% if column.totalAmount > 0 %}
-                                                      &middot; {{ 'mautomic_crm.pipeline.board.total_amount'|trans({'%amount%': column.totalAmount|number_format(2)}) }}
-                                                  {% endif %}
-                                              </small>
-                                          </div>
-                                          <div class="panel-body board-drop-zone" data-stage-id="{{ stageId }}" style="padding: 8px; min-height: 60px; max-height: 500px; overflow-y: auto;">
-                                              {% if column.deals|length > 0 %}
-                                                  {% for deal in column.deals %}
-                                                      <div class="panel board-deal-card" draggable="true" data-deal-id="{{ deal.id }}" style="margin-bottom: 8px; border: 1px solid #ddd; cursor: grab;">
-                                                          <div class="panel-body" style="padding: 10px;">
-                                                              <a href="{{ path('mautic_mautomic_crm_deal_action', {'objectAction': 'view', 'objectId': deal.id}) }}" style="font-weight: bold;">
-                                                                  {{ deal.name }}
-                                                              </a>
-                                                              {% if deal.amount %}
-                                                                  <div style="margin-top: 4px;">
-                                                                      <span class="label label-default">{{ deal.amount|number_format(2) }}{% if deal.currency %} {{ deal.currency }}{% endif %}</span>
-                                                                  </div>
-                                                              {% endif %}
-                                                              {% if deal.contact %}
-                                                                  <div style="margin-top: 4px; font-size: 12px; color: #777;">
-                                                                      <i class="fa fa-user"></i> {{ deal.contact.name ?? deal.contact.email ?? 'Contact #' ~ deal.contact.id }}
-                                                                  </div>
-                                                              {% endif %}
-                                                              {% if deal.owner %}
-                                                                  <div style="margin-top: 4px; font-size: 12px; color: #777;">
-                                                                      <i class="fa fa-briefcase"></i> {{ deal.owner.firstName[:1] ~ deal.owner.lastName[:1] }}
-                                                                  </div>
-                                                              {% endif %}
-                                                          </div>
-                                                      </div>
-                                                  {% endfor %}
-                                              {% else %}
-                                                  <p class="text-muted text-center board-empty-message" style="margin: 20px 0;">
-                                                      {{ 'mautomic_crm.pipeline.board.no_deals'|trans }}
-                                                  </p>
+                                  <div class="board-column crm-board__column{% if column.stage.type in ['won', 'lost'] %} crm-board__column--{{ column.stage.type }}{% endif %}" data-stage-id="{{ stageId }}">
+                                      <div class="crm-board__header">
+                                          <h5 class="crm-board__title">{{ column.stage.name }}</h5>
+                                          <div class="crm-board__meta">
+                                              {{ 'mautomic_crm.pipeline.board.deals_count'|trans({'%count%': column.count}) }}
+                                              {% if column.totalAmount > 0 %}
+                                                  &middot; {{ 'mautomic_crm.pipeline.board.total_amount'|trans({'%amount%': column.totalAmount|number_format(2)}) }}
                                               {% endif %}
                                           </div>
+                                      </div>
+                                      <div class="board-drop-zone crm-board__cards" data-stage-id="{{ stageId }}">
+                                          {% if column.deals|length > 0 %}
+                                              {% for deal in column.deals %}
+                                                  <div class="board-deal-card crm-board__card" draggable="true" data-deal-id="{{ deal.id }}">
+                                                      <a class="crm-board__card-title" href="{{ path('mautic_mautomic_crm_deal_action', {'objectAction': 'view', 'objectId': deal.id}) }}">
+                                                          {{ deal.name }}
+                                                      </a>
+                                                      {% if deal.amount %}
+                                                          <div class="crm-board__card-amount">
+                                                              {{ deal.amount|number_format(2) }}{% if deal.currency %} {{ deal.currency }}{% endif %}
+                                                          </div>
+                                                      {% endif %}
+                                                      {% if deal.contact %}
+                                                          <div class="crm-board__card-meta">
+                                                              <i class="ri-user-line" aria-hidden="true"></i>
+                                                              {# "?:" also skips an empty name; the parentheses keep the ID in the last fallback only. #}
+                                                              {{ deal.contact.name ?: deal.contact.email ?: ('Contact #' ~ deal.contact.id) }}
+                                                          </div>
+                                                      {% endif %}
+                                                      {% if deal.owner %}
+                                                          <div class="crm-board__card-meta">
+                                                              <i class="ri-briefcase-line" aria-hidden="true"></i>
+                                                              {{ deal.owner.firstName[:1] ~ deal.owner.lastName[:1] }}
+                                                          </div>
+                                                      {% endif %}
+                                                  </div>
+                                              {% endfor %}
+                                          {% else %}
+                                              <p class="board-empty-message crm-board__empty">
+                                                  {{ 'mautomic_crm.pipeline.board.no_deals'|trans }}
+                                              </p>
+                                          {% endif %}
                                       </div>
                                   </div>
                               {% endfor %}
@@ -157,20 +154,111 @@
       </div>
   </div>
 
+  {#
+    Board styles use Mautic's design tokens only (with fallbacks for older
+    versions), so the board follows whatever theme is active: core light/dark
+    or a custom skin that overrides the tokens. No hard-coded colours here.
+  #}
   <style>
+      .crm-board {
+          display: flex;
+          gap: 12px;
+          overflow-x: auto;
+          padding-bottom: 12px;
+          align-items: flex-start;
+      }
+      .crm-board__column {
+          flex: 0 0 272px;
+          min-width: 250px;
+          max-width: 300px;
+          display: flex;
+          flex-direction: column;
+          background: var(--layer-01, #f4f4f4);
+          border: 1px solid var(--border-subtle-01, #e0e0e0);
+          border-radius: var(--border-radius-lg, 8px);
+      }
+      .crm-board__column--won {
+          box-shadow: inset 0 3px 0 var(--support-success, #24a148);
+      }
+      .crm-board__column--lost {
+          box-shadow: inset 0 3px 0 var(--support-error, #da1e28);
+      }
+      .crm-board__header {
+          padding: 12px 12px 6px;
+      }
+      .crm-board__title {
+          margin: 0;
+          color: var(--text-primary, #161616);
+          font-size: 13px;
+          font-weight: 600;
+      }
+      .crm-board__meta {
+          margin-top: 2px;
+          color: var(--text-secondary, #525252);
+          font-size: 12px;
+      }
+      .crm-board__cards {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          min-height: 60px;
+          max-height: 520px;
+          padding: 6px 8px 10px;
+          overflow-y: auto;
+          border: 2px dashed transparent;
+          border-radius: var(--border-radius-lg, 8px);
+      }
+      .crm-board__card {
+          padding: 10px 12px;
+          background: var(--layer-02, #ffffff);
+          border: 1px solid var(--border-subtle-01, #e0e0e0);
+          border-radius: var(--border-radius-md, 6px);
+          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+          cursor: grab;
+          transition: opacity 0.2s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      .crm-board__card:hover {
+          border-color: var(--border-strong-01, #8d8d8d);
+          box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.1);
+      }
+      .crm-board__card-title {
+          display: block;
+          color: var(--text-primary, #161616);
+          font-weight: 600;
+          line-height: 1.35;
+      }
+      .crm-board__card-title:hover {
+          color: var(--link-primary, #0f62fe);
+      }
+      .crm-board__card-amount {
+          margin-top: 4px;
+          color: var(--text-primary, #161616);
+          font-size: 13px;
+          font-variant-numeric: tabular-nums;
+      }
+      .crm-board__card-meta {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          margin-top: 4px;
+          color: var(--text-secondary, #525252);
+          font-size: 12px;
+      }
+      .crm-board__empty {
+          margin: 20px 0;
+          color: var(--text-helper, #6f6f6f);
+          font-size: 13px;
+          text-align: center;
+      }
       .board-deal-card.dragging {
           opacity: 0.4;
       }
       .board-drop-zone.drag-over {
-          background-color: #e8f4fd;
-          border: 2px dashed #4a90d9;
-          border-radius: 4px;
-      }
-      .board-deal-card {
-          transition: opacity 0.2s ease;
+          background-color: var(--layer-hover-01, #e8e8e8);
+          border-color: var(--border-interactive, #0f62fe);
       }
       .board-deal-card.drag-error {
-          border-color: #d9534f !important;
+          border-color: var(--support-error, #da1e28) !important;
           animation: shake 0.3s ease;
       }
       @keyframes shake {
