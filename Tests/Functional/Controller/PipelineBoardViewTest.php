@@ -54,8 +54,8 @@ class PipelineBoardViewTest extends MauticMysqlTestCase
         $content = $this->client->getResponse()->getContent();
 
         $this->assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
-        $this->assertStringContainsString('bg-success', $content);
-        $this->assertStringContainsString('bg-danger', $content);
+        $this->assertStringContainsString('crm-board__column--won', $content);
+        $this->assertStringContainsString('crm-board__column--lost', $content);
     }
 
     public function testBoardShowsDealAmountAndContact(): void
@@ -87,6 +87,9 @@ class PipelineBoardViewTest extends MauticMysqlTestCase
         $this->assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
         $this->assertStringContainsString('15,000.00', $content);
         $this->assertStringContainsString('Contact Deal', $content);
+        $this->assertStringContainsString('Jane Doe', $content);
+        // Regression: the contact ID used to be appended to the name ("Jane Doe12").
+        $this->assertDoesNotMatchRegularExpression('/Jane Doe\s*'.$contact->getId().'\b/', $content);
     }
 
     public function testEmptyBoardShowsNoDealsMessage(): void
