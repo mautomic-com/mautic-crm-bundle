@@ -13,6 +13,7 @@ use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
+use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use MauticPlugin\MautomicCrmBundle\Entity\StageRepository;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
@@ -37,19 +38,6 @@ class DealModelStageResetTest extends TestCase
         $this->dealRepository  = $this->createMock(DealRepository::class);
 
         $em = $this->createMock(EntityManagerInterface::class);
-        $em->method('getRepository')
-            ->willReturnCallback(function (string $class) {
-                if (Stage::class === $class) {
-                    return $this->stageRepository;
-                }
-
-                if (Deal::class === $class) {
-                    return $this->dealRepository;
-                }
-
-                return $this->createMock(\Doctrine\ORM\EntityRepository::class);
-            });
-
         $em->method('getClassMetadata')
             ->willReturn($this->createConfiguredMock(\Doctrine\ORM\Mapping\ClassMetadata::class, [
                 'getIdentifierValues' => [1],
@@ -74,6 +62,11 @@ class DealModelStageResetTest extends TestCase
             $userHelper,
             $logger,
             $coreParametersHelper,
+        );
+        $this->model->autowireDealModel(
+            $this->dealRepository,
+            $this->createMock(PipelineRepository::class),
+            $this->stageRepository,
         );
     }
 

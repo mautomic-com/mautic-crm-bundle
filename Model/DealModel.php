@@ -8,6 +8,7 @@ use Mautic\CoreBundle\Model\FormModel;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
+use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use MauticPlugin\MautomicCrmBundle\Entity\StageRepository;
 use MauticPlugin\MautomicCrmBundle\Event\DealEvent;
@@ -16,12 +17,30 @@ use MauticPlugin\MautomicCrmBundle\MautomicCrmEvents;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Contracts\EventDispatcher\Event;
+use Symfony\Contracts\Service\Attribute\Required;
 
 /**
  * @extends FormModel<Deal>
  */
 class DealModel extends FormModel
 {
+    private DealRepository $dealRepository;
+
+    private PipelineRepository $pipelineRepository;
+
+    private StageRepository $stageRepository;
+
+    #[Required]
+    public function autowireDealModel(
+        DealRepository $dealRepository,
+        PipelineRepository $pipelineRepository,
+        StageRepository $stageRepository,
+    ): void {
+        $this->dealRepository = $dealRepository;
+        $this->pipelineRepository = $pipelineRepository;
+        $this->stageRepository = $stageRepository;
+    }
+
     public function getActionRouteBase(): string
     {
         return 'mautomic_crm_deal';
@@ -34,7 +53,7 @@ class DealModel extends FormModel
 
     public function getRepository(): DealRepository
     {
-        return $this->em->getRepository(Deal::class);
+        return $this->dealRepository;
     }
 
     public function getEntity($id = null): ?Deal
@@ -45,7 +64,7 @@ class DealModel extends FormModel
             $deal->setOwner($this->userHelper->getUser());
             $deal->setCloseDate(new \DateTime('today'));
 
-            $defaultPipeline = $this->em->getRepository(Pipeline::class)
+            $defaultPipeline = $this->pipelineRepository
                 ->createQueryBuilder('p')
                 ->where('p.isPublished = :published')
                 ->setParameter('published', true)
@@ -71,7 +90,7 @@ class DealModel extends FormModel
 
     public function getStageRepository(): StageRepository
     {
-        return $this->em->getRepository(Stage::class);
+        return $this->stageRepository;
     }
 
     /**
@@ -134,7 +153,7 @@ class DealModel extends FormModel
         }
 
         if ($this->dispatcher->hasListeners($name)) {
-            if (empty($event)) {
+            if (!$event instanceof Event) {
                 $event = new DealEvent($entity, $isNew);
                 $event->setEntityManager($this->em);
             }

@@ -73,7 +73,7 @@ class CrmNavigationCest
         $I->waitForPageLoad();
         $I->hideDebugToolbar();
 
-        $I->see('CRM Dashboard', 'h1.page-header-title');
+        $I->see('Sales Dashboard', 'h1.page-header-title');
         $I->takeNamedScreenshot('nav_dashboard');
     }
 
@@ -85,7 +85,9 @@ class CrmNavigationCest
         $I->waitForPageLoad();
         $I->hideDebugToolbar();
 
-        $I->see('Deal Fields', 'h1.page-header-title');
+        // Deal Fields is a tab of the CRM Settings page
+        $I->see('CRM Settings', 'h1.page-header-title');
+        $I->see('Deal Fields');
         $I->takeNamedScreenshot('nav_deal_fields');
     }
 

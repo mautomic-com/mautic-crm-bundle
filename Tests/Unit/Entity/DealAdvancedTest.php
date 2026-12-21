@@ -108,7 +108,7 @@ class DealAdvancedTest extends TestCase
             ->setCurrency('EUR')
             ->setDescription('Desc');
 
-        $this->assertInstanceOf(Deal::class, $result);
+        $this->assertSame($this->deal, $result);
         $this->assertSame('Fluent Deal', $this->deal->getName());
         $this->assertSame('100.50', $this->deal->getAmount());
         $this->assertSame('EUR', $this->deal->getCurrency());

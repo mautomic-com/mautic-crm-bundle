@@ -20,6 +20,7 @@ use MauticPlugin\MautomicCrmBundle\EventListener\CampaignSubscriber;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 class CampaignSubscriberTest extends TestCase
 {
@@ -50,15 +51,16 @@ class CampaignSubscriberTest extends TestCase
 
     public function testOnCampaignBuildRegistersCreateDealAction(): void
     {
-        $event = $this->createMock(CampaignBuilderEvent::class);
+        $translator = $this->createMock(TranslatorInterface::class);
+        $translator->method('trans')->willReturnArgument(0);
 
-        $event->expects($this->never())->method('addDecision');
-
-        $event->expects($this->once())
-            ->method('addAction')
-            ->with('deal.create', $this->isType('array'));
+        $event = new CampaignBuilderEvent($translator);
 
         $this->subscriber->onCampaignBuild($event);
+
+        $this->assertSame([], $event->getDecisions());
+        $this->assertArrayHasKey('deal.create', $event->getActions());
+        $this->assertIsArray($event->getActions()['deal.create']);
     }
 
     public function testOnCampaignCreateDealIgnoresWrongContext(): void

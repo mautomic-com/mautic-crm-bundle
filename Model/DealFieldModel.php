@@ -11,12 +11,22 @@ use MauticPlugin\MautomicCrmBundle\Form\Type\DealFieldType;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Contracts\EventDispatcher\Event;
+use Symfony\Contracts\Service\Attribute\Required;
 
 /**
  * @extends FormModel<DealField>
  */
 class DealFieldModel extends FormModel
 {
+    private DealFieldRepository $dealFieldRepository;
+
+    #[Required]
+    public function autowireDealFieldModel(
+        DealFieldRepository $dealFieldRepository,
+    ): void {
+        $this->dealFieldRepository = $dealFieldRepository;
+    }
+
     public function getActionRouteBase(): string
     {
         return 'mautomic_crm_deal_field';
@@ -29,7 +39,7 @@ class DealFieldModel extends FormModel
 
     public function getRepository(): DealFieldRepository
     {
-        return $this->em->getRepository(DealField::class);
+        return $this->dealFieldRepository;
     }
 
     public function getEntity($id = null): ?DealField

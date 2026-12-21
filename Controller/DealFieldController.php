@@ -47,34 +47,22 @@ class DealFieldController extends AbstractStandardFormController
         return parent::indexStandard($request, $page);
     }
 
-    /**
-     * @return JsonResponse|Response
-     */
-    public function newAction(Request $request)
+    public function newAction(Request $request): JsonResponse|Response
     {
         return parent::newStandard($request);
     }
 
-    /**
-     * @return JsonResponse|Response
-     */
-    public function editAction(Request $request, int|string $objectId, bool $ignorePost = false)
+    public function editAction(Request $request, int|string $objectId, bool $ignorePost = false): JsonResponse|Response
     {
         return parent::editStandard($request, $objectId, $ignorePost);
     }
 
-    /**
-     * @return JsonResponse|RedirectResponse
-     */
-    public function deleteAction(Request $request, int|string $objectId)
+    public function deleteAction(Request $request, int|string $objectId): JsonResponse|RedirectResponse
     {
         return parent::deleteStandard($request, $objectId);
     }
 
-    /**
-     * @return JsonResponse|RedirectResponse
-     */
-    public function batchDeleteAction(Request $request)
+    public function batchDeleteAction(Request $request): JsonResponse|RedirectResponse
     {
         return parent::batchDeleteStandard($request);
     }

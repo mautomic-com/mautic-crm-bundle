@@ -12,7 +12,7 @@ $kernel = new AppKernel('prod', false);
 $kernel->boot();
 
 $container = $kernel->getContainer();
-$em        = $container->get('doctrine.orm.entity_manager');
+$em        = $container->get('doctrine.orm.entity_manager'); // @phpstan-ignore mautic.noContainerGet (the prod container has no public typed alias for the entity manager)
 
 echo "Seeding preview data...\n";
 
@@ -45,7 +45,7 @@ $companyData = [
     ['companyname' => 'Nordic Solutions', 'companyemail' => 'contact@nordic.example.se', 'companycity' => 'Stockholm', 'companycountry' => 'Sweden'],
 ];
 
-$companyModel = $container->get('mautic.lead.model.company');
+$companyModel = $container->get(Mautic\LeadBundle\Model\CompanyModel::class);
 foreach ($companyData as $cd) {
     $company = new Mautic\LeadBundle\Entity\Company();
     foreach ($cd as $field => $value) {
@@ -73,7 +73,7 @@ $contactData = [
     ['firstname' => 'Monika',  'lastname' => 'Kozłowska',  'email' => 'monika.k@acme.example.com'],
 ];
 
-$leadModel = $container->get('mautic.lead.model.lead');
+$leadModel = $container->get(Mautic\LeadBundle\Model\LeadModel::class);
 foreach ($contactData as $i => $cd) {
     $lead = new Mautic\LeadBundle\Entity\Lead();
     $lead->setOwner($adminUser);
@@ -92,7 +92,7 @@ foreach ($contactData as $i => $cd) {
 
 echo "  Creating pipelines and stages...\n";
 
-$pipelineModel = $container->get('mautic.mautomic_crm.model.pipeline');
+$pipelineModel = $container->get(MauticPlugin\MautomicCrmBundle\Model\PipelineModel::class);
 
 // Pipeline 1: Enterprise Sales
 $p1 = new MauticPlugin\MautomicCrmBundle\Entity\Pipeline();
@@ -164,7 +164,7 @@ usort($p2StageEntities, fn ($a, $b) => $a->getOrder() <=> $b->getOrder());
 
 echo "  Creating deals...\n";
 
-$dealModel = $container->get('mautic.mautomic_crm.model.deal');
+$dealModel = $container->get(MauticPlugin\MautomicCrmBundle\Model\DealModel::class);
 
 $dealData = [
     // Enterprise pipeline deals
@@ -216,7 +216,7 @@ foreach ($dealData as $dd) {
 
 echo "  Creating tasks...\n";
 
-$taskModel = $container->get('mautic.mautomic_crm.model.task');
+$taskModel = $container->get(MauticPlugin\MautomicCrmBundle\Model\TaskModel::class);
 
 $taskData = [
     ['title' => 'Send proposal to Acme',           'deal' => 0, 'contact' => 0, 'status' => 'open',      'priority' => 'high',   'due' => '+2 days'],
@@ -252,7 +252,7 @@ foreach ($taskData as $td) {
 
 echo "  Creating notes...\n";
 
-$noteModel = $container->get('mautic.mautomic_crm.model.note');
+$noteModel = $container->get(MauticPlugin\MautomicCrmBundle\Model\NoteModel::class);
 
 $noteData = [
     ['text' => 'Initial call went well. Decision maker is the CTO. Budget confirmed for Q2.',    'type' => 'call',    'deal' => 0, 'contact' => 0],

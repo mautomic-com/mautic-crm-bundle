@@ -48,10 +48,21 @@ class DealFieldValueRepository extends CommonRepository
      */
     public function saveValues(Deal $deal, array $fieldValues): void
     {
-        $fieldRepo = $this->_em->getRepository(DealField::class);
+        if ([] === $fieldValues) {
+            return;
+        }
+
+        /** @var array<string, DealField> $fieldsByAlias */
+        $fieldsByAlias = $this->_em->createQueryBuilder()
+            ->select('df')
+            ->from(DealField::class, 'df', 'df.alias')
+            ->where('df.alias IN (:aliases)')
+            ->setParameter('aliases', array_map('strval', array_keys($fieldValues)))
+            ->getQuery()
+            ->getResult();
 
         foreach ($fieldValues as $alias => $value) {
-            $field = $fieldRepo->findOneBy(['alias' => $alias]);
+            $field = $fieldsByAlias[$alias] ?? null;
             if (null === $field) {
                 continue;
             }
