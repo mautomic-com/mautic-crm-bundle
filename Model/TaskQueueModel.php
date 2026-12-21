@@ -9,15 +9,34 @@ use MauticPlugin\MautomicCrmBundle\Entity\TaskQueue;
 use MauticPlugin\MautomicCrmBundle\Entity\TaskQueueItem;
 use MauticPlugin\MautomicCrmBundle\Entity\TaskQueueItemRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\TaskQueueRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\TaskRepository;
 use MauticPlugin\MautomicCrmBundle\Form\Type\TaskQueueType;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Contracts\Service\Attribute\Required;
 
 /**
  * @extends FormModel<TaskQueue>
  */
 class TaskQueueModel extends FormModel
 {
+    private TaskQueueRepository $taskQueueRepository;
+
+    private TaskQueueItemRepository $taskQueueItemRepository;
+
+    private TaskRepository $taskRepository;
+
+    #[Required]
+    public function autowireTaskQueueModel(
+        TaskQueueRepository $taskQueueRepository,
+        TaskQueueItemRepository $taskQueueItemRepository,
+        TaskRepository $taskRepository,
+    ): void {
+        $this->taskQueueRepository = $taskQueueRepository;
+        $this->taskQueueItemRepository = $taskQueueItemRepository;
+        $this->taskRepository = $taskRepository;
+    }
+
     public function getActionRouteBase(): string
     {
         return 'mautomic_crm_task_queue';
@@ -30,12 +49,12 @@ class TaskQueueModel extends FormModel
 
     public function getRepository(): TaskQueueRepository
     {
-        return $this->em->getRepository(TaskQueue::class);
+        return $this->taskQueueRepository;
     }
 
     public function getItemRepository(): TaskQueueItemRepository
     {
-        return $this->em->getRepository(TaskQueueItem::class);
+        return $this->taskQueueItemRepository;
     }
 
     public function getEntity($id = null): ?TaskQueue
@@ -78,10 +97,8 @@ class TaskQueueModel extends FormModel
             }
         }
 
-        $taskRepo = $this->em->getRepository(\MauticPlugin\MautomicCrmBundle\Entity\Task::class);
-
         foreach ($taskIds as $taskId) {
-            $task = $taskRepo->find($taskId);
+            $task = $this->taskRepository->find($taskId);
             if (null === $task) {
                 continue;
             }

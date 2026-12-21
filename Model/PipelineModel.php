@@ -10,12 +10,22 @@ use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Form\Type\PipelineType;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Contracts\Service\Attribute\Required;
 
 /**
  * @extends FormModel<Pipeline>
  */
 class PipelineModel extends FormModel
 {
+    private PipelineRepository $pipelineRepository;
+
+    #[Required]
+    public function autowirePipelineModel(
+        PipelineRepository $pipelineRepository,
+    ): void {
+        $this->pipelineRepository = $pipelineRepository;
+    }
+
     public function getActionRouteBase(): string
     {
         return 'mautomic_crm_pipeline';
@@ -28,7 +38,7 @@ class PipelineModel extends FormModel
 
     public function getRepository(): PipelineRepository
     {
-        return $this->em->getRepository(Pipeline::class);
+        return $this->pipelineRepository;
     }
 
     public function getEntity($id = null): ?Pipeline

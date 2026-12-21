@@ -10,6 +10,7 @@ use Mautic\LeadBundle\Provider\TypeOperatorProviderInterface;
 use MauticPlugin\MautomicCrmBundle\EventListener\SegmentSubscriber;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 class SegmentSubscriberTest extends TestCase
@@ -36,43 +37,43 @@ class SegmentSubscriberTest extends TestCase
 
     public function testOnGenerateSegmentFiltersRegistersThreeFilters(): void
     {
-        $event = $this->createMock(LeadListFiltersChoicesEvent::class);
-        $event->method('isForSegmentation')->willReturn(true);
-
-        $event->expects($this->exactly(3))
-            ->method('addChoice')
-            ->willReturnCallback(function (string $object, string $alias): void {
-                $this->assertSame('lead', $object);
-                $this->assertContains($alias, ['deal_pipeline', 'deal_stage', 'deal_amount']);
-            });
+        $event = $this->createFiltersEvent('mautic_segment_action');
 
         $this->subscriber->onGenerateSegmentFilters($event);
+
+        $choices = $event->getChoices();
+        $this->assertSame(['lead'], array_keys($choices));
+        $this->assertEqualsCanonicalizing(['deal_pipeline', 'deal_stage', 'deal_amount'], array_keys($choices['lead']));
     }
 
     public function testOnSegmentDictionaryGenerateRegistersThreeEntries(): void
     {
-        $event = $this->createMock(SegmentDictionaryGenerationEvent::class);
-
-        $event->expects($this->exactly(3))
-            ->method('addTranslation')
-            ->willReturnCallback(function (string $key, array $attributes) use ($event): SegmentDictionaryGenerationEvent {
-                $this->assertContains($key, ['deal_pipeline', 'deal_stage', 'deal_amount']);
-                $this->assertSame('mautomic_deals', $attributes['foreign_table']);
-                $this->assertSame('contact_id', $attributes['foreign_table_field']);
-
-                return $event;
-            });
+        $event = new SegmentDictionaryGenerationEvent();
 
         $this->subscriber->onSegmentDictionaryGenerate($event);
+
+        $translations = $event->getTranslations();
+        $this->assertEqualsCanonicalizing(['deal_pipeline', 'deal_stage', 'deal_amount'], array_keys($translations));
+        foreach ($translations as $attributes) {
+            $this->assertSame('mautomic_deals', $attributes['foreign_table']);
+            $this->assertSame('contact_id', $attributes['foreign_table_field']);
+        }
     }
 
     public function testFiltersSkippedWhenNotSegmentation(): void
     {
-        $event = $this->createMock(LeadListFiltersChoicesEvent::class);
-        $event->method('isForSegmentation')->willReturn(false);
-
-        $event->expects($this->never())->method('addChoice');
+        $event = $this->createFiltersEvent('mautic_dynamicContent_action');
 
         $this->subscriber->onGenerateSegmentFilters($event);
+
+        $this->assertSame([], $event->getChoices());
+    }
+
+    private function createFiltersEvent(string $route): LeadListFiltersChoicesEvent
+    {
+        $request = new Request();
+        $request->attributes->set('_route', $route);
+
+        return new LeadListFiltersChoicesEvent([], [], $this->translator, $request);
     }
 }

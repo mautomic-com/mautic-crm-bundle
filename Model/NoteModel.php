@@ -10,12 +10,22 @@ use MauticPlugin\MautomicCrmBundle\Entity\NoteRepository;
 use MauticPlugin\MautomicCrmBundle\Form\Type\NoteType;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Contracts\Service\Attribute\Required;
 
 /**
  * @extends FormModel<Note>
  */
 class NoteModel extends FormModel
 {
+    private NoteRepository $noteRepository;
+
+    #[Required]
+    public function autowireNoteModel(
+        NoteRepository $noteRepository,
+    ): void {
+        $this->noteRepository = $noteRepository;
+    }
+
     public function getActionRouteBase(): string
     {
         return 'mautomic_crm_note';
@@ -28,7 +38,7 @@ class NoteModel extends FormModel
 
     public function getRepository(): NoteRepository
     {
-        return $this->em->getRepository(Note::class);
+        return $this->noteRepository;
     }
 
     public function getEntity($id = null): ?Note

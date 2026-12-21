@@ -21,11 +21,6 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout plugin
-        uses: actions/checkout@v4
-        with:
-          path: plugin
-
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
@@ -35,8 +30,11 @@ jobs:
       - name: Clone Mautic
         run: git clone --depth 1 --branch 7.x https://github.com/mautic/mautic.git mautic
 
-      - name: Link plugin
-        run: ln -s ${{ github.workspace }}/plugin ${{ github.workspace }}/mautic/plugins/MautomicCrmBundle
+      # A real directory, not a symlink: phpstan.neon includes ../../phpstan.neon relative to itself.
+      - name: Checkout plugin into Mautic
+        uses: actions/checkout@v4
+        with:
+          path: mautic/plugins/MautomicCrmBundle
 
       - name: Install dependencies
         uses: ramsey/composer-install@v3
@@ -55,14 +53,7 @@ jobs:
 
       - name: PHPStan (level 6)
         working-directory: mautic
-        run: |
-          # Exclude Codeception acceptance tests (auto-generated tester trait not available in CI)
-          php -r "
-            \$c = file_get_contents('phpstan.neon');
-            \$c = str_replace(\"\texcludePaths:\n\", \"\texcludePaths:\n\t\t- plugins/MautomicCrmBundle/Tests/acceptance\n\", \$c);
-            file_put_contents('phpstan.neon', \$c);
-          "
-          php -d memory_limit=1G bin/phpstan analyse plugins/MautomicCrmBundle --level=6 --no-progress
+        run: php -d memory_limit=1G bin/phpstan analyse -c plugins/MautomicCrmBundle/phpstan.neon plugins/MautomicCrmBundle --no-progress
 
       - name: Coding Standards
         working-directory: mautic

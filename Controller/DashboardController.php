@@ -4,38 +4,37 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MautomicCrmBundle\Controller;
 
-use Doctrine\ORM\EntityManagerInterface;
 use Mautic\CoreBundle\Controller\CommonController;
-use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
+use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Model\ForecastModel;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Contracts\Service\Attribute\Required;
 
 class DashboardController extends CommonController
 {
-    public static function getSubscribedServices(): array
-    {
-        return array_merge(parent::getSubscribedServices(), [
-            ForecastModel::class          => ForecastModel::class,
-            EntityManagerInterface::class => EntityManagerInterface::class,
-        ]);
+    private ForecastModel $forecastModel;
+
+    private PipelineRepository $pipelineRepository;
+
+    #[Required]
+    public function autowireDashboardController(
+        ForecastModel $forecastModel,
+        PipelineRepository $pipelineRepository,
+    ): void {
+        $this->forecastModel = $forecastModel;
+        $this->pipelineRepository = $pipelineRepository;
     }
 
     public function indexAction(Request $request): Response
     {
         if (!$this->security->isGranted('mautomic_crm:deals:view')) {
-            return $this->accessDenied();
+            $this->throwAccessDenied();
         }
-
-        /** @var ForecastModel $forecastModel */
-        $forecastModel = $this->container->get(ForecastModel::class);
-
-        /** @var EntityManagerInterface $em */
-        $em = $this->container->get(EntityManagerInterface::class);
 
         $pipelineId = $request->query->getInt('pipeline', 0) ?: null;
 
-        $pipelines = $em->getRepository(Pipeline::class)
+        $pipelines = $this->pipelineRepository
             ->createQueryBuilder('p')
             ->where('p.isPublished = :published')
             ->setParameter('published', true)
@@ -43,13 +42,13 @@ class DashboardController extends CommonController
             ->getQuery()
             ->getResult();
 
-        $kpis           = $forecastModel->getKpis($pipelineId);
-        $funnelData     = $forecastModel->getFunnelData($pipelineId);
-        $revenueData    = $forecastModel->getRevenueOverTime($pipelineId);
-        $dealsByStage   = $forecastModel->getDealsByStage($pipelineId);
-        $atRiskDeals    = $forecastModel->getAtRiskDeals($pipelineId);
-        $topDeals       = $forecastModel->getTopDeals($pipelineId);
-        $recentActivity = $forecastModel->getRecentActivity($pipelineId);
+        $kpis           = $this->forecastModel->getKpis($pipelineId);
+        $funnelData     = $this->forecastModel->getFunnelData($pipelineId);
+        $revenueData    = $this->forecastModel->getRevenueOverTime($pipelineId);
+        $dealsByStage   = $this->forecastModel->getDealsByStage($pipelineId);
+        $atRiskDeals    = $this->forecastModel->getAtRiskDeals($pipelineId);
+        $topDeals       = $this->forecastModel->getTopDeals($pipelineId);
+        $recentActivity = $this->forecastModel->getRecentActivity($pipelineId);
 
         return $this->delegateView([
             'viewParameters' => [

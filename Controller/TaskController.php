@@ -7,15 +7,34 @@ namespace MauticPlugin\MautomicCrmBundle\Controller;
 use Mautic\CoreBundle\Controller\AbstractStandardFormController;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
+use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use MauticPlugin\MautomicCrmBundle\Model\TaskModel;
 use MauticPlugin\MautomicCrmBundle\Model\TaskQueueModel;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Contracts\Service\Attribute\Required;
 
 class TaskController extends AbstractStandardFormController
 {
+    private TaskModel $taskModel;
+
+    private TaskQueueModel $taskQueueModel;
+
+    private DealModel $dealModel;
+
+    #[Required]
+    public function autowireTaskController(
+        TaskModel $taskModel,
+        TaskQueueModel $taskQueueModel,
+        DealModel $dealModel,
+    ): void {
+        $this->taskModel = $taskModel;
+        $this->taskQueueModel = $taskQueueModel;
+        $this->dealModel = $dealModel;
+    }
+
     protected function getTemplateBase(): string
     {
         return '@MautomicCrm/Task';
@@ -51,10 +70,7 @@ class TaskController extends AbstractStandardFormController
         return parent::indexStandard($request, $page);
     }
 
-    /**
-     * @return JsonResponse|Response
-     */
-    public function newAction(Request $request)
+    public function newAction(Request $request): JsonResponse|Response
     {
         $dealId = (int) $request->query->get('dealId', '0');
 
@@ -65,10 +81,7 @@ class TaskController extends AbstractStandardFormController
         return parent::newStandard($request);
     }
 
-    /**
-     * @return JsonResponse|Response
-     */
-    public function editAction(Request $request, int|string $objectId, bool $ignorePost = false)
+    public function editAction(Request $request, int|string $objectId, bool $ignorePost = false): JsonResponse|Response
     {
         $dealId = (int) $request->query->get('dealId', '0');
 
@@ -87,26 +100,17 @@ class TaskController extends AbstractStandardFormController
         return parent::viewStandard($request, $objectId, 'mautomic_crm.task', 'mautomic_crm');
     }
 
-    /**
-     * @return JsonResponse|RedirectResponse
-     */
-    public function deleteAction(Request $request, int|string $objectId)
+    public function deleteAction(Request $request, int|string $objectId): JsonResponse|RedirectResponse
     {
         return parent::deleteStandard($request, $objectId);
     }
 
-    /**
-     * @return JsonResponse|RedirectResponse
-     */
-    public function batchDeleteAction(Request $request)
+    public function batchDeleteAction(Request $request): JsonResponse|RedirectResponse
     {
         return parent::batchDeleteStandard($request);
     }
 
-    /**
-     * @return JsonResponse|RedirectResponse|Response
-     */
-    public function batchAddToQueueAction(Request $request)
+    public function batchAddToQueueAction(Request $request): JsonResponse|RedirectResponse|Response
     {
         $page      = $request->getSession()->get('mautic.mautomic_crm_task.page', 1);
         $returnUrl = $this->generateUrl($this->getIndexRoute(), ['page' => $page]);
@@ -116,10 +120,7 @@ class TaskController extends AbstractStandardFormController
             $queueId = (int) $request->query->get('queueId', '0');
             $ids     = json_decode($request->query->get('ids', '[]'), true);
 
-            $queueModel = $this->getModel('mautomic_crm.task_queue');
-            \assert($queueModel instanceof TaskQueueModel);
-
-            $queue = $queueModel->getEntity($queueId);
+            $queue = $this->taskQueueModel->getEntity($queueId);
 
             if (null === $queue || 0 === $queueId) {
                 $flashes[] = [
@@ -133,7 +134,7 @@ class TaskController extends AbstractStandardFormController
                 ];
             } else {
                 $taskIds = array_map('intval', $ids);
-                $queueModel->addTasksToQueue($queue, $taskIds);
+                $this->taskQueueModel->addTasksToQueue($queue, $taskIds);
 
                 $flashes[] = [
                     'type'    => 'notice',
@@ -164,12 +165,10 @@ class TaskController extends AbstractStandardFormController
      */
     private function newWithDeal(Request $request, int $dealId)
     {
-        /** @var TaskModel $model */
-        $model  = $this->getModel('mautomic_crm.task');
-        $entity = $model->getEntity();
+        $entity = $this->taskModel->getEntity();
         \assert($entity instanceof Task);
 
-        $deal = $this->getModel('mautomic_crm.deal')->getEntity($dealId);
+        $deal = $this->dealModel->getEntity($dealId);
         if ($deal instanceof Deal) {
             $entity->setDeal($deal);
             if (null !== $deal->getContact()) {
@@ -181,12 +180,12 @@ class TaskController extends AbstractStandardFormController
             'objectAction' => 'new',
             'dealId'       => $dealId,
         ]);
-        $form = $model->createForm($entity, $this->formFactory, $action);
+        $form = $this->taskModel->createForm($entity, $this->formFactory, $action);
 
         if (Request::METHOD_POST === $request->getMethod()) {
             if (!$cancelled = $this->isFormCancelled($form)) {
                 if ($this->isFormValid($form)) {
-                    $model->saveEntity($entity);
+                    $this->taskModel->saveEntity($entity);
 
                     return $this->redirectToDeal($entity, $dealId);
                 }
@@ -215,9 +214,7 @@ class TaskController extends AbstractStandardFormController
      */
     private function editWithDeal(Request $request, int $objectId, int $dealId, bool $ignorePost = false)
     {
-        /** @var TaskModel $model */
-        $model  = $this->getModel('mautomic_crm.task');
-        $entity = $model->getEntity($objectId);
+        $entity = $this->taskModel->getEntity($objectId);
 
         if (null === $entity) {
             return $this->redirectToDeal(null, $dealId);
@@ -228,12 +225,12 @@ class TaskController extends AbstractStandardFormController
             'objectId'     => $objectId,
             'dealId'       => $dealId,
         ]);
-        $form = $model->createForm($entity, $this->formFactory, $action);
+        $form = $this->taskModel->createForm($entity, $this->formFactory, $action);
 
         if (Request::METHOD_POST === $request->getMethod() && !$ignorePost) {
             if (!$cancelled = $this->isFormCancelled($form)) {
                 if ($this->isFormValid($form)) {
-                    $model->saveEntity($entity);
+                    $this->taskModel->saveEntity($entity);
 
                     return $this->redirectToDeal($entity, $dealId);
                 }

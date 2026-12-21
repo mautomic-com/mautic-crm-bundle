@@ -8,13 +8,29 @@ use Mautic\CoreBundle\Controller\AbstractStandardFormController;
 use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
+use MauticPlugin\MautomicCrmBundle\Model\DealModel;
+use MauticPlugin\MautomicCrmBundle\Model\PipelineModel;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Contracts\Service\Attribute\Required;
 
 class PipelineController extends AbstractStandardFormController
 {
+    private PipelineModel $pipelineModel;
+
+    private DealModel $dealModel;
+
+    #[Required]
+    public function autowirePipelineController(
+        PipelineModel $pipelineModel,
+        DealModel $dealModel,
+    ): void {
+        $this->pipelineModel = $pipelineModel;
+        $this->dealModel = $dealModel;
+    }
+
     /**
      * @param array<string, mixed> $args
      * @param mixed                $action
@@ -29,7 +45,7 @@ class PipelineController extends AbstractStandardFormController
 
             if (null !== $entity && null !== $entity->getId()) {
                 /** @var DealRepository $dealRepo */
-                $dealRepo = $this->getModel('mautomic_crm.deal')->getRepository();
+                $dealRepo = $this->dealModel->getRepository();
                 $deals    = $dealRepo->getDealsForBoard((int) $entity->getId());
 
                 $boardData = [];
@@ -54,7 +70,7 @@ class PipelineController extends AbstractStandardFormController
                 $args['viewParameters']['boardData'] = $boardData;
 
                 /** @var PipelineRepository $pipelineRepo */
-                $pipelineRepo                            = $this->getModel('mautomic_crm.pipeline')->getRepository();
+                $pipelineRepo                            = $this->pipelineModel->getRepository();
                 $args['viewParameters']['allPipelines']  = $pipelineRepo->findBy(['isPublished' => true], ['name' => 'ASC']);
             }
         }
@@ -92,18 +108,12 @@ class PipelineController extends AbstractStandardFormController
         return parent::indexStandard($request, $page);
     }
 
-    /**
-     * @return JsonResponse|Response
-     */
-    public function newAction(Request $request)
+    public function newAction(Request $request): JsonResponse|Response
     {
         return parent::newStandard($request);
     }
 
-    /**
-     * @return JsonResponse|Response
-     */
-    public function editAction(Request $request, int|string $objectId, bool $ignorePost = false)
+    public function editAction(Request $request, int|string $objectId, bool $ignorePost = false): JsonResponse|Response
     {
         return parent::editStandard($request, $objectId, $ignorePost);
     }
@@ -116,26 +126,17 @@ class PipelineController extends AbstractStandardFormController
         return parent::viewStandard($request, $objectId, 'mautomic_crm.pipeline', 'mautomic_crm');
     }
 
-    /**
-     * @return JsonResponse|RedirectResponse|Response
-     */
-    public function cloneAction(Request $request, int|string $objectId)
+    public function cloneAction(Request $request, int|string $objectId): JsonResponse|RedirectResponse|Response
     {
         return parent::cloneStandard($request, $objectId);
     }
 
-    /**
-     * @return JsonResponse|RedirectResponse
-     */
-    public function deleteAction(Request $request, int|string $objectId)
+    public function deleteAction(Request $request, int|string $objectId): JsonResponse|RedirectResponse
     {
         return parent::deleteStandard($request, $objectId);
     }
 
-    /**
-     * @return JsonResponse|RedirectResponse
-     */
-    public function batchDeleteAction(Request $request)
+    public function batchDeleteAction(Request $request): JsonResponse|RedirectResponse
     {
         return parent::batchDeleteStandard($request);
     }

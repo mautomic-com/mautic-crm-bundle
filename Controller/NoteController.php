@@ -7,14 +7,29 @@ namespace MauticPlugin\MautomicCrmBundle\Controller;
 use Mautic\CoreBundle\Controller\AbstractStandardFormController;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\Note;
+use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use MauticPlugin\MautomicCrmBundle\Model\NoteModel;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Contracts\Service\Attribute\Required;
 
 class NoteController extends AbstractStandardFormController
 {
+    private NoteModel $noteModel;
+
+    private DealModel $dealModel;
+
+    #[Required]
+    public function autowireNoteController(
+        NoteModel $noteModel,
+        DealModel $dealModel,
+    ): void {
+        $this->noteModel = $noteModel;
+        $this->dealModel = $dealModel;
+    }
+
     protected function getTemplateBase(): string
     {
         return '@MautomicCrm/Note';
@@ -40,20 +55,15 @@ class NoteController extends AbstractStandardFormController
         return 'mautomic_crm:notes';
     }
 
-    /**
-     * @return JsonResponse|RedirectResponse|Response
-     */
-    public function newAction(Request $request)
+    public function newAction(Request $request): JsonResponse|RedirectResponse|Response
     {
-        /** @var NoteModel $model */
-        $model  = $this->getModel('mautomic_crm.note');
-        $entity = $model->getEntity();
+        $entity = $this->noteModel->getEntity();
         \assert($entity instanceof Note);
 
         $dealId = (int) $request->query->get('dealId', '0');
 
         if ($dealId > 0) {
-            $deal = $this->getModel('mautomic_crm.deal')->getEntity($dealId);
+            $deal = $this->dealModel->getEntity($dealId);
             if ($deal instanceof Deal) {
                 $entity->setDeal($deal);
                 if (null !== $deal->getContact()) {
@@ -63,12 +73,12 @@ class NoteController extends AbstractStandardFormController
         }
 
         $action = $this->generateUrl('mautic_mautomic_crm_note_action', ['objectAction' => 'new']);
-        $form   = $model->createForm($entity, $this->formFactory, $action);
+        $form   = $this->noteModel->createForm($entity, $this->formFactory, $action);
 
         if (Request::METHOD_POST === $request->getMethod()) {
             if (!$cancelled = $this->isFormCancelled($form)) {
                 if ($this->isFormValid($form)) {
-                    $model->saveEntity($entity);
+                    $this->noteModel->saveEntity($entity);
 
                     return $this->redirectToDeal($entity, $dealId);
                 }
@@ -92,14 +102,9 @@ class NoteController extends AbstractStandardFormController
         ]);
     }
 
-    /**
-     * @return JsonResponse|RedirectResponse|Response
-     */
-    public function editAction(Request $request, int|string $objectId, bool $ignorePost = false)
+    public function editAction(Request $request, int|string $objectId, bool $ignorePost = false): JsonResponse|RedirectResponse|Response
     {
-        /** @var NoteModel $model */
-        $model  = $this->getModel('mautomic_crm.note');
-        $entity = $model->getEntity((int) $objectId);
+        $entity = $this->noteModel->getEntity((int) $objectId);
 
         if (null === $entity) {
             return $this->postActionRedirect([
@@ -113,12 +118,12 @@ class NoteController extends AbstractStandardFormController
             'objectAction' => 'edit',
             'objectId'     => $objectId,
         ]);
-        $form = $model->createForm($entity, $this->formFactory, $action);
+        $form = $this->noteModel->createForm($entity, $this->formFactory, $action);
 
         if (Request::METHOD_POST === $request->getMethod() && !$ignorePost) {
             if (!$cancelled = $this->isFormCancelled($form)) {
                 if ($this->isFormValid($form)) {
-                    $model->saveEntity($entity);
+                    $this->noteModel->saveEntity($entity);
 
                     return $this->redirectToDeal($entity, $dealId);
                 }
@@ -142,19 +147,14 @@ class NoteController extends AbstractStandardFormController
         ]);
     }
 
-    /**
-     * @return JsonResponse|RedirectResponse
-     */
-    public function deleteAction(Request $request, int|string $objectId)
+    public function deleteAction(Request $request, int|string $objectId): JsonResponse|RedirectResponse
     {
-        /** @var NoteModel $model */
-        $model  = $this->getModel('mautomic_crm.note');
-        $entity = $model->getEntity((int) $objectId);
+        $entity = $this->noteModel->getEntity((int) $objectId);
 
         $dealId = (int) $request->query->get('dealId', '0');
 
         if (null !== $entity) {
-            $model->deleteEntity($entity);
+            $this->noteModel->deleteEntity($entity);
         }
 
         return $this->redirectToDeal($entity, $dealId);

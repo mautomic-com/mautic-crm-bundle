@@ -29,6 +29,8 @@ class NoteManagementCest
         $I->waitForText('E2E Seed Deal', 15);
 
         // Click "Add Note" button from deal detail
+        // The deal name is also on the list page, so wait for the detail page itself (AJAX navigation)
+        $I->waitForElementVisible('a[href*="/notes/new"]', 15);
         $I->click('a[href*="/notes/new"]');
         $I->waitForElementVisible(NotePage::$textField, 15);
         $I->hideDebugToolbar();
@@ -60,6 +62,8 @@ class NoteManagementCest
         $I->waitForText('E2E Seed Deal', 15);
 
         // Click edit button on the first note (pencil icon)
+        // The deal name is also on the list page, so wait for the detail page itself (AJAX navigation)
+        $I->waitForElementVisible('a[href*="/notes/edit/"]', 15);
         $I->click('a[href*="/notes/edit/"]');
         $I->waitForElementVisible(NotePage::$textField, 15);
         $I->hideDebugToolbar();

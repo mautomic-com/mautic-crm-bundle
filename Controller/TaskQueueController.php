@@ -6,14 +6,29 @@ namespace MauticPlugin\MautomicCrmBundle\Controller;
 
 use Mautic\CoreBundle\Controller\AbstractStandardFormController;
 use MauticPlugin\MautomicCrmBundle\Entity\TaskQueueItem;
+use MauticPlugin\MautomicCrmBundle\Model\TaskModel;
 use MauticPlugin\MautomicCrmBundle\Model\TaskQueueModel;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Contracts\Service\Attribute\Required;
 
 class TaskQueueController extends AbstractStandardFormController
 {
+    private TaskQueueModel $taskQueueModel;
+
+    private TaskModel $taskModel;
+
+    #[Required]
+    public function autowireTaskQueueController(
+        TaskQueueModel $taskQueueModel,
+        TaskModel $taskModel,
+    ): void {
+        $this->taskQueueModel = $taskQueueModel;
+        $this->taskModel = $taskModel;
+    }
+
     protected function getTemplateBase(): string
     {
         return '@MautomicCrm/TaskQueue';
@@ -49,18 +64,12 @@ class TaskQueueController extends AbstractStandardFormController
         return parent::indexStandard($request, $page);
     }
 
-    /**
-     * @return JsonResponse|Response
-     */
-    public function newAction(Request $request)
+    public function newAction(Request $request): JsonResponse|Response
     {
         return parent::newStandard($request);
     }
 
-    /**
-     * @return JsonResponse|Response
-     */
-    public function editAction(Request $request, int|string $objectId, bool $ignorePost = false)
+    public function editAction(Request $request, int|string $objectId, bool $ignorePost = false): JsonResponse|Response
     {
         return parent::editStandard($request, $objectId, $ignorePost);
     }
@@ -73,26 +82,20 @@ class TaskQueueController extends AbstractStandardFormController
         return parent::viewStandard($request, $objectId, 'mautomic_crm.task_queue', 'mautomic_crm');
     }
 
-    /**
-     * @return JsonResponse|RedirectResponse
-     */
-    public function deleteAction(Request $request, int|string $objectId)
+    public function deleteAction(Request $request, int|string $objectId): JsonResponse|RedirectResponse
     {
         return parent::deleteStandard($request, $objectId);
     }
 
     public function focusAction(Request $request, int|string $objectId): Response
     {
-        $model = $this->getModel('mautomic_crm.task_queue');
-        \assert($model instanceof TaskQueueModel);
-
-        $queue = $model->getEntity((int) $objectId);
+        $queue = $this->taskQueueModel->getEntity((int) $objectId);
 
         if (null === $queue) {
             return $this->notFound();
         }
 
-        $itemRepo    = $model->getItemRepository();
+        $itemRepo    = $this->taskQueueModel->getItemRepository();
         $currentItem = $itemRepo->getNextPendingItem((int) $queue->getId());
         $stats       = $itemRepo->getQueueStats((int) $queue->getId());
 
@@ -115,10 +118,7 @@ class TaskQueueController extends AbstractStandardFormController
 
     public function focusUpdateAction(Request $request, int|string $objectId): JsonResponse
     {
-        $model = $this->getModel('mautomic_crm.task_queue');
-        \assert($model instanceof TaskQueueModel);
-
-        $queue = $model->getEntity((int) $objectId);
+        $queue = $this->taskQueueModel->getEntity((int) $objectId);
 
         if (null === $queue) {
             return new JsonResponse(['success' => false, 'message' => 'Queue not found'], Response::HTTP_NOT_FOUND);
@@ -127,7 +127,7 @@ class TaskQueueController extends AbstractStandardFormController
         $itemId = (int) $request->request->get('itemId', 0);
         $action = $request->request->get('action', 'completed');
 
-        $itemRepo = $model->getItemRepository();
+        $itemRepo = $this->taskQueueModel->getItemRepository();
         $item     = $itemRepo->find($itemId);
 
         if (!$item instanceof TaskQueueItem || $item->getQueue()?->getId() !== $queue->getId()) {
@@ -135,16 +135,14 @@ class TaskQueueController extends AbstractStandardFormController
         }
 
         if ('completed' === $action) {
-            $model->updateItemStatus($item, 'completed');
+            $this->taskQueueModel->updateItemStatus($item, 'completed');
             $task = $item->getTask();
             if (null !== $task) {
                 $task->setStatus('completed');
-                $taskModel = $this->getModel('mautomic_crm.task');
-                \assert($taskModel instanceof \MauticPlugin\MautomicCrmBundle\Model\TaskModel);
-                $taskModel->saveEntity($task);
+                $this->taskModel->saveEntity($task);
             }
         } elseif ('skipped' === $action) {
-            $model->updateItemStatus($item, 'skipped');
+            $this->taskQueueModel->updateItemStatus($item, 'skipped');
         }
 
         $nextItem = $itemRepo->getNextPendingItem((int) $queue->getId());
@@ -167,10 +165,7 @@ class TaskQueueController extends AbstractStandardFormController
 
     public function addTasksAction(Request $request, int|string $objectId): JsonResponse
     {
-        $model = $this->getModel('mautomic_crm.task_queue');
-        \assert($model instanceof TaskQueueModel);
-
-        $queue = $model->getEntity((int) $objectId);
+        $queue = $this->taskQueueModel->getEntity((int) $objectId);
 
         if (null === $queue) {
             return new JsonResponse(['success' => false, 'message' => 'Queue not found'], Response::HTTP_NOT_FOUND);
@@ -183,7 +178,7 @@ class TaskQueueController extends AbstractStandardFormController
             return new JsonResponse(['success' => false, 'message' => 'No tasks provided'], Response::HTTP_BAD_REQUEST);
         }
 
-        $model->addTasksToQueue($queue, $taskIds);
+        $this->taskQueueModel->addTasksToQueue($queue, $taskIds);
 
         return new JsonResponse(['success' => true, 'added' => \count($taskIds)]);
     }

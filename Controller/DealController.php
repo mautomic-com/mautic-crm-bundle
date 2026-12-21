@@ -6,19 +6,45 @@ namespace MauticPlugin\MautomicCrmBundle\Controller;
 
 use Mautic\CoreBundle\Controller\AbstractStandardFormController;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
-use MauticPlugin\MautomicCrmBundle\Entity\DealField;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldRepository;
-use MauticPlugin\MautomicCrmBundle\Entity\DealFieldValue;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldValueRepository;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
+use MauticPlugin\MautomicCrmBundle\Model\NoteModel;
+use MauticPlugin\MautomicCrmBundle\Model\TaskModel;
 use Symfony\Component\Form\Form;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Contracts\Service\Attribute\Required;
 
 class DealController extends AbstractStandardFormController
 {
+    private DealModel $dealModel;
+
+    private TaskModel $taskModel;
+
+    private NoteModel $noteModel;
+
+    private DealFieldRepository $dealFieldRepository;
+
+    private DealFieldValueRepository $dealFieldValueRepository;
+
+    #[Required]
+    public function autowireDealController(
+        DealModel $dealModel,
+        TaskModel $taskModel,
+        NoteModel $noteModel,
+        DealFieldRepository $dealFieldRepository,
+        DealFieldValueRepository $dealFieldValueRepository,
+    ): void {
+        $this->dealModel = $dealModel;
+        $this->taskModel = $taskModel;
+        $this->noteModel = $noteModel;
+        $this->dealFieldRepository = $dealFieldRepository;
+        $this->dealFieldValueRepository = $dealFieldValueRepository;
+    }
+
     /**
      * @param array<string, mixed> $args
      * @param mixed                $action
@@ -31,30 +57,24 @@ class DealController extends AbstractStandardFormController
             $entity = $args['viewParameters']['item'] ?? null;
             if (null !== $entity && method_exists($entity, 'getId')) {
                 /** @var \MauticPlugin\MautomicCrmBundle\Entity\TaskRepository $taskRepo */
-                $taskRepo                        = $this->getModel('mautomic_crm.task')->getRepository();
+                $taskRepo                        = $this->taskModel->getRepository();
                 $args['viewParameters']['tasks'] = $taskRepo->findByDeal((int) $entity->getId());
 
                 /** @var \MauticPlugin\MautomicCrmBundle\Entity\NoteRepository $noteRepo */
-                $noteRepo                        = $this->getModel('mautomic_crm.note')->getRepository();
+                $noteRepo                        = $this->noteModel->getRepository();
                 /** @var Deal $entity */
                 $contactId                       = null !== $entity->getContact() ? (int) $entity->getContact()->getId() : null;
                 $args['viewParameters']['notes'] = $noteRepo->findByDeal((int) $entity->getId(), $contactId);
 
-                $dealModel = $this->getModel('mautomic_crm.deal');
-                \assert($dealModel instanceof DealModel);
-
                 $pipeline = $entity->getPipeline();
                 if (null !== $pipeline) {
-                    $args['viewParameters']['pipelineStages'] = $dealModel->getStageRepository()->getStagesByPipeline((int) $pipeline->getId());
+                    $args['viewParameters']['pipelineStages'] = $this->dealModel->getStageRepository()->getStagesByPipeline((int) $pipeline->getId());
                 } else {
                     $args['viewParameters']['pipelineStages'] = [];
                 }
 
-                $fieldRepo = $this->getDealFieldRepository();
-                $valueRepo = $this->getDealFieldValueRepository();
-
-                $args['viewParameters']['customFields']      = $fieldRepo->getPublishedFields();
-                $args['viewParameters']['customFieldValues'] = $valueRepo->getValuesForDeal((int) $entity->getId());
+                $args['viewParameters']['customFields']      = $this->dealFieldRepository->getPublishedFields();
+                $args['viewParameters']['customFieldValues'] = $this->dealFieldValueRepository->getValuesForDeal((int) $entity->getId());
             }
         }
 
@@ -71,8 +91,7 @@ class DealController extends AbstractStandardFormController
 
         $customFieldValues = [];
         if ($dealId > 0) {
-            $valueRepo         = $this->getDealFieldValueRepository();
-            $customFieldValues = $valueRepo->getValuesForDeal($dealId);
+            $customFieldValues = $this->dealFieldValueRepository->getValuesForDeal($dealId);
         }
 
         return ['custom_field_values' => $customFieldValues];
@@ -101,8 +120,7 @@ class DealController extends AbstractStandardFormController
         }
 
         if (!empty($customFieldValues)) {
-            $valueRepo = $this->getDealFieldValueRepository();
-            $valueRepo->saveValues($entity, $customFieldValues);
+            $this->dealFieldValueRepository->saveValues($entity, $customFieldValues);
         }
     }
 
@@ -134,10 +152,8 @@ class DealController extends AbstractStandardFormController
     public function quickStageChangeAction(Request $request, int|string $objectId): JsonResponse|RedirectResponse
     {
         $isAjax    = $request->isXmlHttpRequest();
-        $dealModel = $this->getModel('mautomic_crm.deal');
-        \assert($dealModel instanceof DealModel);
 
-        $deal = $dealModel->getEntity((int) $objectId);
+        $deal = $this->dealModel->getEntity((int) $objectId);
 
         if (null === $deal) {
             if ($isAjax) {
@@ -178,7 +194,7 @@ class DealController extends AbstractStandardFormController
             ]));
         }
 
-        $stages     = $dealModel->getStageRepository()->getStagesByPipeline((int) $pipeline->getId());
+        $stages     = $this->dealModel->getStageRepository()->getStagesByPipeline((int) $pipeline->getId());
         $validStage = null;
         foreach ($stages as $stage) {
             if ($stage->getId() === $stageId) {
@@ -201,7 +217,7 @@ class DealController extends AbstractStandardFormController
         }
 
         $deal->setStage($validStage);
-        $dealModel->saveEntity($deal);
+        $this->dealModel->saveEntity($deal);
 
         if ($isAjax) {
             return new JsonResponse(['success' => true, 'dealId' => $deal->getId(), 'stageId' => $validStage->getId()]);
@@ -220,18 +236,12 @@ class DealController extends AbstractStandardFormController
         return parent::indexStandard($request, $page);
     }
 
-    /**
-     * @return JsonResponse|Response
-     */
-    public function newAction(Request $request)
+    public function newAction(Request $request): JsonResponse|Response
     {
         return parent::newStandard($request);
     }
 
-    /**
-     * @return JsonResponse|Response
-     */
-    public function editAction(Request $request, int|string $objectId, bool $ignorePost = false)
+    public function editAction(Request $request, int|string $objectId, bool $ignorePost = false): JsonResponse|Response
     {
         return parent::editStandard($request, $objectId, $ignorePost);
     }
@@ -244,49 +254,18 @@ class DealController extends AbstractStandardFormController
         return parent::viewStandard($request, $objectId, 'mautomic_crm.deal', 'mautomic_crm');
     }
 
-    /**
-     * @return JsonResponse|RedirectResponse|Response
-     */
-    public function cloneAction(Request $request, int|string $objectId)
+    public function cloneAction(Request $request, int|string $objectId): JsonResponse|RedirectResponse|Response
     {
         return parent::cloneStandard($request, $objectId);
     }
 
-    /**
-     * @return JsonResponse|RedirectResponse
-     */
-    public function deleteAction(Request $request, int|string $objectId)
+    public function deleteAction(Request $request, int|string $objectId): JsonResponse|RedirectResponse
     {
         return parent::deleteStandard($request, $objectId);
     }
 
-    /**
-     * @return JsonResponse|RedirectResponse
-     */
-    public function batchDeleteAction(Request $request)
+    public function batchDeleteAction(Request $request): JsonResponse|RedirectResponse
     {
         return parent::batchDeleteStandard($request);
-    }
-
-    private function getDealFieldRepository(): DealFieldRepository
-    {
-        $em = $this->doctrine->getManager();
-        \assert($em instanceof \Doctrine\ORM\EntityManagerInterface);
-
-        /** @var DealFieldRepository $repo */
-        $repo = $em->getRepository(DealField::class);
-
-        return $repo;
-    }
-
-    private function getDealFieldValueRepository(): DealFieldValueRepository
-    {
-        $em = $this->doctrine->getManager();
-        \assert($em instanceof \Doctrine\ORM\EntityManagerInterface);
-
-        /** @var DealFieldValueRepository $repo */
-        $repo = $em->getRepository(DealFieldValue::class);
-
-        return $repo;
     }
 }

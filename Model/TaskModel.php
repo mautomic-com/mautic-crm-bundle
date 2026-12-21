@@ -10,12 +10,22 @@ use MauticPlugin\MautomicCrmBundle\Entity\TaskRepository;
 use MauticPlugin\MautomicCrmBundle\Form\Type\TaskType;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Contracts\Service\Attribute\Required;
 
 /**
  * @extends FormModel<Task>
  */
 class TaskModel extends FormModel
 {
+    private TaskRepository $taskRepository;
+
+    #[Required]
+    public function autowireTaskModel(
+        TaskRepository $taskRepository,
+    ): void {
+        $this->taskRepository = $taskRepository;
+    }
+
     public function getActionRouteBase(): string
     {
         return 'mautomic_crm_task';
@@ -28,7 +38,7 @@ class TaskModel extends FormModel
 
     public function getRepository(): TaskRepository
     {
-        return $this->em->getRepository(Task::class);
+        return $this->taskRepository;
     }
 
     public function getEntity($id = null): ?Task

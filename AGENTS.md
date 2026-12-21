@@ -49,7 +49,7 @@ Full details in `../../../mautic-crm-harness/AGENTS.md` under "Agent Workflow: F
 # Direct DDEV commands
 ddev exec php bin/phpunit plugins/MautomicCrmBundle/Tests/Unit/ --testdox
 ddev exec php bin/phpunit -c app/phpunit.xml.dist plugins/MautomicCrmBundle/Tests/Functional/ --testdox
-ddev exec php bin/phpstan analyse plugins/MautomicCrmBundle/ --level 6
+ddev exec php -d memory_limit=1G bin/phpstan analyse -c plugins/MautomicCrmBundle/phpstan.neon plugins/MautomicCrmBundle/
 ddev exec bin/php-cs-fixer fix plugins/MautomicCrmBundle/ --dry-run --diff --config=.php-cs-fixer.php
 ```
 
@@ -153,6 +153,8 @@ MautomicCrmBundle/
 | `UserListType` on entities | Use `IdToEntityModelTransformer` + `multiple: false`. Raw UserListType returns array, entity setters expect User object. See LeadBundle's LeadType for canonical example. |
 | Route naming | Routes: `mautic_mautomic_crm_{entity}_index/action`. routeBase: `mautomic_crm_{entity}`. |
 | API controllers | Constructor injection only, not `initialize()`. Set model via `ModelFactory`. |
+| Dependencies in controllers/models (Mautic 7.3+) | Never `$this->getModel('mautomic_crm.x')`, `$em->getRepository(X::class)` or `$container->get('...')`: Mautic's PHPStan rules reject them. Add typed private properties set by a `#[Required] public function autowire<ShortClassName>(...)` method (e.g. `autowireDealController()`); don't repeat the parent constructor. |
+| Event classes in tests | Mautic 7.3 made event classes `final`: build real instances (`new CampaignBuilderEvent($translator)`) and assert on their state instead of mocking them. |
 | API `entityNameMulti` | Must match `name` in config.php `api_routes` (e.g., `mautomic_pipelines` not `pipelines`). |
 | Nullable int form fields | If form field can submit empty, setter should accept `?int` with `??= 0` fallback. |
 | Pipeline/Stage on Deal | DB columns NOT NULL. Default in `DealModel::getEntity()`, enforce in `saveEntity()`. |

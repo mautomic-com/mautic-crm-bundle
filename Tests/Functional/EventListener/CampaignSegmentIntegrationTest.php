@@ -13,13 +13,15 @@ use Mautic\LeadBundle\LeadEvents;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 class CampaignSegmentIntegrationTest extends MauticMysqlTestCase
 {
     public function testCreateDealActionAvailableInCampaignBuilder(): void
     {
-        $dispatcher = static::getContainer()->get('event_dispatcher');
-        $translator = static::getContainer()->get('translator');
+        $dispatcher = static::getContainer()->get(EventDispatcherInterface::class);
+        $translator = static::getContainer()->get(TranslatorInterface::class);
 
         $event = new CampaignBuilderEvent($translator);
         $dispatcher->dispatch($event, CampaignEvents::CAMPAIGN_ON_BUILD);
@@ -31,8 +33,8 @@ class CampaignSegmentIntegrationTest extends MauticMysqlTestCase
 
     public function testOldDecisionIsNoLongerRegistered(): void
     {
-        $dispatcher = static::getContainer()->get('event_dispatcher');
-        $translator = static::getContainer()->get('translator');
+        $dispatcher = static::getContainer()->get(EventDispatcherInterface::class);
+        $translator = static::getContainer()->get(TranslatorInterface::class);
 
         $event = new CampaignBuilderEvent($translator);
         $dispatcher->dispatch($event, CampaignEvents::CAMPAIGN_ON_BUILD);
@@ -43,7 +45,7 @@ class CampaignSegmentIntegrationTest extends MauticMysqlTestCase
 
     public function testDealSegmentFiltersAvailable(): void
     {
-        $dispatcher = static::getContainer()->get('event_dispatcher');
+        $dispatcher = static::getContainer()->get(EventDispatcherInterface::class);
 
         $event = new SegmentDictionaryGenerationEvent();
         $dispatcher->dispatch($event, LeadEvents::SEGMENT_DICTIONARY_ON_GENERATE);
