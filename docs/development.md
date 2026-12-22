@@ -46,7 +46,7 @@ Run the scripts from anywhere; paths below are relative to this repository.
 
 | Command | What it does |
 |---|---|
-| `harness/check.sh` | Everything CI runs: architecture, PHPStan + CS, unit + functional tests |
+| `harness/check.sh` | Every check CI requires: architecture, PHPStan + CS, unit + functional tests |
 | `harness/test.sh [unit\|functional\|all] [FILTER]` | PHPUnit; `--fresh` first clears the cached test schema |
 | `harness/lint.sh [--fix]` | PHPStan level 6 + PHP CS Fixer, plugin only, with Mautic's config |
 | `harness/check-architecture.sh` | Structural rules from [architecture.md](architecture.md) |
@@ -65,6 +65,12 @@ Caches, from the Mautic root:
 Chrome that Mautic's DDEV configuration provides. Watch the browser at `https://<project>.ddev.site:7900` (noVNC).
 To serve the HTML report at `https://<project>.ddev.site:8090/report.html`, copy
 `harness/ddev/docker-compose.e2e-report.yaml` into the Mautic `.ddev/` folder (untracked) and `ddev restart`.
+
+Run the lint checks after the E2E suite, not during it: Codeception's generated classes are in the tree while it runs.
+
+In CI the suite runs in its own workflow, `.github/workflows/e2e.yml`, on every pull request. It isn't a required
+check yet, so a red run doesn't block merging. When it fails, download `e2e-output` from the run: it has a screenshot
+and the HTML of the page for each failed test.
 
 E2E writes to the dev database: run `harness/reset.sh` afterwards for a clean state.
 

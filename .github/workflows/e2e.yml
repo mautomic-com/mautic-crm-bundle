@@ -1,0 +1,62 @@
+name: E2E
+
+# Browser tests of the main flows, in the same DDEV setup developers use locally.
+# Not a required check yet: a red run doesn't block merging, but look at it before you merge.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: "E2E (browser)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Clone Mautic
+        run: git clone --depth 1 --branch 7.x https://github.com/mautic/mautic.git mautic
+
+      # In place before DDEV starts: Mautic's installer then installs the plugin with its tables.
+      - name: Checkout plugin into Mautic
+        uses: actions/checkout@v4
+        with:
+          path: mautic/plugins/MautomicCrmBundle
+
+      - name: Configure DDEV as in docs/development.md
+        working-directory: mautic
+        run: |
+          mkdir -p .ddev/web-build
+          cp plugins/MautomicCrmBundle/harness/ddev/Dockerfile.php-upgrade .ddev/web-build/
+          echo 'php_version: "8.4"' > .ddev/config.local.yaml
+
+      # Starting the project also installs Mautic (.ddev/mautic-setup.sh).
+      - name: Start DDEV and install Mautic
+        uses: ddev/github-action-setup-ddev@fdf2f5c97943bae638f31df6df86f1defa6210c0 # v1
+        with:
+          ddevDir: mautic
+
+      - name: Check that the plugin is installed
+        working-directory: mautic
+        run: ddev mysql -e "SELECT COUNT(*) FROM mautomic_deals"
+
+      - name: Run E2E tests
+        working-directory: mautic/plugins/MautomicCrmBundle
+        run: harness/e2e-run.sh
+
+      - name: Upload screenshots and report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-output
+          path: mautic/plugins/MautomicCrmBundle/Tests/acceptance/_output
+          if-no-files-found: ignore
