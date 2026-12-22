@@ -103,6 +103,19 @@ class AcceptanceTester extends Actor
         $this->hideDebugToolbar();
     }
 
+    /**
+     * Open a deal from the list. Searches for it first: after many runs it may not be on the first page.
+     */
+    public function openDeal(string $name): void
+    {
+        $this->amOnPage('/s/mautomic/deals?search='.urlencode($name));
+        $this->waitForText($name, 15, '#dealTable');
+        $this->hideDebugToolbar();
+        $this->click($name, '#dealTable');
+        $this->waitForText($name, 15, 'h1.page-header-title');
+        $this->hideDebugToolbar();
+    }
+
     public function seeFlashMessage(string $message): void
     {
         $this->waitForElementVisible('#flashes .alert', 10);

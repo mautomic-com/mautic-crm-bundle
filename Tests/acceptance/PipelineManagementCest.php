@@ -39,7 +39,7 @@ class PipelineManagementCest
 
         // Click first pipeline in list
         $I->click("//*[@id='pipelineTable']/tbody/tr[1]/td[2]//a");
-        $I->waitForPageLoad();
+        $I->waitForElement('#pipeline-board', 15);
 
         $I->seeElement('#toolbar');
         $I->takeNamedScreenshot('pipeline_detail');
