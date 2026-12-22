@@ -17,7 +17,7 @@ use Symfony\Contracts\Service\Attribute\Required;
 
 class NoteController extends AbstractStandardFormController
 {
-    use ContactPrefillTrait;
+    use PrefillTrait;
 
     private NoteModel $noteModel;
 
@@ -66,12 +66,9 @@ class NoteController extends AbstractStandardFormController
         $entity = $this->noteModel->getEntity();
         \assert($entity instanceof Note);
 
-        $dealId  = (int) $request->query->get('dealId', '0');
-        $contact = $this->getRequestedContact();
-
-        if (null !== $contact) {
-            $entity->setContact($contact);
-        }
+        $dealId = (int) $request->query->get('dealId', '0');
+        $origin = $this->getOrigin();
+        $this->prefill($entity, $origin);
 
         if ($dealId > 0) {
             $deal = $this->dealModel->getEntity($dealId);
@@ -83,10 +80,7 @@ class NoteController extends AbstractStandardFormController
             }
         }
 
-        $action = $this->generateUrl('mautic_mautomic_crm_note_action', array_filter([
-            'objectAction' => 'new',
-            'contactId'    => $contact?->getId(),
-        ]));
+        $action = $this->generateUrl('mautic_mautomic_crm_note_action', ['objectAction' => 'new'] + $this->getOriginParameters($origin));
         $form   = $this->noteModel->createForm($entity, $this->formFactory, $action);
 
         if (Request::METHOD_POST === $request->getMethod()) {
@@ -94,12 +88,12 @@ class NoteController extends AbstractStandardFormController
                 if ($this->isFormValid($form)) {
                     $this->noteModel->saveEntity($entity);
 
-                    return null === $contact ? $this->redirectToDeal($entity, $dealId) : $this->redirect($this->getContactUrl($contact));
+                    return null === $origin ? $this->redirectToDeal($entity, $dealId) : $this->redirect($this->getOriginUrl($origin));
                 }
             }
 
             if ($cancelled) {
-                return null === $contact ? $this->redirectToDeal($entity, $dealId) : $this->redirect($this->getContactUrl($contact));
+                return null === $origin ? $this->redirectToDeal($entity, $dealId) : $this->redirect($this->getOriginUrl($origin));
             }
         }
 

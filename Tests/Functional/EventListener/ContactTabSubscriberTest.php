@@ -16,7 +16,7 @@ use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
 use MauticPlugin\MautomicCrmBundle\EventListener\ContactTabSubscriber;
-use MauticPlugin\MautomicCrmBundle\Form\ContactChoices;
+use MauticPlugin\MautomicCrmBundle\Form\RecordChoices;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -219,7 +219,7 @@ final class ContactTabSubscriberTest extends MauticMysqlTestCase
 
     public function testContactBeyondTheListLimitIsSelectedAndKept(): void
     {
-        for ($i = 1; $i <= ContactChoices::LIMIT; ++$i) {
+        for ($i = 1; $i <= RecordChoices::LIMIT; ++$i) {
             $this->createContact('Contact', sprintf('A%03d', $i));
         }
         $contact = $this->createContact('Marta', 'Zzz');

@@ -40,15 +40,7 @@
                                 <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_deal_action', {'objectAction': 'view', 'objectId': deal.id}) }}">{{ deal.name }}</a>
                             </td>
                             <td>{{ deal.pipeline ? deal.pipeline.name : '-' }}</td>
-                            <td>
-                                {% if deal.stage and deal.stage.type == 'won' %}
-                                    <span class="label label-success">{{ deal.stage.name }}</span>
-                                {% elseif deal.stage and deal.stage.type == 'lost' %}
-                                    <span class="label label-danger">{{ deal.stage.name }}</span>
-                                {% else %}
-                                    {{ deal.stage ? deal.stage.name : '-' }}
-                                {% endif %}
-                            </td>
+                            <td>{{ include('@MautomicCrm/Deal/_stage_label.html.twig', {'stage': deal.stage}, with_context = false) }}</td>
                             <td>{% if deal.amount is not null %}{{ deal.amount|number_format(2) }} {{ deal.currency }}{% else %}-{% endif %}</td>
                             <td>{{ deal.owner ? deal.owner.name : '-' }}</td>
                         </tr>

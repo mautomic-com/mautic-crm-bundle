@@ -8,6 +8,8 @@ Versions follow the git tags, which Packagist reads as releases.
 ### Added
 - **CRM** tab on the contact page with the contact's deals, open tasks and latest notes, and buttons that
   start a new deal, task or note for that contact (#58).
+- **Deals** tab on the company page with the totals of open and won deals per currency, the list of deals, and a
+  button that starts a new deal for that company. It needs Mautic 7.3 (#59).
 
 ### Changed
 - Requires Mautic 7.2 or newer (`mautic/core-lib: ^7.2`).
@@ -28,6 +30,7 @@ Versions follow the git tags, which Packagist reads as releases.
 - Messages after adding tasks to a queue and after changing a deal's stage showed a translation key.
 - Queue names with quotes or tags broke the "Add to Queue" confirmation.
 - Editing a deal, task or note cleared its contact when that contact was not among the first 200 on the list.
+  The same went for a deal's company.
 - The new note form ignored the "create notes" permission.
 
 ### Development

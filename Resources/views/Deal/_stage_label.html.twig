@@ -1,0 +1,7 @@
+{%- if stage and stage.type == 'won' -%}
+    <span class="label label-success">{{ stage.name }}</span>
+{%- elseif stage and stage.type == 'lost' -%}
+    <span class="label label-danger">{{ stage.name }}</span>
+{%- else -%}
+    {{ stage ? stage.name : '-' }}
+{%- endif -%}

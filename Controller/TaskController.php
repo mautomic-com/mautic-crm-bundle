@@ -18,7 +18,7 @@ use Symfony\Contracts\Service\Attribute\Required;
 
 class TaskController extends AbstractStandardFormController
 {
-    use ContactPrefillTrait;
+    use PrefillTrait;
 
     private TaskModel $taskModel;
 
@@ -45,11 +45,11 @@ class TaskController extends AbstractStandardFormController
      */
     protected function getViewArguments(array $args, $action): array
     {
-        return $this->keepContactInRoute($args, $action);
+        return $this->keepOriginInRoute($args, $action);
     }
 
     /**
-     * A task started from a contact leads back to that contact, saved or not.
+     * A task started from a contact leads back there, saved or not.
      *
      * @param array<string, mixed> $args
      * @param mixed                $action
@@ -58,9 +58,9 @@ class TaskController extends AbstractStandardFormController
      */
     protected function getPostActionRedirectArguments(array $args, $action): array
     {
-        $contact = 'new' === $action ? $this->getRequestedContact() : null;
+        $origin = 'new' === $action ? $this->getOrigin() : null;
 
-        return null === $contact ? $args : $this->redirectArgumentsToContact($args, $contact);
+        return null === $origin ? $args : $this->redirectArgumentsToOrigin($args, $origin);
     }
 
     protected function getTemplateBase(): string
