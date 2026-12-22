@@ -96,15 +96,12 @@ class CrmNavigationCest
         $I->wantTo('Verify cross-entity links from deal detail page');
 
         // Go to the seed deal detail
-        $I->amOnPage(DealPage::$URL);
-        $I->waitForPageLoad();
+        $I->openDeal('E2E Seed Deal');
+
+        // The pipeline name is in the collapsed "Details" section
         $I->hideDebugToolbar();
-
-        $I->click('E2E Seed Deal');
-        $I->waitForPageLoad();
-
-        // Verify we see the pipeline name on the detail page
-        $I->see('E2E Default Pipeline');
+        $I->click('[data-target="#deal-details"]');
+        $I->waitForText('E2E Default Pipeline', 10, '#deal-details');
 
         // Verify tasks section header exists
         $I->see('Tasks');

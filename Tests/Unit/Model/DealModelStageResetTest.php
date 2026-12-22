@@ -103,6 +103,29 @@ class DealModelStageResetTest extends TestCase
         $this->assertSame($newFirstStage, $deal->getStage());
     }
 
+    public function testNewDealKeepsStageOfItsPipeline(): void
+    {
+        $pipeline = $this->createConfiguredMock(Pipeline::class, [
+            'getId' => 1,
+        ]);
+
+        $chosenStage = new Stage();
+        $chosenStage->setName('Proposal');
+        $chosenStage->setPipeline($pipeline);
+
+        $deal = new Deal();
+        $deal->setName('Test Deal');
+        $deal->setPipeline($pipeline);
+        $deal->setStage($chosenStage);
+
+        $this->stageRepository->expects($this->never())
+            ->method('getStagesByPipeline');
+
+        $this->model->saveEntity($deal);
+
+        $this->assertSame($chosenStage, $deal->getStage());
+    }
+
     public function testSavingWithoutPipelineChangeKeepsStage(): void
     {
         $pipeline = $this->createConfiguredMock(Pipeline::class, [

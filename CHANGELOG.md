@@ -19,8 +19,19 @@ Versions follow the git tags, which Packagist reads as releases.
   controllers no longer call `getModel()` with strings, and all PHPStan rules of Mautic 7.3 pass (#46).
 - Contact and owner icons on the pipeline board were invisible (FontAwesome is not loaded in Mautic 7).
 - Contact ID was appended to every contact name on the pipeline board.
+- New deals keep the stage chosen in the campaign action **Create Deal** or in the deal form. They always
+  landed in the pipeline's first stage. A stage of another pipeline still falls back to the first one.
+- Segment filters **Deal Pipeline** and **Deal Stage** list the pipelines and stages to choose from, and
+  offer only the operators that fit a list (#51).
+- Task queue focus mode: **Done** and **Skip** save the progress and show the next task. They opened a page
+  of raw JSON and the queue never moved on.
+- Messages after adding tasks to a queue and after changing a deal's stage showed a translation key.
+- Queue names with quotes or tags broke the "Add to Queue" confirmation.
 - Editing a deal, task or note cleared its contact when that contact was not among the first 200 on the list.
 - The new note form ignored the "create notes" permission.
+
+### Development
+- Browser tests for campaigns, segments, the pipeline board and task queues, and an E2E workflow in GitHub Actions.
 
 ## [1.0.3-beta] - 2026-04-07
 

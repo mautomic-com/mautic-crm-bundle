@@ -102,7 +102,8 @@ class DealModel extends FormModel
             $changes  = $entity->getChanges();
             $pipeline = $entity->getPipeline();
 
-            if (isset($changes['pipeline']) && null !== $pipeline) {
+            // A stage of the new pipeline is a deliberate choice; only a stage left over from another pipeline is reset.
+            if (isset($changes['pipeline']) && null !== $pipeline && $entity->getStage()?->getPipeline()?->getId() !== $pipeline->getId()) {
                 $stages = $this->getStageRepository()->getStagesByPipeline((int) $pipeline->getId());
                 $entity->setStage(!empty($stages) ? $stages[0] : null);
             }

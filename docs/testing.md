@@ -22,7 +22,20 @@ File names mirror the class under test: `Tests/Unit/Entity/DealTest.php` for `En
 | Controller action | Response code for index, new, edit, view, delete; what the page shows |
 | API endpoint | List, get, create, update, delete, and the JSON shape |
 | Form type | Builds, validates required fields |
-| Campaign or segment integration | The event registers the action/filter; the handler's effect |
+| Campaign or segment integration | The event registers the action/filter; the effect after `mautic:campaigns:trigger` or `mautic:segments:update` |
+| Main user flow (what a salesperson does every day) | An acceptance test of its basic steps |
+
+## Acceptance tests
+
+They cover the basic steps of each main flow, once. Edge cases, permissions and validation belong in functional tests,
+which are faster and more precise.
+
+- `*Cest.php` tells the story, `_support/Step` holds reusable steps, `_support/Page` holds URLs and selectors.
+- Name everything with `$I->uniqueName()`. The deal form lists the stages of all pipelines, so give stages unique
+  names too when a test picks one there.
+- After a click, wait for something only the new page has, such as `waitForText($name, 15, 'h1.page-header-title')`.
+  Links load over AJAX, so `waitForPageLoad()` also passes on the old page.
+- `$I->runMauticCommand('mautic:campaigns:trigger')` does what cron does on a real site.
 
 ## Things that look like broken tests but aren't
 
@@ -34,6 +47,8 @@ File names mirror the class under test: `Tests/Unit/Entity/DealTest.php` for `En
 - Mautic 7.3 made its event classes `final`: build real instances (`new CampaignBuilderEvent($translator)`) and
   assert on their state instead of mocking them.
 - The test HTTP client is a mock that answers 200 with an empty body: nothing reaches an external service.
+- `flush()` saves only entities passed to `persist()`, also when they were loaded from the database: Mautic's
+  entities use Doctrine's explicit change tracking.
 - `Lead` uses lowercase field names in DQL (`firstname`, `lastname`).
 
 ## Example

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MautomicCrmTests;
 
-use MautomicCrmTests\Page\Acceptance\DealPage;
 use MautomicCrmTests\Page\Acceptance\NotePage;
 use MautomicCrmTests\Step\Acceptance\NoteStep;
 
@@ -20,13 +19,7 @@ class NoteManagementCest
         $I->wantTo('Create a note from the deal detail page');
 
         // Navigate to the seed deal detail
-        $I->amOnPage(DealPage::$URL);
-        $I->waitForPageLoad();
-        $I->hideDebugToolbar();
-
-        // Click the seed deal
-        $I->click('E2E Seed Deal');
-        $I->waitForText('E2E Seed Deal', 15);
+        $I->openDeal('E2E Seed Deal');
 
         // Click "Add Note" button from deal detail
         // The deal name is also on the list page, so wait for the detail page itself (AJAX navigation)
@@ -55,11 +48,7 @@ class NoteManagementCest
         $note->createNote($noteText, 'general', 'E2E Seed Deal');
 
         // Navigate to the deal detail to find the note
-        $I->amOnPage(DealPage::$URL);
-        $I->waitForPageLoad();
-        $I->hideDebugToolbar();
-        $I->click('E2E Seed Deal');
-        $I->waitForText('E2E Seed Deal', 15);
+        $I->openDeal('E2E Seed Deal');
 
         // Click edit button on the first note (pencil icon)
         // The deal name is also on the list page, so wait for the detail page itself (AJAX navigation)
@@ -86,11 +75,7 @@ class NoteManagementCest
         $note->createNote($noteText, 'meeting', 'E2E Seed Deal');
 
         // Navigate to the deal detail
-        $I->amOnPage(DealPage::$URL);
-        $I->waitForPageLoad();
-        $I->hideDebugToolbar();
-        $I->click('E2E Seed Deal');
-        $I->waitForText('E2E Seed Deal', 15);
+        $I->openDeal('E2E Seed Deal');
         $I->waitForText($noteText, 15);
 
         // Find the specific note panel and click its delete button via XPath
@@ -99,11 +84,7 @@ class NoteManagementCest
         $I->wait(3); // Wait for AJAX delete to complete
 
         // Reload the deal detail page to verify deletion
-        $I->amOnPage(DealPage::$URL);
-        $I->waitForPageLoad();
-        $I->hideDebugToolbar();
-        $I->click('E2E Seed Deal');
-        $I->waitForText('E2E Seed Deal', 15);
+        $I->openDeal('E2E Seed Deal');
 
         $I->dontSee($noteText);
         $I->takeNamedScreenshot('note_deleted');

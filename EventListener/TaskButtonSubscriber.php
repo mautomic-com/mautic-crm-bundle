@@ -61,16 +61,17 @@ class TaskButtonSubscriber implements EventSubscriberInterface
                         'data-toggle'           => 'confirmation',
                         'href'                  => $route.'?queueId='.$queue->getId(),
                         'data-precheck'         => 'batchActionPrecheck',
-                        'data-message'          => $this->translator->trans(
+                        // Mautic prints attributes and button text as they are, so quotes and tags in a name must be escaped here.
+                        'data-message'          => htmlspecialchars($this->translator->trans(
                             'mautomic_crm.task_queue.confirm_add',
                             ['%queue%' => $queue->getName()]
-                        ),
+                        ), ENT_QUOTES),
                         'data-confirm-text'     => $this->translator->trans('mautomic_crm.task_queue.add_to_queue'),
                         'data-confirm-callback' => 'executeBatchAction',
                         'data-cancel-text'      => $this->translator->trans('mautic.core.form.cancel'),
                         'data-cancel-callback'  => 'dismissConfirmation',
                     ],
-                    'btnText'   => $queue->getName(),
+                    'btnText'   => htmlspecialchars((string) $queue->getName(), ENT_QUOTES),
                     'iconClass' => 'ri-play-list-add-line',
                 ],
                 ButtonHelper::LOCATION_BULK_ACTIONS

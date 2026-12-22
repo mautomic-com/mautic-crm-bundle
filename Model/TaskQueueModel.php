@@ -119,6 +119,8 @@ class TaskQueueModel extends FormModel
     public function updateItemStatus(TaskQueueItem $item, string $status): void
     {
         $item->setStatus($status);
+        // Mautic entities track changes explicitly: without persist(), flush() skips them.
+        $this->em->persist($item);
         $this->em->flush();
     }
 

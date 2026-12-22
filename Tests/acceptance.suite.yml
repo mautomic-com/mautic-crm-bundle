@@ -16,3 +16,4 @@ modules:
               - "--no-sandbox"
     - \MautomicCrmTests\Helper\ScreenshotHelper
     - \MautomicCrmTests\Helper\CrmDataHelper
+    - \MautomicCrmTests\Helper\ConsoleHelper

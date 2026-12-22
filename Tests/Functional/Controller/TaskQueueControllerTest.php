@@ -136,4 +136,91 @@ class TaskQueueControllerTest extends MauticMysqlTestCase
         $this->assertStringContainsString('Queue with Items', $content);
         $this->assertStringContainsString('Queue Items', $content);
     }
+
+    public function testFocusModeWalksThroughTheQueueAndSavesProgress(): void
+    {
+        $queue = new TaskQueue();
+        $queue->setName('Morning calls');
+        $queue->setIsPublished(true);
+        $this->em->persist($queue);
+
+        $ids = [];
+        foreach (['Call Anna', 'Call Ben'] as $order => $title) {
+            $task = new Task();
+            $task->setTitle($title);
+            $task->setIsPublished(true);
+            $this->em->persist($task);
+
+            $item = new TaskQueueItem();
+            $item->setQueue($queue);
+            $item->setTask($task);
+            $item->setItemOrder($order + 1);
+            $this->em->persist($item);
+            $this->em->flush();
+            $ids[] = ['task' => $task->getId(), 'item' => $item->getId()];
+        }
+        $this->em->clear();
+
+        $crawler = $this->client->request(Request::METHOD_GET, '/s/mautomic/task-queues/focus/'.$queue->getId());
+        $this->assertStringContainsString('Call Anna', $crawler->filter('#focusCard')->text());
+
+        // Done: the next task is shown, not a raw JSON answer
+        $crawler = $this->client->submit($crawler->filter('#focusCard button[value="completed"]')->form());
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString('Call Ben', $crawler->filter('#focusCard')->text());
+
+        // Skip: nothing left
+        $this->client->submit($crawler->filter('#focusCard button[value="skipped"]')->form());
+        $this->assertStringContainsString('All tasks processed', (string) $this->client->getResponse()->getContent());
+
+        $this->em->clear();
+        $this->assertSame('completed', $this->em->find(TaskQueueItem::class, $ids[0]['item'])?->getStatus());
+        $this->assertSame('completed', $this->em->find(Task::class, $ids[0]['task'])?->getStatus());
+        $this->assertSame('skipped', $this->em->find(TaskQueueItem::class, $ids[1]['item'])?->getStatus());
+        $this->assertSame('open', $this->em->find(Task::class, $ids[1]['task'])?->getStatus());
+    }
+
+    public function testQueueNameIsEscapedInTheBulkActionMenu(): void
+    {
+        $queue = new TaskQueue();
+        $queue->setName('Calls "A" <b>x</b>');
+        $queue->setIsShared(true);
+        $queue->setIsPublished(true);
+        $this->em->persist($queue);
+
+        $task = new Task();
+        $task->setTitle('Any task');
+        $task->setIsPublished(true);
+        $this->em->persist($task);
+        $this->em->flush();
+
+        $crawler = $this->client->request(Request::METHOD_GET, '/s/mautomic/tasks');
+        $link    = $crawler->filter('a[href*="batchAddToQueue?queueId='.$queue->getId().'"]')->first();
+
+        $this->assertSame('Add selected tasks to queue "Calls "A" <b>x</b>"?', $link->attr('data-message'));
+        $this->assertSame('Calls "A" <b>x</b>', trim($link->text()));
+    }
+
+    public function testBulkActionAddsTasksToTheQueueAndSaysSo(): void
+    {
+        $queue = new TaskQueue();
+        $queue->setName('Friday');
+        $queue->setIsPublished(true);
+        $this->em->persist($queue);
+
+        $task = new Task();
+        $task->setTitle('Send offer');
+        $task->setIsPublished(true);
+        $this->em->persist($task);
+        $this->em->flush();
+
+        $this->client->request(
+            Request::METHOD_POST,
+            '/s/mautomic/tasks/batchAddToQueue?queueId='.$queue->getId().'&ids='.json_encode([$task->getId()])
+        );
+
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString('1 task(s) added to queue', (string) $this->client->getResponse()->getContent());
+        $this->assertCount(1, $this->em->getRepository(TaskQueueItem::class)->findBy(['queue' => $queue->getId()]));
+    }
 }
