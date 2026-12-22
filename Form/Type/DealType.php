@@ -14,7 +14,6 @@ use Mautic\CoreBundle\Form\Type\YesNoButtonGroupType;
 use Mautic\LeadBundle\Entity\Company;
 use Mautic\LeadBundle\Entity\CompanyRepository;
 use Mautic\LeadBundle\Entity\Lead;
-use Mautic\LeadBundle\Entity\LeadRepository;
 use Mautic\UserBundle\Entity\User;
 use Mautic\UserBundle\Form\Type\UserListType;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
@@ -24,6 +23,7 @@ use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use MauticPlugin\MautomicCrmBundle\Entity\StageRepository;
+use MauticPlugin\MautomicCrmBundle\Form\ContactChoices;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -122,10 +122,7 @@ class DealType extends AbstractType
             'attr'          => ['class' => 'form-control'],
             'required'      => false,
             'placeholder'   => '',
-            'query_builder' => fn (LeadRepository $repo) => $repo->createQueryBuilder('l')
-                ->orderBy('l.lastname', 'ASC')
-                ->addOrderBy('l.firstname', 'ASC')
-                ->setMaxResults(200),
+            'query_builder' => ContactChoices::queryBuilder(($options['data'] ?? null) instanceof Deal ? $options['data']->getContact() : null),
         ]);
 
         $builder->add('company', EntityType::class, [

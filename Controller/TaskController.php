@@ -18,6 +18,8 @@ use Symfony\Contracts\Service\Attribute\Required;
 
 class TaskController extends AbstractStandardFormController
 {
+    use ContactPrefillTrait;
+
     private TaskModel $taskModel;
 
     private TaskQueueModel $taskQueueModel;
@@ -33,6 +35,32 @@ class TaskController extends AbstractStandardFormController
         $this->taskModel = $taskModel;
         $this->taskQueueModel = $taskQueueModel;
         $this->dealModel = $dealModel;
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @param mixed                $action
+     *
+     * @return array<string, mixed>
+     */
+    protected function getViewArguments(array $args, $action): array
+    {
+        return $this->keepContactInRoute($args, $action);
+    }
+
+    /**
+     * A task started from a contact leads back to that contact, saved or not.
+     *
+     * @param array<string, mixed> $args
+     * @param mixed                $action
+     *
+     * @return array<string, mixed>
+     */
+    protected function getPostActionRedirectArguments(array $args, $action): array
+    {
+        $contact = 'new' === $action ? $this->getRequestedContact() : null;
+
+        return null === $contact ? $args : $this->redirectArgumentsToContact($args, $contact);
     }
 
     protected function getTemplateBase(): string
