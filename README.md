@@ -110,21 +110,21 @@ Releases are still tagged as beta, so the `@beta` flag is needed until a stable 
 
 ## Development
 
-See the [development harness](https://github.com/mautomic-com/mautic-crm-harness) for full development setup, testing, and CI infrastructure.
-
-Quick setup:
+The plugin must sit physically at `plugins/MautomicCrmBundle` in a Mautic 7.x checkout (not as a symlink). With [DDEV](https://ddev.com/):
 
 ```bash
-# Clone repos as siblings
-git clone https://github.com/mautomic-com/mautic-crm-bundle.git
-git clone https://github.com/mautomic-com/mautic-crm-harness.git
+git clone --branch 7.x https://github.com/mautic/mautic.git mautic
+git clone https://github.com/mautomic-com/mautic-crm-bundle.git mautic/plugins/MautomicCrmBundle
+cd mautic && ddev start
 
-# Link into your Mautic installation
-./mautic-crm-harness/harness/setup.sh /path/to/mautic ./mautic-crm-bundle
+# Reinstall Mautic with the plugin and demo data (wipes the local database)
+plugins/MautomicCrmBundle/harness/reset.sh
 
-# Run validation
-./mautic-crm-harness/harness/validate-pr.sh /path/to/mautic ./mautic-crm-bundle
+# Run everything CI checks
+plugins/MautomicCrmBundle/harness/check.sh
 ```
+
+See [docs/development.md](docs/development.md) for the full setup, daily commands and releasing, and [AGENTS.md](AGENTS.md) for the contribution workflow, whether you work by hand or with an AI agent.
 
 ## License
 
