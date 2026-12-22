@@ -16,6 +16,7 @@ use Mautic\LeadBundle\Entity\ListLead;
 use Mautic\LeadBundle\Event\SegmentDictionaryGenerationEvent;
 use Mautic\LeadBundle\LeadEvents;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
+use MauticPlugin\MautomicCrmBundle\Entity\DealContact;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -191,8 +192,8 @@ class CampaignSegmentIntegrationTest extends MauticMysqlTestCase
     }
 
     /**
-     * Contacts: "match" has a deal in Sales at Proposal worth 5000, "other" one in Partners at Qualification
-     * worth 100, "none" has no deal.
+     * Contacts: "match" has a deal in Sales at Proposal worth 5000, with "match-second" as another person on it,
+     * "other" has one in Partners at Qualification worth 100, "none" has no deal.
      *
      * @param string|string[] $value
      * @param string[]        $expected
@@ -207,7 +208,10 @@ class CampaignSegmentIntegrationTest extends MauticMysqlTestCase
         $other    = $this->createContact('other@example.com');
         $third    = $this->createContact('third@example.com');
         $this->createContact('none@example.com');
-        $this->createDeal($sales, $this->getStage($sales, 'Proposal'), $match, '5000');
+        $deal = $this->createDeal($sales, $this->getStage($sales, 'Proposal'), $match, '5000');
+        $deal->addPerson($this->createContact('match-second@example.com'), DealContact::ROLE_CHAMPION);
+        $this->em->persist($deal);
+        $this->em->flush();
         $this->createDeal($partners, $this->getStage($partners, 'Qualification'), $other, '100');
         $this->createDeal($events, $this->getStage($events, 'Qualification'), $third, '200');
 
@@ -231,20 +235,27 @@ class CampaignSegmentIntegrationTest extends MauticMysqlTestCase
     public static function dealFilterProvider(): iterable
     {
         $match = 'match@example.com';
+        $second = 'match-second@example.com';
         $other = 'other@example.com';
         $third = 'third@example.com';
         $none  = 'none@example.com';
 
-        yield 'in pipeline' => ['deal_pipeline', 'select', '=', 'sales', [$match]];
+        yield 'in pipeline' => ['deal_pipeline', 'select', '=', 'sales', [$match, $second]];
         yield 'not in pipeline' => ['deal_pipeline', 'select', '!=', 'sales', [$other, $third, $none]];
-        yield 'in any of two pipelines' => ['deal_pipeline', 'select', 'in', ['sales', 'partners'], [$match, $other]];
+        yield 'in any of two pipelines' => ['deal_pipeline', 'select', 'in', ['sales', 'partners'], [$match, $second, $other]];
         yield 'in neither of two pipelines' => ['deal_pipeline', 'select', '!in', ['sales', 'partners'], [$third, $none]];
-        yield 'has any deal' => ['deal_pipeline', 'select', '!empty', '', [$match, $other, $third]];
+        yield 'has any deal' => ['deal_pipeline', 'select', '!empty', '', [$match, $second, $other, $third]];
         yield 'has no deal' => ['deal_pipeline', 'select', 'empty', '', [$none]];
-        yield 'at stage' => ['deal_stage', 'select', '=', 'sales_proposal', [$match]];
-        yield 'at any of two stages' => ['deal_stage', 'select', 'in', ['sales_proposal', 'partners_qualification'], [$match, $other]];
+        yield 'at stage' => ['deal_stage', 'select', '=', 'sales_proposal', [$match, $second]];
+        yield 'at any of two stages' => ['deal_stage', 'select', 'in', ['sales_proposal', 'partners_qualification'], [$match, $second, $other]];
         yield 'at neither of two stages' => ['deal_stage', 'select', '!in', ['sales_proposal', 'partners_qualification'], [$third, $none]];
-        yield 'amount above' => ['deal_amount', 'number', 'gt', '1000', [$match]];
+        yield 'amount above' => ['deal_amount', 'number', 'gt', '1000', [$match, $second]];
+        yield 'amount equal' => ['deal_amount', 'number', '=', '100', [$other]];
+        yield 'amount not equal' => ['deal_amount', 'number', '!=', '5000', [$other, $third, $none]];
+        yield 'amount matching a pattern' => ['deal_amount', 'number', 'regexp', '^5', [$match, $second]];
+        yield 'amount not matching a pattern' => ['deal_amount', 'number', '!regexp', '^5', [$other, $third]];
+        yield 'amount like' => ['deal_amount', 'text', 'startsWith', '50', [$match, $second]];
+        yield 'amount not like' => ['deal_amount', 'text', '!like', '50%', [$other, $third, $none]];
     }
 
     public function testContactLeavesSegmentWhenDealMovesToAnotherStage(): void

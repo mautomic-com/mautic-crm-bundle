@@ -83,7 +83,7 @@ class DealRepository extends CommonRepository
         $qb = $this->_em->createQueryBuilder()
             ->select('d')
             ->from(Deal::class, 'd')
-            ->where('d.contact = :contactId')
+            ->where(DealContactRepository::isOnDeal('d', 'contactId'))
             ->andWhere('d.isPublished = :published')
             ->setParameter('contactId', $contactId)
             ->setParameter('published', true);
@@ -118,7 +118,7 @@ class DealRepository extends CommonRepository
     }
 
     /**
-     * Published deals of a contact, open ones first.
+     * Published deals the contact is on, open ones first.
      *
      * @param int|null $createdBy only deals created by this user, or null for all
      *
@@ -197,7 +197,7 @@ class DealRepository extends CommonRepository
     {
         $qb = $this->createQueryBuilder('d')
             ->leftJoin('d.stage', 'st')
-            ->where("d.{$link} = :linkedId")
+            ->where('contact' === $link ? DealContactRepository::isOnDeal('d', 'linkedId') : 'd.company = :linkedId')
             ->andWhere('d.isPublished = :published')
             ->setParameter('linkedId', $id)
             ->setParameter('published', true);

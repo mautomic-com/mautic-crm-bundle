@@ -165,6 +165,10 @@
               </div>
           {% endif %}
 
+          {{ include('@MautomicCrm/Deal/_people.html.twig', {
+              'canEdit': securityHasEntityAccess(permissions['mautomic_crm:deals:editown'], permissions['mautomic_crm:deals:editother'], item.createdBy),
+          }) }}
+
           <div class="pa-md">
               <h4>
                   {{ 'mautomic_crm.deal.tasks'|trans }}

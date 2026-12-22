@@ -98,7 +98,7 @@ class NoteRepository extends CommonRepository
         $qb = $this->createQueryBuilder('n')
             ->addSelect('d')
             ->leftJoin('n.deal', 'd')
-            ->where('n.contact = :contactId OR d.contact = :contactId')
+            ->where('n.contact = :contactId OR '.DealContactRepository::isOnDeal('d', 'contactId'))
             ->setParameter('contactId', $contactId)
             ->orderBy('n.dateAdded', 'DESC')
             ->addOrderBy('n.id', 'DESC')

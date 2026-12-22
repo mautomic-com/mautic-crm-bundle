@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MautomicCrmBundle\Entity;
 
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Mautic\ApiBundle\Serializer\Driver\ApiMetadataDriver;
 use Mautic\CoreBundle\Doctrine\Mapping\ClassMetadataBuilder;
@@ -11,7 +13,9 @@ use Mautic\CoreBundle\Entity\FormEntity;
 use Mautic\LeadBundle\Entity\Company;
 use Mautic\LeadBundle\Entity\Lead;
 use Mautic\UserBundle\Entity\User;
+use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Symfony\Component\Validator\Mapping\ClassMetadata;
 
 class Deal extends FormEntity
@@ -32,7 +36,15 @@ class Deal extends FormEntity
 
     private ?Stage $stage = null;
 
+    /**
+     * The primary contact, also one of the people on the deal.
+     */
     private ?Lead $contact = null;
+
+    /**
+     * @var Collection<int, DealContact>
+     */
+    private Collection $people;
 
     private ?Company $company = null;
 
@@ -45,9 +57,20 @@ class Deal extends FormEntity
      */
     private array $customFieldValues = [];
 
+    public function __construct()
+    {
+        $this->people = new ArrayCollection();
+    }
+
     public function __clone()
     {
         $this->id = null;
+
+        $people       = $this->people;
+        $this->people = new ArrayCollection();
+        foreach ($people as $person) {
+            $this->people->add(new DealContact($this, $person->getContact(), $person->getRole()));
+        }
 
         parent::__clone();
     }
@@ -90,6 +113,12 @@ class Deal extends FormEntity
             ->addJoinColumn('contact_id', 'id', true, false, 'SET NULL')
             ->build();
 
+        $builder->createOneToMany('people', DealContact::class)
+            ->mappedBy('deal')
+            ->setOrderBy(['id' => 'ASC'])
+            ->cascadePersist()
+            ->build();
+
         $builder->createManyToOne('company', Company::class)
             ->addJoinColumn('company_id', 'id', true, false, 'SET NULL')
             ->build();
@@ -104,6 +133,7 @@ class Deal extends FormEntity
         $metadata->addPropertyConstraint('name', new NotBlank([
             'message' => 'mautomic_crm.deal.name.required',
         ]));
+        $metadata->addConstraint(new Callback('validatePrimaryContact'));
     }
 
     public static function loadApiMetadata(ApiMetadataDriver $metadata): void
@@ -225,12 +255,114 @@ class Deal extends FormEntity
         return $this->contact;
     }
 
+    /**
+     * Sets the primary contact and puts them on the deal. The previous primary contact stays on the deal.
+     */
     public function setContact(?Lead $contact): self
     {
         $this->isChanged('contact', $contact);
         $this->contact = $contact;
 
+        if (null !== $contact) {
+            $this->addPerson($contact);
+        }
+
         return $this;
+    }
+
+    /**
+     * Everyone on the deal, the primary contact first.
+     *
+     * @return DealContact[]
+     */
+    public function getPeople(): array
+    {
+        $people = $this->people->toArray();
+        usort($people, static fn (DealContact $a, DealContact $b): int => $b->isPrimary() <=> $a->isPrimary());
+
+        return $people;
+    }
+
+    public function getPerson(?Lead $contact): ?DealContact
+    {
+        foreach ($this->people as $person) {
+            if ($person->isFor($contact)) {
+                return $person;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Someone who is already on the deal keeps their role.
+     */
+    public function addPerson(Lead $contact, ?string $role = null): DealContact
+    {
+        $person = $this->getPerson($contact);
+        if (null === $person) {
+            $person = new DealContact($this, $contact, $role);
+            $this->people->add($person);
+            $this->addPersonChange($person, null, $role);
+        }
+
+        return $person;
+    }
+
+    public function changeRole(DealContact $person, ?string $role): self
+    {
+        if ($person->getRole() !== $role) {
+            $this->addPersonChange($person, $person->getRole(), $role);
+            $person->setRole($role);
+        }
+
+        return $this;
+    }
+
+    public function removePerson(DealContact $person): self
+    {
+        if ($this->people->removeElement($person)) {
+            $this->addPersonChange($person, $person->getRole(), null);
+        }
+
+        return $this;
+    }
+
+    /**
+     * The person who was the primary contact when this deal was loaded, if the primary contact is now cleared.
+     */
+    public function getClearedPrimary(): ?DealContact
+    {
+        $previousId = (int) ($this->changes['contact'][0] ?? 0);
+        if (null !== $this->contact || 0 === $previousId) {
+            return null;
+        }
+
+        foreach ($this->people as $person) {
+            if ((int) $person->getContact()->getId() === $previousId) {
+                return $person;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A deal with several people can't lose its primary contact without getting a new one.
+     */
+    public function validatePrimaryContact(ExecutionContextInterface $context): void
+    {
+        if (null !== $this->getClearedPrimary() && $this->people->count() > 1) {
+            $context->buildViolation('mautomic_crm.deal.contact.choose_primary')->atPath('contact')->addViolation();
+        }
+    }
+
+    /**
+     * For the audit log: contact ID => [old role, new role].
+     */
+    private function addPersonChange(DealContact $person, ?string $oldRole, ?string $newRole): void
+    {
+        $this->changes['people'][(int) $person->getContact()->getId()] = [$oldRole, $newRole];
     }
 
     public function getCompany(): ?Company

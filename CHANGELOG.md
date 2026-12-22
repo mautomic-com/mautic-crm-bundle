@@ -3,24 +3,18 @@
 All notable changes to this plugin are documented here.
 Versions follow the git tags, which Packagist reads as releases.
 
-## [Unreleased] (planned as 1.0.4-beta)
+## [Unreleased] (planned as 1.0.5-beta)
 
 ### Added
+- Several people on a deal, each with a role: decision maker, champion, finance, user or other. One of them is the
+  primary contact. The deal is on the contact page of each of these people, and the segment filters include all of
+  them. Existing deals keep their contact, now as the primary one. In the API, `contact` is the primary contact (#60).
 - **CRM** tab on the contact page with the contact's deals, open tasks and latest notes, and buttons that
   start a new deal, task or note for that contact (#58).
 - **Deals** tab on the company page with the totals of open and won deals per currency, the list of deals, and a
   button that starts a new deal for that company. It needs Mautic 7.3 (#59).
 
-### Changed
-- Requires Mautic 7.2 or newer (`mautic/core-lib: ^7.2`).
-- Pipeline board follows the active Mautic theme (design tokens instead of hard-coded colours).
-- Package metadata prepared for Packagist (homepage, support links, no package-level `minimum-stability`).
-
 ### Fixed
-- Compatibility with Mautic 7.3: services are injected through `#[Required]` autowire methods,
-  controllers no longer call `getModel()` with strings, and all PHPStan rules of Mautic 7.3 pass (#46).
-- Contact and owner icons on the pipeline board were invisible (FontAwesome is not loaded in Mautic 7).
-- Contact ID was appended to every contact name on the pipeline board.
 - New deals keep the stage chosen in the campaign action **Create Deal** or in the deal form. They always
   landed in the pipeline's first stage. A stage of another pipeline still falls back to the first one.
 - Segment filters **Deal Pipeline** and **Deal Stage** list the pipelines and stages to choose from, and
@@ -35,6 +29,19 @@ Versions follow the git tags, which Packagist reads as releases.
 
 ### Development
 - Browser tests for campaigns, segments, the pipeline board and task queues, and an E2E workflow in GitHub Actions.
+
+## [1.0.4-beta] - 2026-12-21
+
+### Changed
+- Requires Mautic 7.2 or newer (`mautic/core-lib: ^7.2`).
+- Pipeline board follows the active Mautic theme (design tokens instead of hard-coded colours).
+- Package metadata prepared for Packagist (homepage, support links, no package-level `minimum-stability`).
+
+### Fixed
+- Compatibility with Mautic 7.3: services are injected through `#[Required]` autowire methods,
+  controllers no longer call `getModel()` with strings, and all PHPStan rules of Mautic 7.3 pass (#46).
+- Contact and owner icons on the pipeline board were invisible (FontAwesome is not loaded in Mautic 7).
+- Contact ID was appended to every contact name on the pipeline board.
 
 ## [1.0.3-beta] - 2026-04-07
 
@@ -73,7 +80,8 @@ First release: deals, pipelines and stages, tasks, notes with an activity timeli
 custom deal fields, pipeline board view, campaign and segment integration, permissions,
 REST API and E2E tests.
 
-[Unreleased]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.3-beta...HEAD
+[Unreleased]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.4-beta...HEAD
+[1.0.4-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.3-beta...1.0.4-beta
 [1.0.3-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.2-beta...1.0.3-beta
 [1.0.2-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.1-beta...1.0.2-beta
 [1.0.1-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.0-beta...1.0.1-beta

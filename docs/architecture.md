@@ -9,6 +9,7 @@ The code is the reference for fields and mappings; this page explains how the pi
 Pipeline 1──* Stage                      (stage: order, probability 0–100, type open|won|lost)
 Deal *──1 Pipeline, *──1 Stage           (both required)
 Deal *──0..1 Contact (Lead), Company, Owner (User), Category
+Deal 1──* DealContact *──1 Contact       (the people on a deal, each with a role)
 Deal 1──* DealFieldValue *──1 DealField  (custom deal properties, defined in CRM settings)
 Task *──0..1 Deal, Contact; *──0..1 Owner
 TaskQueue 1──* TaskQueueItem *──1 Task   (a saved, ordered list of tasks to work through)
@@ -17,6 +18,9 @@ Note *──0..1 Deal, Contact               (type: general, call, meeting, emai
 
 Won and lost stages are terminal: a deal in one of them is closed. Exactly one pipeline is the default, and a new
 deal gets the default pipeline and its first stage (`DealModel::getEntity()`, enforced again in `saveEntity()`).
+
+`Deal::$contact` is the primary contact, and `Deal::setContact()` also puts them among the people on the deal. To find
+the deals of a contact, look at the people (`DealContactRepository::isOnDeal()`), not at `contact` alone.
 
 All tables start with `mautomic_` (Mautic adds the instance's table prefix on top).
 
@@ -40,7 +44,7 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Campaign builder | "Create deal" action, with `{contactfield=…}` tokens in the deal name | `EventListener/CampaignSubscriber.php` |
 | Contact page | **CRM** tab: deals, open tasks, latest notes; the buttons open the forms with `?contactId=` | `EventListener/ContactTabSubscriber.php`, `Controller/PrefillTrait.php` |
 | Company page (Mautic 7.3+) | **Deals** tab: totals per currency, open deals, won and lost deals; the button opens the form with `?companyId=` | `EventListener/CompanyTabSubscriber.php`, `Controller/PrefillTrait.php` |
-| Segment builder | Contact filters: deal pipeline, deal stage, deal amount | `EventListener/SegmentSubscriber.php` |
+| Segment builder | Contact filters: deal pipeline, deal stage, deal amount; they match everyone on the deal | `EventListener/SegmentSubscriber.php`, `Segment/DealFilterQueryBuilder.php` |
 | Audit log | Deal create/update entries | `EventListener/DealSubscriber.php` |
 | Task list | "Add to queue" batch button | `EventListener/TaskButtonSubscriber.php` |
 | Notifications | Task reminders, sent by `mautomic:tasks:send-reminders` (cron) | `Command/SendTaskRemindersCommand.php` |
