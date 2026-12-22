@@ -12,7 +12,6 @@ use Mautic\CoreBundle\Form\EventListener\FormExitSubscriber;
 use Mautic\CoreBundle\Form\Type\FormButtonsType;
 use Mautic\CoreBundle\Form\Type\YesNoButtonGroupType;
 use Mautic\LeadBundle\Entity\Company;
-use Mautic\LeadBundle\Entity\CompanyRepository;
 use Mautic\LeadBundle\Entity\Lead;
 use Mautic\UserBundle\Entity\User;
 use Mautic\UserBundle\Form\Type\UserListType;
@@ -23,7 +22,7 @@ use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use MauticPlugin\MautomicCrmBundle\Entity\StageRepository;
-use MauticPlugin\MautomicCrmBundle\Form\ContactChoices;
+use MauticPlugin\MautomicCrmBundle\Form\RecordChoices;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -122,7 +121,7 @@ class DealType extends AbstractType
             'attr'          => ['class' => 'form-control'],
             'required'      => false,
             'placeholder'   => '',
-            'query_builder' => ContactChoices::queryBuilder(($options['data'] ?? null) instanceof Deal ? $options['data']->getContact() : null),
+            'query_builder' => RecordChoices::contacts(($options['data'] ?? null) instanceof Deal ? $options['data']->getContact() : null),
         ]);
 
         $builder->add('company', EntityType::class, [
@@ -133,9 +132,7 @@ class DealType extends AbstractType
             'attr'          => ['class' => 'form-control'],
             'required'      => false,
             'placeholder'   => '',
-            'query_builder' => fn (CompanyRepository $repo) => $repo->createQueryBuilder('c')
-                ->orderBy('c.name', 'ASC')
-                ->setMaxResults(200),
+            'query_builder' => RecordChoices::companies(($options['data'] ?? null) instanceof Deal ? $options['data']->getCompany() : null),
         ]);
 
         $builder->add(

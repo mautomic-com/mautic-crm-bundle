@@ -86,7 +86,7 @@ In production, these commands should be scheduled via cron (typically every 1-5 
 
 ## Requirements
 
-- Mautic 7.2+ (tested on 7.3)
+- Mautic 7.2+ (tested on 7.3); the **Deals** tab on the company page needs 7.3
 - PHP 8.2+
 
 ## Installation

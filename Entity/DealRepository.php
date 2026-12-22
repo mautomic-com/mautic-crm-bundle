@@ -126,11 +126,50 @@ class DealRepository extends CommonRepository
      */
     public function findForContactPage(int $contactId, ?int $createdBy = null): array
     {
-        return $this->createContactQueryBuilder($contactId, $createdBy)
-            ->addSelect('st', 'p', 'o')
+        return $this->findLinked('contact', $contactId, $createdBy);
+    }
+
+    /**
+     * Published deals of a company, open ones first.
+     *
+     * @param int|null $createdBy only deals created by this user, or null for all
+     *
+     * @return Deal[]
+     */
+    public function findForCompanyPage(int $companyId, ?int $createdBy = null): array
+    {
+        return $this->findLinked('company', $companyId, $createdBy);
+    }
+
+    /**
+     * @param int|null $createdBy only deals created by this user, or null for all
+     */
+    public function countOpenDealsForContact(int $contactId, ?int $createdBy = null): int
+    {
+        return $this->countOpenLinked('contact', $contactId, $createdBy);
+    }
+
+    /**
+     * @param int|null $createdBy only deals created by this user, or null for all
+     */
+    public function countOpenDealsForCompany(int $companyId, ?int $createdBy = null): int
+    {
+        return $this->countOpenLinked('company', $companyId, $createdBy);
+    }
+
+    /**
+     * @param 'contact'|'company' $link
+     *
+     * @return Deal[]
+     */
+    private function findLinked(string $link, int $id, ?int $createdBy): array
+    {
+        return $this->createLinkedQueryBuilder($link, $id, $createdBy)
+            ->addSelect('st', 'p', 'o', 'c')
             ->addSelect("CASE WHEN st.type = 'open' THEN 0 ELSE 1 END AS HIDDEN isClosed")
             ->leftJoin('d.pipeline', 'p')
             ->leftJoin('d.owner', 'o')
+            ->leftJoin('d.contact', 'c')
             ->orderBy('isClosed', 'ASC')
             ->addOrderBy('d.dateAdded', 'DESC')
             ->addOrderBy('d.id', 'DESC')
@@ -139,11 +178,11 @@ class DealRepository extends CommonRepository
     }
 
     /**
-     * @param int|null $createdBy only deals created by this user, or null for all
+     * @param 'contact'|'company' $link
      */
-    public function countOpenDealsForContact(int $contactId, ?int $createdBy = null): int
+    private function countOpenLinked(string $link, int $id, ?int $createdBy): int
     {
-        return (int) $this->createContactQueryBuilder($contactId, $createdBy)
+        return (int) $this->createLinkedQueryBuilder($link, $id, $createdBy)
             ->select('COUNT(d.id)')
             ->andWhere('st.type = :open')
             ->setParameter('open', 'open')
@@ -151,13 +190,16 @@ class DealRepository extends CommonRepository
             ->getSingleScalarResult();
     }
 
-    private function createContactQueryBuilder(int $contactId, ?int $createdBy): QueryBuilder
+    /**
+     * @param 'contact'|'company' $link
+     */
+    private function createLinkedQueryBuilder(string $link, int $id, ?int $createdBy): QueryBuilder
     {
         $qb = $this->createQueryBuilder('d')
             ->leftJoin('d.stage', 'st')
-            ->where('d.contact = :contactId')
+            ->where("d.{$link} = :linkedId")
             ->andWhere('d.isPublished = :published')
-            ->setParameter('contactId', $contactId)
+            ->setParameter('linkedId', $id)
             ->setParameter('published', true);
 
         if (null !== $createdBy) {

@@ -38,7 +38,8 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Where | What | Code |
 |---|---|---|
 | Campaign builder | "Create deal" action, with `{contactfield=…}` tokens in the deal name | `EventListener/CampaignSubscriber.php` |
-| Contact page | **CRM** tab: deals, open tasks, latest notes; the buttons open the forms with `?contactId=` | `EventListener/ContactTabSubscriber.php`, `Controller/ContactPrefillTrait.php` |
+| Contact page | **CRM** tab: deals, open tasks, latest notes; the buttons open the forms with `?contactId=` | `EventListener/ContactTabSubscriber.php`, `Controller/PrefillTrait.php` |
+| Company page (Mautic 7.3+) | **Deals** tab: totals per currency, open deals, won and lost deals; the button opens the form with `?companyId=` | `EventListener/CompanyTabSubscriber.php`, `Controller/PrefillTrait.php` |
 | Segment builder | Contact filters: deal pipeline, deal stage, deal amount | `EventListener/SegmentSubscriber.php` |
 | Audit log | Deal create/update entries | `EventListener/DealSubscriber.php` |
 | Task list | "Add to queue" batch button | `EventListener/TaskButtonSubscriber.php` |

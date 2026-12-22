@@ -20,7 +20,7 @@ use Symfony\Contracts\Service\Attribute\Required;
 
 class DealController extends AbstractStandardFormController
 {
-    use ContactPrefillTrait;
+    use PrefillTrait;
 
     private DealModel $dealModel;
 
@@ -55,7 +55,7 @@ class DealController extends AbstractStandardFormController
      */
     protected function getViewArguments(array $args, $action): array
     {
-        $args = $this->keepContactInRoute($args, $action);
+        $args = $this->keepOriginInRoute($args, $action);
 
         if ('view' === $action) {
             $entity = $args['viewParameters']['item'] ?? null;
@@ -129,7 +129,7 @@ class DealController extends AbstractStandardFormController
     }
 
     /**
-     * A new deal opens after saving; cancelling a deal started from a contact leads back to that contact.
+     * A new deal opens after saving; cancelling a deal started from a contact or company leads back there.
      *
      * @param array<string, mixed> $args
      * @param mixed                $action
@@ -138,9 +138,9 @@ class DealController extends AbstractStandardFormController
      */
     protected function getPostActionRedirectArguments(array $args, $action): array
     {
-        $contact = 'new' === $action && null === $args['entity']->getId() ? $this->getRequestedContact() : null;
+        $origin = 'new' === $action && null === $args['entity']->getId() ? $this->getOrigin() : null;
 
-        return null === $contact ? $args : $this->redirectArgumentsToContact($args, $contact);
+        return null === $origin ? $args : $this->redirectArgumentsToOrigin($args, $origin);
     }
 
     protected function getTemplateBase(): string

@@ -15,7 +15,7 @@ use Mautic\UserBundle\Form\Type\UserListType;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
-use MauticPlugin\MautomicCrmBundle\Form\ContactChoices;
+use MauticPlugin\MautomicCrmBundle\Form\RecordChoices;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -75,7 +75,7 @@ class TaskType extends AbstractType
             'attr'          => ['class' => 'form-control'],
             'required'      => false,
             'placeholder'   => 'mautomic_crm.task.contact.choose',
-            'query_builder' => ContactChoices::queryBuilder(($options['data'] ?? null) instanceof Task ? $options['data']->getContact() : null),
+            'query_builder' => RecordChoices::contacts(($options['data'] ?? null) instanceof Task ? $options['data']->getContact() : null),
         ]);
 
         $builder->add('dueDate', DateTimeType::class, [

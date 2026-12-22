@@ -1,0 +1,41 @@
+<div class="tab-pane fade bdr-w-0" id="mautomic-crm-company-deals">
+    {% if crm.canCreateDeal %}
+        <div class="mb-md">
+            <a class="btn btn-primary btn-sm" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_deal_action', {'objectAction': 'new', 'companyId': crm.companyId}) }}">
+                <i class="ri-add-line"></i> {{ 'mautomic_crm.deal.new'|trans }}
+            </a>
+        </div>
+    {% endif %}
+
+    {% if crm.openDeals is empty and crm.closedDeals is empty %}
+        <p class="text-muted">{{ 'mautomic_crm.company.deals.empty'|trans }}</p>
+    {% else %}
+        <div class="row mb-md">
+            {% for type, summary in crm.summary %}
+                <div class="col-sm-6" id="mautomic-crm-company-{{ type }}">
+                    <div class="text-muted">{{ ('mautomic_crm.company.deals.' ~ type)|trans({'%count%': summary.count}) }}</div>
+                    {% for currency, total in summary.totals %}
+                        <h3 class="mt-0 mb-0">{{ total|number_format(2) }} {{ currency }}</h3>
+                    {% else %}
+                        <h3 class="mt-0 mb-0">-</h3>
+                    {% endfor %}
+                </div>
+            {% endfor %}
+        </div>
+
+        {% if crm.openDeals is empty %}
+            <p class="text-muted">{{ 'mautomic_crm.company.deals.no_open'|trans }}</p>
+        {% else %}
+            {{ include('@MautomicCrm/Company/deals_table.html.twig', {'deals': crm.openDeals, 'tableId': 'mautomic-crm-company-open-deals'}, with_context = false) }}
+        {% endif %}
+
+        {% if crm.closedDeals is not empty %}
+            <details class="mt-md" id="mautomic-crm-company-closed">
+                <summary class="btn btn-default btn-sm mb-sm">
+                    <i class="ri-arrow-down-s-line"></i> {{ 'mautomic_crm.company.deals.closed'|trans({'%count%': crm.closedDeals|length}) }}
+                </summary>
+                {{ include('@MautomicCrm/Company/deals_table.html.twig', {'deals': crm.closedDeals, 'tableId': 'mautomic-crm-company-closed-deals'}, with_context = false) }}
+            </details>
+        {% endif %}
+    {% endif %}
+</div>
