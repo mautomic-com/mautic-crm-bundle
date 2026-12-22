@@ -28,6 +28,7 @@ class DealStageChangeTest extends MauticMysqlTestCase
         ]);
 
         $this->assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
+        $this->assertStringContainsString('Deal stage updated successfully.', (string) $this->client->getResponse()->getContent());
 
         $this->em->clear();
         $updatedDeal = $this->em->find(Deal::class, $dealId);
@@ -49,6 +50,7 @@ class DealStageChangeTest extends MauticMysqlTestCase
         ]);
 
         $this->assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
+        $this->assertStringContainsString('Invalid stage selected for this pipeline.', (string) $this->client->getResponse()->getContent());
 
         $this->em->clear();
         $unchangedDeal = $this->em->find(Deal::class, $deal->getId());

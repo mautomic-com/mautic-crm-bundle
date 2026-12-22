@@ -116,23 +116,24 @@ class TaskQueueController extends AbstractStandardFormController
         ]);
     }
 
-    public function focusUpdateAction(Request $request, int|string $objectId): JsonResponse
+    /**
+     * Save "Done" or "Skip" from the focus card, then show the next task.
+     */
+    public function focusUpdateAction(Request $request, int|string $objectId): Response
     {
         $queue = $this->taskQueueModel->getEntity((int) $objectId);
 
         if (null === $queue) {
-            return new JsonResponse(['success' => false, 'message' => 'Queue not found'], Response::HTTP_NOT_FOUND);
+            return $this->notFound();
         }
 
-        $itemId = (int) $request->request->get('itemId', 0);
-        $action = $request->request->get('action', 'completed');
-
-        $itemRepo = $this->taskQueueModel->getItemRepository();
-        $item     = $itemRepo->find($itemId);
+        $item = $this->taskQueueModel->getItemRepository()->find((int) $request->request->get('itemId', 0));
 
         if (!$item instanceof TaskQueueItem || $item->getQueue()?->getId() !== $queue->getId()) {
-            return new JsonResponse(['success' => false, 'message' => 'Item not found'], Response::HTTP_NOT_FOUND);
+            return $this->notFound();
         }
+
+        $action = $request->request->get('action');
 
         if ('completed' === $action) {
             $this->taskQueueModel->updateItemStatus($item, 'completed');
@@ -145,21 +146,9 @@ class TaskQueueController extends AbstractStandardFormController
             $this->taskQueueModel->updateItemStatus($item, 'skipped');
         }
 
-        $nextItem = $itemRepo->getNextPendingItem((int) $queue->getId());
-        $stats    = $itemRepo->getQueueStats((int) $queue->getId());
-
-        return new JsonResponse([
-            'success'  => true,
-            'stats'    => $stats,
-            'nextItem' => null !== $nextItem ? [
-                'id'       => $nextItem->getId(),
-                'taskId'   => $nextItem->getTask()?->getId(),
-                'title'    => $nextItem->getTask()?->getTitle(),
-                'dueDate'  => $nextItem->getTask()?->getDueDate()?->format('Y-m-d H:i'),
-                'priority' => $nextItem->getTask()?->getPriority(),
-                'deal'     => $nextItem->getTask()?->getDeal()?->getName(),
-                'contact'  => $nextItem->getTask()?->getContact()?->getName(),
-            ] : null,
+        return $this->redirectToRoute('mautic_mautomic_crm_task_queue_action', [
+            'objectAction' => 'focus',
+            'objectId'     => $queue->getId(),
         ]);
     }
 
