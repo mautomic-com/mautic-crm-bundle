@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Tests\Functional\Api;
 
 use Mautic\CoreBundle\Test\MauticMysqlTestCase;
+use Mautic\LeadBundle\Entity\Lead;
+use MauticPlugin\MautomicCrmBundle\Entity\Deal;
+use MauticPlugin\MautomicCrmBundle\Entity\DealContact;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use Symfony\Component\HttpFoundation\Response;
@@ -111,5 +114,72 @@ class DealApiControllerTest extends MauticMysqlTestCase
         $this->assertSame(Response::HTTP_OK, $clientResponse->getStatusCode());
         $this->assertArrayHasKey('mautomic_deals', $response);
         $this->assertGreaterThanOrEqual(2, count($response['mautomic_deals']));
+    }
+
+    public function testContactIsThePrimaryContact(): void
+    {
+        $marta  = $this->createContact('Marta');
+        $tom    = $this->createContact('Tom');
+        $dealId = $this->sendDeal('POST', 'new', ['name' => 'Deal', 'pipeline' => $this->pipelineId, 'stage' => $this->stageId, 'contact' => $marta->getId()])['id'];
+        $this->assertSame([$marta->getId()], $this->peopleIds($dealId));
+
+        $deal = $this->sendDeal('PATCH', $dealId.'/edit', ['contact' => $tom->getId()]);
+        $this->assertSame((int) $tom->getId(), (int) $deal['contact']['id']);
+        $this->assertSame([$tom->getId(), $marta->getId()], $this->peopleIds($dealId), 'The previous contact stays on the deal.');
+
+        $deal = $this->sendDeal('PATCH', $dealId.'/edit', ['name' => 'Renamed']);
+        $this->assertSame((int) $tom->getId(), (int) $deal['contact']['id']);
+        $this->assertSame([$tom->getId(), $marta->getId()], $this->peopleIds($dealId));
+    }
+
+    public function testClearingContact(): void
+    {
+        $marta  = $this->createContact('Marta');
+        $tom    = $this->createContact('Tom');
+        $dealId = $this->sendDeal('POST', 'new', ['name' => 'Deal', 'pipeline' => $this->pipelineId, 'stage' => $this->stageId, 'contact' => $marta->getId()])['id'];
+
+        $this->sendDeal('PATCH', $dealId.'/edit', ['contact' => '']);
+        $this->assertSame([], $this->peopleIds($dealId));
+
+        $this->sendDeal('PATCH', $dealId.'/edit', ['contact' => $marta->getId()]);
+        $this->sendDeal('PATCH', $dealId.'/edit', ['contact' => $tom->getId()]);
+        $this->client->request('PATCH', "/api/mautomic/deals/{$dealId}/edit", ['contact' => '']);
+        $this->assertSame(Response::HTTP_BAD_REQUEST, $this->client->getResponse()->getStatusCode(), 'Others remain, so there has to be a primary contact.');
+        $this->assertSame([$tom->getId(), $marta->getId()], $this->peopleIds($dealId));
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     *
+     * @return array<string, mixed>
+     */
+    private function sendDeal(string $method, string $path, array $payload): array
+    {
+        $this->client->request($method, '/api/mautomic/deals/'.$path, $payload);
+        $this->assertResponseIsSuccessful();
+
+        return json_decode((string) $this->client->getResponse()->getContent(), true)['deal'];
+    }
+
+    private function createContact(string $firstname): Lead
+    {
+        $contact = new Lead();
+        $contact->setFirstname($firstname);
+        $this->em->persist($contact);
+        $this->em->flush();
+
+        return $contact;
+    }
+
+    /**
+     * @return array<int|string|null> contact IDs, the primary contact first
+     */
+    private function peopleIds(int $dealId): array
+    {
+        $this->em->clear();
+        $deal = $this->em->find(Deal::class, $dealId);
+        $this->assertInstanceOf(Deal::class, $deal);
+
+        return array_map(static fn (DealContact $person) => $person->getContact()->getId(), $deal->getPeople());
     }
 }

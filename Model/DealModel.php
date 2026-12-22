@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Model;
 
 use Mautic\CoreBundle\Model\FormModel;
+use Mautic\LeadBundle\Entity\Lead;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
+use MauticPlugin\MautomicCrmBundle\Entity\DealContact;
 use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
@@ -114,9 +116,63 @@ class DealModel extends FormModel
                     $entity->setStage($firstStage);
                 }
             }
+
+            $clearedPrimary = $entity->getClearedPrimary();
+            if (null !== $clearedPrimary) {
+                $this->takeOffDeal($entity, $clearedPrimary);
+            }
         }
 
         parent::saveEntity($entity, $unlock);
+    }
+
+    /**
+     * The first person on a deal becomes its primary contact.
+     */
+    public function addPerson(Deal $deal, Lead $contact, ?string $role): void
+    {
+        $isFirst = [] === $deal->getPeople();
+        $deal->addPerson($contact, $role);
+        if ($isFirst) {
+            $deal->setContact($contact);
+        }
+
+        $this->saveEntity($deal);
+    }
+
+    public function updatePerson(Deal $deal, DealContact $person, ?string $role, bool $makePrimary): void
+    {
+        $deal->changeRole($person, $role);
+        if ($makePrimary) {
+            $deal->setContact($person->getContact());
+        }
+
+        $this->saveEntity($deal);
+    }
+
+    /**
+     * @return bool false when the person is the primary contact, others remain and none of them was chosen instead
+     */
+    public function removePerson(Deal $deal, DealContact $person, ?DealContact $newPrimary = null): bool
+    {
+        if ($person->isPrimary()) {
+            if (\count($deal->getPeople()) > 1 && (null === $newPrimary || $newPrimary === $person)) {
+                return false;
+            }
+
+            $deal->setContact($newPrimary === $person ? null : $newPrimary?->getContact());
+        }
+
+        $this->takeOffDeal($deal, $person);
+        $this->saveEntity($deal);
+
+        return true;
+    }
+
+    private function takeOffDeal(Deal $deal, DealContact $person): void
+    {
+        $deal->removePerson($person);
+        $this->em->remove($person);
     }
 
     /**

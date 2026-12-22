@@ -144,7 +144,7 @@ class TaskRepository extends CommonRepository
             ->addSelect('CASE WHEN t.dueDate IS NULL THEN 1 ELSE 0 END AS HIDDEN noDueDate')
             ->leftJoin('t.deal', 'd')
             ->leftJoin('t.owner', 'o')
-            ->where('t.contact = :contactId OR d.contact = :contactId')
+            ->where('t.contact = :contactId OR '.DealContactRepository::isOnDeal('d', 'contactId'))
             ->andWhere('t.status = :open')
             ->setParameter('contactId', $contactId)
             ->setParameter('open', 'open')

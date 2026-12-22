@@ -9,9 +9,9 @@ use Mautic\LeadBundle\Event\SegmentDictionaryGenerationEvent;
 use Mautic\LeadBundle\LeadEvents;
 use Mautic\LeadBundle\Provider\TypeOperatorProviderInterface;
 use Mautic\LeadBundle\Segment\OperatorOptions;
-use Mautic\LeadBundle\Segment\Query\Filter\ForeignValueFilterQueryBuilder;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\StageRepository;
+use MauticPlugin\MautomicCrmBundle\Segment\DealFilterQueryBuilder;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -81,33 +81,30 @@ class SegmentSubscriber implements EventSubscriberInterface
     public function onSegmentDictionaryGenerate(SegmentDictionaryGenerationEvent $event): void
     {
         $event->addTranslation('deal_pipeline', [
-            'type'                => ForeignValueFilterQueryBuilder::getServiceId(),
+            'type'                => DealFilterQueryBuilder::getServiceId(),
             'foreign_table'       => 'mautomic_deals',
             'foreign_table_field' => 'contact_id',
             'table'               => 'leads',
             'table_field'         => 'id',
             'field'               => 'pipeline_id',
-            'where'               => 'mautomic_deals.is_published = 1',
         ]);
 
         $event->addTranslation('deal_stage', [
-            'type'                => ForeignValueFilterQueryBuilder::getServiceId(),
+            'type'                => DealFilterQueryBuilder::getServiceId(),
             'foreign_table'       => 'mautomic_deals',
             'foreign_table_field' => 'contact_id',
             'table'               => 'leads',
             'table_field'         => 'id',
             'field'               => 'stage_id',
-            'where'               => 'mautomic_deals.is_published = 1',
         ]);
 
         $event->addTranslation('deal_amount', [
-            'type'                => ForeignValueFilterQueryBuilder::getServiceId(),
+            'type'                => DealFilterQueryBuilder::getServiceId(),
             'foreign_table'       => 'mautomic_deals',
             'foreign_table_field' => 'contact_id',
             'table'               => 'leads',
             'table_field'         => 'id',
             'field'               => 'amount',
-            'where'               => 'mautomic_deals.is_published = 1',
         ]);
     }
 

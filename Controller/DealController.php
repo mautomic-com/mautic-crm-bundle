@@ -8,6 +8,7 @@ use Mautic\CoreBundle\Controller\AbstractStandardFormController;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldValueRepository;
+use MauticPlugin\MautomicCrmBundle\Form\Type\DealPersonType;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use MauticPlugin\MautomicCrmBundle\Model\NoteModel;
 use MauticPlugin\MautomicCrmBundle\Model\TaskModel;
@@ -75,6 +76,14 @@ class DealController extends AbstractStandardFormController
                     $args['viewParameters']['pipelineStages'] = $this->dealModel->getStageRepository()->getStagesByPipeline((int) $pipeline->getId());
                 } else {
                     $args['viewParameters']['pipelineStages'] = [];
+                }
+
+                $canEdit = $this->security->hasEntityAccess('mautomic_crm:deals:editown', 'mautomic_crm:deals:editother', $entity->getCreatedBy());
+                if ($canEdit) {
+                    $args['viewParameters']['personForm'] = $this->createForm(DealPersonType::class, null, [
+                        'deal'   => $entity,
+                        'action' => $this->generateUrl('mautic_mautomic_crm_deal_person_add', ['dealId' => $entity->getId()]),
+                    ])->createView();
                 }
 
                 $args['viewParameters']['customFields']      = $this->dealFieldRepository->getPublishedFields();
