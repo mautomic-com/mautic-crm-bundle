@@ -1,0 +1,64 @@
+# Architecture
+
+A Mautic 7 plugin that follows Mautic's own bundle structure: no custom framework, no changes to Mautic core.
+The code is the reference for fields and mappings; this page explains how the pieces fit.
+
+## Domain
+
+```
+Pipeline 1──* Stage                      (stage: order, probability 0–100, type open|won|lost)
+Deal *──1 Pipeline, *──1 Stage           (both required)
+Deal *──0..1 Contact (Lead), Company, Owner (User), Category
+Deal 1──* DealFieldValue *──1 DealField  (custom deal properties, defined in CRM settings)
+Task *──0..1 Deal, Contact; *──0..1 Owner
+TaskQueue 1──* TaskQueueItem *──1 Task   (a saved, ordered list of tasks to work through)
+Note *──0..1 Deal, Contact               (type: general, call, meeting, email)
+```
+
+Won and lost stages are terminal: a deal in one of them is closed. Exactly one pipeline is the default, and a new
+deal gets the default pipeline and its first stage (`DealModel::getEntity()`, enforced again in `saveEntity()`).
+
+All tables start with `mautomic_` (Mautic adds the instance's table prefix on top).
+
+## Layers
+
+Every entity uses the same stack as Mautic's own bundles; dependencies only point down:
+
+```
+Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends CommonRepository)
+  →  Model (extends FormModel; ForecastModel is a read-only query service)
+    →  Controller (extends AbstractStandardFormController; Api/ controllers for REST)
+      →  Form/Type  →  Resources/views (Twig)
+```
+
+`harness/check-architecture.sh` enforces the structural part, and CI runs it.
+
+## Integration with Mautic
+
+| Where | What | Code |
+|---|---|---|
+| Campaign builder | "Create deal" action, with `{contactfield=…}` tokens in the deal name | `EventListener/CampaignSubscriber.php` |
+| Segment builder | Contact filters: deal pipeline, deal stage, deal amount | `EventListener/SegmentSubscriber.php` |
+| Audit log | Deal create/update entries | `EventListener/DealSubscriber.php` |
+| Task list | "Add to queue" batch button | `EventListener/TaskButtonSubscriber.php` |
+| Notifications | Task reminders, sent by `mautomic:tasks:send-reminders` (cron) | `Command/SendTaskRemindersCommand.php` |
+| Own events | Pre/post save and delete for each entity | `MautomicCrmEvents.php` |
+
+Templates style themselves with Mautic's CSS custom properties (`--layer-01`, `--text-primary`, …) with fallbacks,
+so they follow whatever admin theme is active. The plugin ships no CSS for other plugins and expects none.
+
+## Routes, API, permissions
+
+- UI under `/s/mautomic/…` (dashboard, pipelines, deals, tasks, task-queues, notes) and settings under
+  `/s/mautomic-crm/settings`. Route names: `mautic_mautomic_crm_{entity}_index|action`; `routeBase` is
+  `mautomic_crm_{entity}`.
+- REST API under `/api/mautomic/…` for pipelines, deals, tasks, notes, task-queues and deal-fields (standard
+  entity routes), plus `/api/mautomic/forecast`. An API controller's `entityNameMulti` must equal the route's
+  `name` in `Config/config.php` (`mautomic_deals`, not `deals`).
+- One permission class, `MautomicCrmPermissions` (`mautomic_crm`). Pipelines use standard permissions
+  (view, create, edit, delete, publish); deals, tasks and notes use extended ones (adds viewown, editown,
+  deleteown).
+
+## Menu
+
+A top-level "CRM" item with Dashboard, Deals, Pipelines and Tasks, and CRM settings in the admin menu.
