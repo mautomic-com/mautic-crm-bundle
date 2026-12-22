@@ -1,0 +1,17 @@
+# Copy to <mautic>/.ddev/docker-compose.e2e-report.yaml (keep it untracked there) and run "ddev restart".
+# Serves the Codeception HTML report at https://<ddev-host>:8090/report.html (harness/e2e-run.sh, e2e-report.sh).
+services:
+  e2e-report:
+    image: nginx:alpine
+    container_name: ddev-${DDEV_SITENAME}-e2e-report
+    expose:
+      - 80
+    environment:
+      - VIRTUAL_HOST=$DDEV_HOSTNAME
+      - HTTPS_EXPOSE=8090:80
+      - HTTP_EXPOSE=8091:80
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: $DDEV_APPROOT
+    volumes:
+      - "../plugins/MautomicCrmBundle/Tests/acceptance/_output:/usr/share/nginx/html:ro"

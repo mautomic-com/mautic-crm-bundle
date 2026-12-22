@@ -1,174 +1,82 @@
-# AGENTS.md — MautomicCrmBundle
+# AGENTS.md: Mautic CRM plugin (MautomicCrmBundle)
 
-This is the entry point for all AI agent work on the MautomicCrmBundle plugin.
-**Do NOT modify any files in the Mautic installation** — only files in this plugin directory.
+Instructions for anyone changing this plugin, human or AI agent, in any editor or tool.
+This file is the map: the details live in `docs/`, the checks in `harness/`, and CI runs the same checks.
 
-## Repositories
+## Golden rule
 
-| Repo | GitHub | Purpose |
-|------|--------|---------|
-| **mautic-crm-bundle** (this repo) | [mautomic-com/mautic-crm-bundle](https://github.com/mautomic-com/mautic-crm-bundle) | Plugin source code |
-| mautic-crm-harness | [mautomic-com/mautic-crm-harness](https://github.com/mautomic-com/mautic-crm-harness) | Specs, backlog, harness scripts |
+**Never modify Mautic itself.** Change only files in this repository. Mautic is infrastructure: CI clones it from
+`mautic/mautic` (branch `7.x`), so anything you patch in your local Mautic is missing there. No core patches, no
+custom Mautic config, no files the plugin needs outside this folder.
 
-## Harness Location
+## Where things are
 
-The harness repo must be checked out as a sibling of the Mautic installation:
+| What | Where |
+|---|---|
+| Local setup, daily commands, releasing | [docs/development.md](docs/development.md) |
+| Domain model, layers, integration points | [docs/architecture.md](docs/architecture.md) |
+| What to test and how | [docs/testing.md](docs/testing.md) |
+| Checking UI changes in a browser | [docs/browser-testing.md](docs/browser-testing.md) |
+| What to build next | [GitHub issues](https://github.com/mautomic-com/mautic-crm-bundle/issues) (each issue is the spec) |
+| Mautic core pitfalls (PHPStan rules, migrations, test container) | Mautic's own guide: `../../AGENTS.md` and `../../.agents/skills/mautic-dev/SKILL.md` in your Mautic checkout |
 
-```
-projects/mautic/
-├── mautic-crm-harness/           # Harness repo
-└── mautic-001/                   # Mautic 7 installation (DO NOT MODIFY)
-    └── plugins/
-        └── MautomicCrmBundle/    # THIS REPO (you are here)
-```
+Optional: the `mautic-plugin-dev` skill from [mautomic-com/agent-skills](https://github.com/mautomic-com/agent-skills)
+adds general knowledge about building Mautic plugins. Nothing here depends on it.
 
-Harness path from this directory: `../../../mautic-crm-harness/`
+## Commands
 
-## Before Starting Any Work
-
-1. Read the harness `AGENTS.md`: `../../../mautic-crm-harness/AGENTS.md`
-2. Read the feature spec from GitHub: `gh issue view <NUMBER> --repo mautomic-com/mautic-crm-bundle`
-3. Read known pitfalls in harness AGENTS.md "Known Patterns & Pitfalls" section
-
-## Mandatory Workflow
-
-**Every feature follows this workflow. No exceptions.**
-
-### 1. Read feature spec → 2. Create branch → 3. Build → 4. Run checks → 5. Browser smoke test → 6. Push + PR → 7. CI green → 8. Report
-
-Full details in `../../../mautic-crm-harness/AGENTS.md` under "Agent Workflow: Feature Implementation".
-
-## Quick Commands (from Mautic root: `../../`)
+The plugin must sit at `<mautic>/plugins/MautomicCrmBundle`. The scripts find Mautic from there and use DDEV when
+it is installed.
 
 ```bash
-# Harness scripts (recommended)
-../mautic-crm-harness/harness/test-local.sh .       # Unit + Functional tests
-../mautic-crm-harness/harness/lint-local.sh .        # PHPStan + CS
-../mautic-crm-harness/harness/lint-local.sh . --fix  # Auto-fix CS
-
-# Direct DDEV commands
-ddev exec php bin/phpunit plugins/MautomicCrmBundle/Tests/Unit/ --testdox
-ddev exec php bin/phpunit -c app/phpunit.xml.dist plugins/MautomicCrmBundle/Tests/Functional/ --testdox
-ddev exec php -d memory_limit=1G bin/phpstan analyse -c plugins/MautomicCrmBundle/phpstan.neon plugins/MautomicCrmBundle/
-ddev exec bin/php-cs-fixer fix plugins/MautomicCrmBundle/ --dry-run --diff --config=.php-cs-fixer.php
+harness/check.sh                 # everything CI runs: architecture, PHPStan + CS, unit + functional tests
+harness/test.sh [unit|functional|all] [FILTER]   # --fresh first after entity changes
+harness/lint.sh [--fix]          # PHPStan level 6 + PHP CS Fixer, plugin only
+harness/reset.sh                 # reinstall Mautic with the plugin and demo data (before browser checks)
+harness/e2e-run.sh [Cest]        # Codeception acceptance tests
 ```
 
-## Browser Smoke Testing
+## Workflow for a change
 
-Login: `https://<your-ddev-site>` — use your local Mautic admin credentials
+1. **Read the issue**: `gh issue view <NUMBER> --repo mautomic-com/mautic-crm-bundle`. Ask if anything is unclear.
+2. **Branch** from an up-to-date `main`: `feature/<issue>-short-name` or `fix/...`.
+3. **Build it with tests.** Follow Mautic's patterns (copy from the nearest class in this plugin or from
+   `app/bundles/LeadBundle`, `plugins/MauticFocusBundle`). See [docs/testing.md](docs/testing.md) for the minimum.
+4. **Run `harness/check.sh`** until it passes.
+5. **Check the UI** if you touched it: `harness/reset.sh`, then go through the issue's browser checks
+   ([docs/browser-testing.md](docs/browser-testing.md)).
+6. **Open a PR** with: what changed, test results, each browser check with its result, decisions you made.
+   Update `CHANGELOG.md` under "Unreleased" for anything a user would notice.
+7. **Wait for CI to pass** before reporting the work as done.
 
-Use Cursor IDE browser MCP or browser-use subagent to verify UI flows.
-Every feature spec lists specific browser smoke tests that MUST pass.
+## Principles
 
-### Browser Testing Recipes (follow these exactly to avoid retries)
+1. Follow Mautic 7 patterns exactly; don't invent conventions. Entities map with `loadMetadata()` and
+   `ClassMetadataBuilder`, models extend `FormModel`, CRUD controllers extend `AbstractStandardFormController`.
+2. A rule that matters is enforced by a script, a linter or a test, not only written down. Error messages say
+   what to do (see `harness/check-architecture.sh`).
+3. Every bug fixed gets a regression test.
+4. Every user-facing string goes through translations (`Translations/en_US/*.ini`), keys `mautomic_crm.{entity}.{context}`.
+5. Templates use Mautic's CSS custom properties, so they follow any admin theme; never rely on a specific theme.
+6. Small PRs that do one thing.
 
-**1. After EVERY navigation, hide the Symfony debug toolbar — it blocks clicks:**
-```
-browser_navigate → url: javascript:void(document.querySelector('.sf-toolbar')&&(document.querySelector('.sf-toolbar').style.display='none'))
-```
+## Known pitfalls
 
-**2. Navigate directly to URLs instead of clicking through menus:**
-```
-Pipelines list:  https://<your-ddev-site>/s/mautomic/pipelines
-Pipeline detail: https://<your-ddev-site>/s/mautomic/pipelines/view/{id}
-Pipeline edit:   https://<your-ddev-site>/s/mautomic/pipelines/edit/{id}
-Deals list:      https://<your-ddev-site>/s/mautomic/deals
-Deal new:        https://<your-ddev-site>/s/mautomic/deals/new
-Deal detail:     https://<your-ddev-site>/s/mautomic/deals/view/{id}
-Deal edit:       https://<your-ddev-site>/s/mautomic/deals/edit/{id}
-Tasks list:      https://<your-ddev-site>/s/mautomic/tasks
-Task new:        https://<your-ddev-site>/s/mautomic/tasks/new
-Task detail:     https://<your-ddev-site>/s/mautomic/tasks/view/{id}
-```
+| Situation | What to do |
+|---|---|
+| Dependencies in controllers and models (Mautic 7.3+) | Never `$this->getModel('…')`, `$em->getRepository(X::class)` or `$container->get('…')`: Mautic's PHPStan rules reject them. Add typed private properties set by a `#[Required] public function autowire<ShortClassName>(…)` method (e.g. `autowireDealController()`); don't redeclare the parent constructor. |
+| API controllers | Constructor injection, not `initialize()`; set the model via `ModelFactory`. `entityNameMulti` must equal the API route's `name` in `Config/config.php` (`mautomic_pipelines`). |
+| Detail view buttons | Put `close` in the `preHeader` block and edit/delete in the `actions` block: `close` in the same include hides the others. |
+| `UserListType` on an entity field | Add `IdToEntityModelTransformer` and `multiple: false`: the raw type returns an array, the setter expects a `User`. |
+| Nullable int form fields | If the field can be submitted empty, the setter takes `?int` (with `??= 0` where the column is NOT NULL). |
+| Pipeline and stage on a deal | Columns are NOT NULL: defaults in `DealModel::getEntity()`, enforced in `saveEntity()`. |
+| Mautic 7.3 `final` event classes in tests | Build real events and assert on their state; don't mock them. |
+| `Lead` fields in DQL | Lowercase: `firstname`, `lastname`. |
+| Entity or service changes don't show up | `ddev exec rm -rf var/cache`; after `Config/config.php` changes also `mautic:plugins:reload`. |
+| PHPStan: container XML does not exist | `harness/lint.sh` builds it; if it persists, remove `var/cache/test` and rerun. |
 
-**3. Submit Mautic forms via JS (Save & Close dropdown is unreliable via accessibility refs):**
-```
-browser_navigate → url: javascript:void(document.querySelector('form')?.submit())
-```
+## Coding standards
 
-**4. Use compact interactive snapshots to reduce noise:**
-```
-browser_snapshot → interactive: true, compact: true
-```
-
-**5. To verify text content exists on a page**, take a screenshot (visual check) or grep the snapshot file:
-```
-browser_take_screenshot
-```
-
-**6. For dropdown menus (Options → Delete)**, click the dropdown button, then immediately take a fresh snapshot to get new refs. Dropdown item refs go stale quickly.
-
-**7. Resize browser to avoid overlap issues:**
-```
-browser_resize → width: 1280, height: 1024
-```
-
-**8. Recommended flow for each smoke test:**
-```
-browser_navigate (to URL)
-browser_navigate (hide toolbar JS)
-browser_snapshot (interactive, compact)
-browser_fill / browser_click (interact)
-browser_navigate (form submit JS) — if saving a form
-browser_take_screenshot — verify result
-```
-
-## Plugin Architecture
-
-```
-MautomicCrmBundle/
-├── Config/config.php          # Routes, menu items, categories
-├── Config/services.php        # Symfony DI (autowire, autoconfigure)
-├── Controller/                # CRUD (extend AbstractStandardFormController)
-│   └── Api/                   # REST API controllers
-├── Entity/                    # Doctrine entities + repositories
-├── Event/                     # Custom event objects
-├── Form/Type/                 # Symfony form types
-├── Model/                     # Business logic (extend FormModel)
-├── Resources/views/           # Twig templates
-├── Security/Permissions/      # Permission definitions
-├── Tests/Unit/                # PHPUnit unit tests
-├── Tests/Functional/          # PHPUnit functional tests (MauticMysqlTestCase)
-├── Translations/en_US/        # Translation strings
-└── .github/workflows/         # CI pipeline
-```
-
-## Key Entities
-
-| Entity   | Table              | Service Alias                         |
-|----------|--------------------|---------------------------------------|
-| Pipeline | mautomic_pipelines | mautic.mautomic_crm.model.pipeline    |
-| Stage    | mautomic_stages    | (child of Pipeline)                   |
-| Deal     | mautomic_deals     | mautic.mautomic_crm.model.deal        |
-| Task     | mautomic_tasks     | mautic.mautomic_crm.model.task        |
-| Note     | mautomic_notes     | mautic.mautomic_crm.model.note        |
-
-## Known Patterns & Pitfalls
-
-**Read these before writing any code. These are hard-won lessons from Phase 1.**
-
-| Pattern | What to do |
-|---------|------------|
-| Detail view buttons | Split `page_actions` into `preHeader` block (close) and `actions` block (edit/delete). Never put `close` with edit/delete in same include — `close` hides everything else. |
-| `UserListType` on entities | Use `IdToEntityModelTransformer` + `multiple: false`. Raw UserListType returns array, entity setters expect User object. See LeadBundle's LeadType for canonical example. |
-| Route naming | Routes: `mautic_mautomic_crm_{entity}_index/action`. routeBase: `mautomic_crm_{entity}`. |
-| API controllers | Constructor injection only, not `initialize()`. Set model via `ModelFactory`. |
-| Dependencies in controllers/models (Mautic 7.3+) | Never `$this->getModel('mautomic_crm.x')`, `$em->getRepository(X::class)` or `$container->get('...')`: Mautic's PHPStan rules reject them. Add typed private properties set by a `#[Required] public function autowire<ShortClassName>(...)` method (e.g. `autowireDealController()`); don't repeat the parent constructor. |
-| Event classes in tests | Mautic 7.3 made event classes `final`: build real instances (`new CampaignBuilderEvent($translator)`) and assert on their state instead of mocking them. |
-| API `entityNameMulti` | Must match `name` in config.php `api_routes` (e.g., `mautomic_pipelines` not `pipelines`). |
-| Nullable int form fields | If form field can submit empty, setter should accept `?int` with `??= 0` fallback. |
-| Pipeline/Stage on Deal | DB columns NOT NULL. Default in `DealModel::getEntity()`, enforce in `saveEntity()`. |
-| Cache after entity changes | Clear test cache: `ddev exec rm -rf var/cache/test` |
-| Functional test config | Use `-c app/phpunit.xml.dist` for KERNEL_CLASS env var. |
-| PHPStan needs cache | Build first: `ddev exec bash -c 'APP_ENV=test APP_DEBUG=1 php bin/console > /dev/null 2>&1'` |
-| Mautic 7 patterns | When in doubt, look at `app/bundles/LeadBundle/` or `app/bundles/EmailBundle/` for reference. |
-
-## Coding Standards
-
-- PHP 8.2+ with `declare(strict_types=1)`
-- PSR-12 / Symfony style, 4-space indent
-- Short array syntax `[]`, ordered imports
-- Explicit types, minimal DocBlocks
-- Translation key pattern: `mautomic_crm.{entity}.{context}`
-- Table prefix: `mautomic_`
-- Run PHPStan level 6 and CS Fixer before every PR
+PHP 8.2+, `declare(strict_types=1)`, Mautic's PHP CS Fixer config (`harness/lint.sh --fix`), PHPStan level 6,
+explicit types, DocBlocks only where types or behaviour aren't obvious. Tables `mautomic_{plural}`, columns
+`snake_case`, routes `mautic_mautomic_crm_{entity}_{action}`, permissions `mautomic_crm:{group}:{action}`.

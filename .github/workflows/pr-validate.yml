@@ -151,20 +151,9 @@ jobs:
       - name: Checkout plugin
         uses: actions/checkout@v4
 
+      # The same script developers run locally (harness/check.sh).
       - name: Validate architecture
-        run: |
-          grep -q 'extends PluginBundleBase' MautomicCrmBundle.php || { echo "FAIL: Bundle must extend PluginBundleBase"; exit 1; }
+        run: bash harness/check-architecture.sh
 
-          grep -q '"type": "mautic-plugin"' composer.json || { echo "FAIL: composer.json type must be mautic-plugin"; exit 1; }
-
-          test -f Config/config.php || { echo "FAIL: Config/config.php missing"; exit 1; }
-          test -f Config/services.php || { echo "FAIL: Config/services.php missing"; exit 1; }
-
-          for f in Entity/*.php; do
-            case "$f" in *Repository.php) continue;; esac
-            grep -q 'function loadMetadata' "$f" || { echo "FAIL: $f missing loadMetadata()"; exit 1; }
-          done
-
-          test -f Translations/en_US/messages.ini || { echo "FAIL: translations missing"; exit 1; }
-
-          echo "All architecture checks passed"
+      - name: Check harness scripts
+        run: for f in harness/*.sh; do bash -n "$f"; done

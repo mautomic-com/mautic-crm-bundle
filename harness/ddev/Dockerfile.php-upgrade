@@ -1,0 +1,7 @@
+# Copy to <mautic>/.ddev/web-build/ (keep it untracked there) and run "ddev restart".
+# The DDEV web image can ship an older PHP build than packages.sury.org, so php-imap fails with
+# "undefined symbol: smart_str_ferealloc" and composer install aborts on ext-imap. This upgrades PHP to match.
+ARG DDEV_PHP_VERSION
+RUN apt-get update -o Dir::Etc::SourceParts=/etc/apt/sources.list.d \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade "php${DDEV_PHP_VERSION}-*" \
+ && rm -rf /var/lib/apt/lists/*
