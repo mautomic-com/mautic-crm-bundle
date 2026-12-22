@@ -8,7 +8,10 @@ use Mautic\LeadBundle\Event\LeadListFiltersChoicesEvent;
 use Mautic\LeadBundle\Event\SegmentDictionaryGenerationEvent;
 use Mautic\LeadBundle\LeadEvents;
 use Mautic\LeadBundle\Provider\TypeOperatorProviderInterface;
+use Mautic\LeadBundle\Segment\OperatorOptions;
 use Mautic\LeadBundle\Segment\Query\Filter\ForeignValueFilterQueryBuilder;
+use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\StageRepository;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -17,6 +20,8 @@ class SegmentSubscriber implements EventSubscriberInterface
     public function __construct(
         private TypeOperatorProviderInterface $typeOperatorProvider,
         private TranslatorInterface $translator,
+        private PipelineRepository $pipelineRepository,
+        private StageRepository $stageRepository,
     ) {
     }
 
@@ -41,17 +46,27 @@ class SegmentSubscriber implements EventSubscriberInterface
             return;
         }
 
+        // No text operators: the values are IDs.
+        $listOperators = $this->typeOperatorProvider->getOperatorsIncluding([
+            OperatorOptions::EQUAL_TO,
+            OperatorOptions::NOT_EQUAL_TO,
+            OperatorOptions::EMPTY,
+            OperatorOptions::NOT_EMPTY,
+            OperatorOptions::INCLUDING_ANY,
+            OperatorOptions::EXCLUDING_ANY,
+        ]);
+
         $event->addChoice('lead', 'deal_pipeline', [
             'label'      => $this->translator->trans('mautomic_crm.segment.filter.deal_pipeline'),
-            'properties' => ['type' => 'select'],
-            'operators'  => $this->typeOperatorProvider->getOperatorsForFieldType('default'),
+            'properties' => ['type' => 'select', 'list' => $this->getChoices($this->pipelineRepository)],
+            'operators'  => $listOperators,
             'object'     => 'lead',
         ]);
 
         $event->addChoice('lead', 'deal_stage', [
             'label'      => $this->translator->trans('mautomic_crm.segment.filter.deal_stage'),
-            'properties' => ['type' => 'select'],
-            'operators'  => $this->typeOperatorProvider->getOperatorsForFieldType('default'),
+            'properties' => ['type' => 'select', 'list' => $this->getChoices($this->stageRepository)],
+            'operators'  => $listOperators,
             'object'     => 'lead',
         ]);
 
@@ -94,5 +109,21 @@ class SegmentSubscriber implements EventSubscriberInterface
             'field'               => 'amount',
             'where'               => 'mautomic_deals.is_published = 1',
         ]);
+    }
+
+    /**
+     * Unpublished pipelines stay at the end of the list. Without them, a saved segment that uses one
+     * would open with the first option selected, and saving it would silently change who is in it.
+     *
+     * @return array<string, int>
+     */
+    private function getChoices(PipelineRepository|StageRepository $repository): array
+    {
+        $choices = $repository->getChoices();
+        foreach ($repository->getChoices(false) as $name => $id) {
+            $choices[$this->translator->trans('mautomic_crm.segment.filter.unpublished', ['%name%' => $name])] = $id;
+        }
+
+        return $choices;
     }
 }

@@ -48,7 +48,7 @@ The action form lets you configure all deal properties:
 | **Amount** | No | Deal value. Leave empty if not applicable. |
 | **Currency** | No | Three-letter currency code (e.g. `USD`, `EUR`, `GBP`). |
 | **Pipeline** | Yes | Which sales pipeline to create the deal in. |
-| **Stage** | No | Starting stage within the pipeline. Defaults to the first stage if not specified. |
+| **Stage** | No | Starting stage within the pipeline. Defaults to the first stage if not specified or if it belongs to another pipeline. |
 
 ### Contact Field Tokens
 

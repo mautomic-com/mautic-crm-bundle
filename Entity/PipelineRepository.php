@@ -58,4 +58,33 @@ class PipelineRepository extends CommonRepository
     {
         return $this->findOneBy(['isDefault' => true]);
     }
+
+    /**
+     * Published (or only unpublished) pipelines, as name => id.
+     *
+     * @return array<string, int>
+     */
+    public function getChoices(bool $isPublished = true): array
+    {
+        /** @var array<array{id: int, name: string}> $rows */
+        $rows = $this->createQueryBuilder('p')
+            ->select('p.id, p.name')
+            ->where('p.isPublished = :published')
+            ->setParameter('published', $isPublished)
+            ->orderBy('p.name', 'ASC')
+            ->addOrderBy('p.id', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
+
+        $choices = [];
+        foreach ($rows as $row) {
+            $label = $row['name'];
+            if (isset($choices[$label])) {
+                $label .= ' ('.$row['id'].')';
+            }
+            $choices[$label] = $row['id'];
+        }
+
+        return $choices;
+    }
 }
