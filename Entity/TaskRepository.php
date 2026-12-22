@@ -129,4 +129,34 @@ class TaskRepository extends CommonRepository
 
         return $qb->getQuery()->getResult();
     }
+
+    /**
+     * Open tasks linked to the contact directly or through a deal; tasks without a due date come last.
+     *
+     * @param int|null $createdBy only tasks created by this user, or null for all
+     *
+     * @return Task[]
+     */
+    public function findOpenTasksForContact(int $contactId, ?int $createdBy = null): array
+    {
+        $qb = $this->createQueryBuilder('t')
+            ->addSelect('d', 'o')
+            ->addSelect('CASE WHEN t.dueDate IS NULL THEN 1 ELSE 0 END AS HIDDEN noDueDate')
+            ->leftJoin('t.deal', 'd')
+            ->leftJoin('t.owner', 'o')
+            ->where('t.contact = :contactId OR d.contact = :contactId')
+            ->andWhere('t.status = :open')
+            ->setParameter('contactId', $contactId)
+            ->setParameter('open', 'open')
+            ->orderBy('noDueDate', 'ASC')
+            ->addOrderBy('t.dueDate', 'ASC')
+            ->addOrderBy('t.id', 'ASC');
+
+        if (null !== $createdBy) {
+            $qb->andWhere('t.createdBy = :createdBy')
+                ->setParameter('createdBy', $createdBy);
+        }
+
+        return $qb->getQuery()->getResult();
+    }
 }

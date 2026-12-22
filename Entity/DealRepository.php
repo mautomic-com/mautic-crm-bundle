@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MautomicCrmBundle\Entity;
 
+use Doctrine\ORM\QueryBuilder;
 use Mautic\CoreBundle\Entity\CommonRepository;
 
 /**
@@ -47,7 +48,7 @@ class DealRepository extends CommonRepository
     }
 
     /**
-     * @param \Doctrine\ORM\QueryBuilder|\Doctrine\DBAL\Query\QueryBuilder $q
+     * @param QueryBuilder|\Doctrine\DBAL\Query\QueryBuilder $q
      *
      * @return array{string, array<mixed>}
      */
@@ -57,7 +58,7 @@ class DealRepository extends CommonRepository
     }
 
     /**
-     * @param \Doctrine\ORM\QueryBuilder|\Doctrine\DBAL\Query\QueryBuilder $q
+     * @param QueryBuilder|\Doctrine\DBAL\Query\QueryBuilder $q
      *
      * @return array{string, array<mixed>}
      */
@@ -114,5 +115,56 @@ class DealRepository extends CommonRepository
             ->addOrderBy('d.dateAdded', 'DESC')
             ->getQuery()
             ->getResult();
+    }
+
+    /**
+     * Published deals of a contact, open ones first.
+     *
+     * @param int|null $createdBy only deals created by this user, or null for all
+     *
+     * @return Deal[]
+     */
+    public function findForContactPage(int $contactId, ?int $createdBy = null): array
+    {
+        return $this->createContactQueryBuilder($contactId, $createdBy)
+            ->addSelect('st', 'p', 'o')
+            ->addSelect("CASE WHEN st.type = 'open' THEN 0 ELSE 1 END AS HIDDEN isClosed")
+            ->leftJoin('d.pipeline', 'p')
+            ->leftJoin('d.owner', 'o')
+            ->orderBy('isClosed', 'ASC')
+            ->addOrderBy('d.dateAdded', 'DESC')
+            ->addOrderBy('d.id', 'DESC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * @param int|null $createdBy only deals created by this user, or null for all
+     */
+    public function countOpenDealsForContact(int $contactId, ?int $createdBy = null): int
+    {
+        return (int) $this->createContactQueryBuilder($contactId, $createdBy)
+            ->select('COUNT(d.id)')
+            ->andWhere('st.type = :open')
+            ->setParameter('open', 'open')
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
+    private function createContactQueryBuilder(int $contactId, ?int $createdBy): QueryBuilder
+    {
+        $qb = $this->createQueryBuilder('d')
+            ->leftJoin('d.stage', 'st')
+            ->where('d.contact = :contactId')
+            ->andWhere('d.isPublished = :published')
+            ->setParameter('contactId', $contactId)
+            ->setParameter('published', true);
+
+        if (null !== $createdBy) {
+            $qb->andWhere('d.createdBy = :createdBy')
+                ->setParameter('createdBy', $createdBy);
+        }
+
+        return $qb;
     }
 }
