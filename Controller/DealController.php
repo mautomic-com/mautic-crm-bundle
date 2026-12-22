@@ -20,6 +20,8 @@ use Symfony\Contracts\Service\Attribute\Required;
 
 class DealController extends AbstractStandardFormController
 {
+    use ContactPrefillTrait;
+
     private DealModel $dealModel;
 
     private TaskModel $taskModel;
@@ -53,6 +55,8 @@ class DealController extends AbstractStandardFormController
      */
     protected function getViewArguments(array $args, $action): array
     {
+        $args = $this->keepContactInRoute($args, $action);
+
         if ('view' === $action) {
             $entity = $args['viewParameters']['item'] ?? null;
             if (null !== $entity && method_exists($entity, 'getId')) {
@@ -122,6 +126,21 @@ class DealController extends AbstractStandardFormController
         if (!empty($customFieldValues)) {
             $this->dealFieldValueRepository->saveValues($entity, $customFieldValues);
         }
+    }
+
+    /**
+     * A new deal opens after saving; cancelling a deal started from a contact leads back to that contact.
+     *
+     * @param array<string, mixed> $args
+     * @param mixed                $action
+     *
+     * @return array<string, mixed>
+     */
+    protected function getPostActionRedirectArguments(array $args, $action): array
+    {
+        $contact = 'new' === $action && null === $args['entity']->getId() ? $this->getRequestedContact() : null;
+
+        return null === $contact ? $args : $this->redirectArgumentsToContact($args, $contact);
     }
 
     protected function getTemplateBase(): string

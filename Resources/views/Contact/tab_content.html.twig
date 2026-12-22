@@ -1,0 +1,121 @@
+{% set visibleDealIds = crm.deals|map(deal => deal.id) %}
+<div class="tab-pane fade bdr-w-0" id="mautomic-crm-container">
+    <div class="mb-md">
+        {% if crm.canCreateDeal %}
+            <a class="btn btn-primary btn-sm" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_deal_action', {'objectAction': 'new', 'contactId': crm.contactId}) }}">
+                <i class="ri-add-line"></i> {{ 'mautomic_crm.deal.new'|trans }}
+            </a>
+        {% endif %}
+        {% if crm.canCreateTask %}
+            <a class="btn btn-default btn-sm" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_action', {'objectAction': 'new', 'contactId': crm.contactId}) }}">
+                <i class="ri-add-line"></i> {{ 'mautomic_crm.task.new'|trans }}
+            </a>
+        {% endif %}
+        {% if crm.canCreateNote %}
+            <a class="btn btn-default btn-sm" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_note_action', {'objectAction': 'new', 'contactId': crm.contactId}) }}">
+                <i class="ri-add-line"></i> {{ 'mautomic_crm.note.new'|trans }}
+            </a>
+        {% endif %}
+    </div>
+
+    <h4 class="mb-sm">{{ 'mautomic_crm.deals'|trans }}</h4>
+    {% if crm.deals is empty %}
+        <p class="text-muted" id="mautomic-crm-no-deals">{{ 'mautomic_crm.contact.deals.empty'|trans }}</p>
+    {% else %}
+        <div class="table-responsive">
+            <table class="table table-hover" id="mautomic-crm-deals">
+                <thead>
+                    <tr>
+                        <th>{{ 'mautomic_crm.deal.name'|trans }}</th>
+                        <th>{{ 'mautomic_crm.deal.pipeline'|trans }}</th>
+                        <th>{{ 'mautomic_crm.deal.stage'|trans }}</th>
+                        <th>{{ 'mautomic_crm.deal.amount'|trans }}</th>
+                        <th>{{ 'mautomic_crm.deal.owner'|trans }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for deal in crm.deals %}
+                        <tr>
+                            <td>
+                                <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_deal_action', {'objectAction': 'view', 'objectId': deal.id}) }}">{{ deal.name }}</a>
+                            </td>
+                            <td>{{ deal.pipeline ? deal.pipeline.name : '-' }}</td>
+                            <td>
+                                {% if deal.stage and deal.stage.type == 'won' %}
+                                    <span class="label label-success">{{ deal.stage.name }}</span>
+                                {% elseif deal.stage and deal.stage.type == 'lost' %}
+                                    <span class="label label-danger">{{ deal.stage.name }}</span>
+                                {% else %}
+                                    {{ deal.stage ? deal.stage.name : '-' }}
+                                {% endif %}
+                            </td>
+                            <td>{% if deal.amount is not null %}{{ deal.amount|number_format(2) }} {{ deal.currency }}{% else %}-{% endif %}</td>
+                            <td>{{ deal.owner ? deal.owner.name : '-' }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+
+    {% if crm.canViewTasks %}
+        <h4 class="mt-lg mb-sm">{{ 'mautomic_crm.contact.tasks'|trans }}</h4>
+        {% if crm.tasks is empty %}
+            <p class="text-muted">{{ 'mautomic_crm.contact.tasks.empty'|trans }}</p>
+        {% else %}
+            <div class="table-responsive">
+                <table class="table table-hover" id="mautomic-crm-tasks">
+                    <thead>
+                        <tr>
+                            <th>{{ 'mautomic_crm.task.title'|trans }}</th>
+                            <th>{{ 'mautomic_crm.task.deal'|trans }}</th>
+                            <th>{{ 'mautomic_crm.task.due_date'|trans }}</th>
+                            <th>{{ 'mautomic_crm.task.owner'|trans }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for task in crm.tasks %}
+                            {% set isOverdue = task.dueDate is not null and task.dueDate < date() %}
+                            <tr>
+                                <td>
+                                    <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_action', {'objectAction': 'view', 'objectId': task.id}) }}">{{ task.title }}</a>
+                                    {% if isOverdue %}<span class="label label-danger">{{ 'mautomic_crm.task.overdue'|trans }}</span>{% endif %}
+                                </td>
+                                <td>{{ task.deal and task.deal.id in visibleDealIds ? task.deal.name : '-' }}</td>
+                                <td>{{ task.dueDate ? task.dueDate|date('Y-m-d H:i') : '-' }}</td>
+                                <td>{{ task.owner ? task.owner.name : '-' }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+    {% endif %}
+
+    {% if crm.canViewNotes %}
+        <h4 class="mt-lg mb-sm">{{ 'mautomic_crm.contact.notes'|trans }}</h4>
+        {% if crm.notes is empty %}
+            <p class="text-muted">{{ 'mautomic_crm.contact.notes.empty'|trans }}</p>
+        {% else %}
+            {% set noteIcons = {'call': 'ri-phone-line', 'meeting': 'ri-team-line', 'email': 'ri-mail-line'} %}
+            <div id="mautomic-crm-notes">
+                {% for note in crm.notes %}
+                    <div class="panel panel-default mb-sm">
+                        <div class="panel-body">
+                            <i class="{{ noteIcons[note.type] ?? 'ri-chat-1-line' }}"></i>
+                            <strong>{{ ('mautomic_crm.note.type.' ~ note.type)|trans }}</strong>
+                            <span class="text-muted ml-sm">
+                                {{ [
+                                    note.createdByUser,
+                                    note.dateAdded ? note.dateAdded|date('Y-m-d H:i') : null,
+                                    note.deal and note.deal.id in visibleDealIds ? note.deal.name : null,
+                                ]|filter(part => part)|join(' · ') }}
+                            </span>
+                            <div class="mt-xs">{{ note.text|nl2br }}</div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endif %}
+</div>

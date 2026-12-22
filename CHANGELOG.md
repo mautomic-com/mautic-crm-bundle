@@ -5,6 +5,10 @@ Versions follow the git tags, which Packagist reads as releases.
 
 ## [Unreleased] (planned as 1.0.4-beta)
 
+### Added
+- **CRM** tab on the contact page with the contact's deals, open tasks and latest notes, and buttons that
+  start a new deal, task or note for that contact (#58).
+
 ### Changed
 - Requires Mautic 7.2 or newer (`mautic/core-lib: ^7.2`).
 - Pipeline board follows the active Mautic theme (design tokens instead of hard-coded colours).
@@ -15,6 +19,8 @@ Versions follow the git tags, which Packagist reads as releases.
   controllers no longer call `getModel()` with strings, and all PHPStan rules of Mautic 7.3 pass (#46).
 - Contact and owner icons on the pipeline board were invisible (FontAwesome is not loaded in Mautic 7).
 - Contact ID was appended to every contact name on the pipeline board.
+- Editing a deal, task or note cleared its contact when that contact was not among the first 200 on the list.
+- The new note form ignored the "create notes" permission.
 
 ## [1.0.3-beta] - 2026-04-07
 

@@ -85,4 +85,30 @@ class NoteRepository extends CommonRepository
             ->getQuery()
             ->getResult();
     }
+
+    /**
+     * Newest notes linked to the contact directly or through a deal.
+     *
+     * @param int|null $createdBy only notes created by this user, or null for all
+     *
+     * @return Note[]
+     */
+    public function findLatestForContact(int $contactId, ?int $createdBy, int $limit): array
+    {
+        $qb = $this->createQueryBuilder('n')
+            ->addSelect('d')
+            ->leftJoin('n.deal', 'd')
+            ->where('n.contact = :contactId OR d.contact = :contactId')
+            ->setParameter('contactId', $contactId)
+            ->orderBy('n.dateAdded', 'DESC')
+            ->addOrderBy('n.id', 'DESC')
+            ->setMaxResults($limit);
+
+        if (null !== $createdBy) {
+            $qb->andWhere('n.createdBy = :createdBy')
+                ->setParameter('createdBy', $createdBy);
+        }
+
+        return $qb->getQuery()->getResult();
+    }
 }
