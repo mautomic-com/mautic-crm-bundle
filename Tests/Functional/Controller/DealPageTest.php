@@ -131,9 +131,9 @@ final class DealPageTest extends MauticMysqlTestCase
         $this->em->persist($note);
         $this->em->flush();
 
-        $notes = $this->openDeal()->filter('#deal-notes');
+        $notes = $this->openDeal()->filter('#deal-timeline');
 
-        $this->assertStringContainsString('Budget confirmed', $notes->filter('article')->text());
+        $this->assertStringContainsString('Budget confirmed', $notes->filter('article[data-type="note"]')->text());
         $this->assertSame(['Edit Note', 'Delete Note'], $notes->filter('.crm-note__actions a')->extract(['aria-label']));
         $this->assertCount(0, $notes->filter('.btn-danger'));
     }

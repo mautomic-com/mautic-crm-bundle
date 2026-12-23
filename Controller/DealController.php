@@ -10,15 +10,16 @@ use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldValueRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\Task;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealLostType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealNewPersonType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealPersonType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealViewType;
 use MauticPlugin\MautomicCrmBundle\Helper\DealFilters;
+use MauticPlugin\MautomicCrmBundle\Helper\DealTimeline;
 use MauticPlugin\MautomicCrmBundle\Helper\DealViewTabs;
 use MauticPlugin\MautomicCrmBundle\Helper\RecordVisibility;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
-use MauticPlugin\MautomicCrmBundle\Model\NoteModel;
 use MauticPlugin\MautomicCrmBundle\Model\TaskModel;
 use Symfony\Component\Form\Form;
 use Symfony\Component\Form\FormError;
@@ -36,7 +37,7 @@ class DealController extends AbstractStandardFormController
 
     private TaskModel $taskModel;
 
-    private NoteModel $noteModel;
+    private DealTimeline $dealTimeline;
 
     private DealFieldRepository $dealFieldRepository;
 
@@ -52,7 +53,7 @@ class DealController extends AbstractStandardFormController
     public function autowireDealController(
         DealModel $dealModel,
         TaskModel $taskModel,
-        NoteModel $noteModel,
+        DealTimeline $dealTimeline,
         DealFieldRepository $dealFieldRepository,
         DealFieldValueRepository $dealFieldValueRepository,
         PipelineRepository $pipelineRepository,
@@ -61,7 +62,7 @@ class DealController extends AbstractStandardFormController
     ): void {
         $this->dealModel = $dealModel;
         $this->taskModel = $taskModel;
-        $this->noteModel = $noteModel;
+        $this->dealTimeline = $dealTimeline;
         $this->dealFieldRepository = $dealFieldRepository;
         $this->dealFieldValueRepository = $dealFieldValueRepository;
         $this->pipelineRepository = $pipelineRepository;
@@ -153,13 +154,11 @@ class DealController extends AbstractStandardFormController
             if (null !== $entity && method_exists($entity, 'getId')) {
                 /** @var \MauticPlugin\MautomicCrmBundle\Entity\TaskRepository $taskRepo */
                 $taskRepo                        = $this->taskModel->getRepository();
-                $args['viewParameters']['tasks'] = $taskRepo->findByDeal((int) $entity->getId());
+                $tasks                           = $taskRepo->findByDeal((int) $entity->getId());
 
-                /** @var \MauticPlugin\MautomicCrmBundle\Entity\NoteRepository $noteRepo */
-                $noteRepo                        = $this->noteModel->getRepository();
                 /** @var Deal $entity */
-                $contactId                       = null !== $entity->getContact() ? (int) $entity->getContact()->getId() : null;
-                $args['viewParameters']['notes'] = $noteRepo->findByDeal((int) $entity->getId(), $contactId);
+                $args['viewParameters']['tasks']    = array_filter($tasks, static fn (Task $task): bool => !$task->isCompleted());
+                $args['viewParameters']['timeline'] = $this->dealTimeline->getEntries($entity, $tasks);
 
                 $pipeline = $entity->getPipeline();
                 if (null !== $pipeline) {

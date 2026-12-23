@@ -100,6 +100,8 @@ class AcceptanceTester extends Actor
     public function waitForPageLoad(int $timeout = 15): void
     {
         $this->waitForElement('h1.page-header-title', $timeout);
+        // The title is there before the rest of the page and its scripts
+        $this->waitForJS("return 'complete' === document.readyState;", $timeout);
         $this->hideDebugToolbar();
     }
 

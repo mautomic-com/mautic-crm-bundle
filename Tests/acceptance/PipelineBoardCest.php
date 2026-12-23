@@ -133,6 +133,7 @@ class PipelineBoardCest
         $I->click('Show deals', '#deal-filter-form');
 
         $I->waitForElement('#deal-filter-summary', 15);
+        $I->waitForPageLoad();
         $I->see('1 of 2 deals', '#deal-filter-summary');
         $I->seeInCurrentUrl('?min=1000');
         $I->see('Total: 5,000.00', $this->column($from));

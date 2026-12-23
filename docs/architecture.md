@@ -13,6 +13,7 @@ Deal *──0..1 LostReason                  (why it was lost; the list is manag
 Deal 1──* DealContact *──1 Contact       (the people on a deal, each with a role)
 Deal 1──* DealFieldValue *──1 DealField  (custom deal properties, defined in CRM settings)
 Task *──0..1 Deal, Contact; *──0..1 Owner
+Deal 1──* DealStageChange                (one move to another stage: from, to, when and by whom)
 DealView                                 (filters of the deal list saved under a name, private or shared)
 TaskQueue 1──* TaskQueueItem *──1 Task   (a saved, ordered list of tasks to work through)
 Note *──0..1 Deal, Contact               (type: general, call, meeting, email)
@@ -25,6 +26,10 @@ deal gets the default pipeline and its first stage (`DealModel::getEntity()`, en
 `Deal::updateClosing()` runs on every save and makes `closedAt`, `lostReason` and `lostComment` match the stage: an
 open deal has none of them. The dialog and the deal form ask for a reason; the API and campaigns may leave it out, and
 such a deal shows "No reason given". Count won and lost deals by `closedAt`, not by the date of the last change.
+
+`DealModel::saveEntity()` records every stage change as a `DealStageChange`, so always save a deal through the model. Use
+these records for the time spent in a stage, not the audit log. They start with version 1.0.8. `Task::updateCompletion()`
+does for the completion date of a task what `updateClosing()` does for a deal. `DealTimeline` puts it all in one list.
 
 `Deal::$contact` is the primary contact, and `Deal::setContact()` also puts them among the people on the deal. To find
 the deals of a contact, look at the people (`DealContactRepository::isOnDeal()`), not at `contact` alone.

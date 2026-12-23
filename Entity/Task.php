@@ -37,9 +37,18 @@ class Task extends FormEntity
 
     private bool $reminderSent = false;
 
+    private ?\DateTimeInterface $completedAt = null;
+
+    private ?int $completedBy = null;
+
+    private ?string $completedByUser = null;
+
     public function __clone()
     {
-        $this->id = null;
+        $this->id              = null;
+        $this->completedAt     = null;
+        $this->completedBy     = null;
+        $this->completedByUser = null;
 
         parent::__clone();
     }
@@ -78,6 +87,10 @@ class Task extends FormEntity
             ->columnName('reminder_sent')
             ->build();
 
+        $builder->addNamedField('completedAt', 'datetime', 'completed_at', true);
+        $builder->addNamedField('completedBy', 'integer', 'completed_by', true);
+        $builder->addNamedField('completedByUser', 'string', 'completed_by_user', true);
+
         $builder->createManyToOne('deal', Deal::class)
             ->addJoinColumn('deal_id', 'id', true, false, 'SET NULL')
             ->build();
@@ -102,7 +115,7 @@ class Task extends FormEntity
     {
         $metadata->setGroupPrefix('task')
             ->addListProperties(['id', 'title', 'dueDate', 'status', 'priority'])
-            ->addProperties(['description', 'deal', 'contact', 'owner', 'reminderDate', 'reminderSent'])
+            ->addProperties(['description', 'deal', 'contact', 'owner', 'reminderDate', 'reminderSent', 'completedAt', 'completedByUser'])
             ->build();
     }
 
@@ -164,6 +177,46 @@ class Task extends FormEntity
     {
         $this->isChanged('status', $status);
         $this->status = $status;
+
+        return $this;
+    }
+
+    public function isCompleted(): bool
+    {
+        return 'completed' === $this->status;
+    }
+
+    public function getCompletedAt(): ?\DateTimeInterface
+    {
+        return $this->completedAt;
+    }
+
+    public function getCompletedBy(): ?int
+    {
+        return $this->completedBy;
+    }
+
+    public function getCompletedByUser(): ?string
+    {
+        return $this->completedByUser;
+    }
+
+    /**
+     * Makes the completion date match the status. Called before every save.
+     *
+     * @param User|null $user who saves the task; without an ID when nobody is logged in
+     */
+    public function updateCompletion(\DateTimeInterface $now, ?User $user): self
+    {
+        if ($this->isCompleted() === (null !== $this->completedAt)) {
+            return $this;
+        }
+
+        $completedAt = $this->isCompleted() ? $now : null;
+        $this->isChanged('completedAt', $completedAt);
+        $this->completedAt     = $completedAt;
+        $this->completedBy     = null === $completedAt ? null : $user?->getId();
+        $this->completedByUser = null === $this->completedBy ? null : $user->getName();
 
         return $this;
     }

@@ -1,0 +1,85 @@
+{# What happened to the deal, newest first. Needs item (the deal) and timeline (see DealTimeline). #}
+{% set noteTypeIcons = {
+    'general': 'ri-chat-1-line',
+    'call': 'ri-phone-line',
+    'meeting': 'ri-team-line',
+    'email': 'ri-mail-line'
+} %}
+<section class="crm-section" id="deal-timeline">
+    <div class="crm-section__header">
+        <h4>{{ 'mautomic_crm.deal.timeline'|trans }}</h4>
+        <a class="btn btn-tertiary btn-sm" href="{{ path('mautic_mautomic_crm_note_action', {'objectAction': 'new', 'dealId': item.id}) }}">
+            <i class="ri-add-line"></i> {{ 'mautomic_crm.note.add'|trans }}
+        </a>
+    </div>
+    <div class="crm-timeline__types" role="group" aria-label="{{ 'mautomic_crm.deal.timeline.show'|trans }}">
+        {% for type in ['', 'note', 'stage', 'task'] %}
+            <button type="button" class="btn btn-tertiary btn-sm btn-nospin" data-timeline-type="{{ type }}" aria-pressed="{{ type is empty ? 'true' : 'false' }}">
+                {{ ('mautomic_crm.deal.timeline.type.' ~ (type ?: 'all'))|trans }}
+            </button>
+        {% endfor %}
+    </div>
+    {% for entry in timeline %}
+        {% set record = entry.item %}
+        <article class="crm-timeline__entry" data-type="{{ entry.type }}">
+            <div class="crm-timeline__header">
+                <div>
+                    {% if entry.type == 'stage' %}
+                        <i class="ri-arrow-right-line" aria-hidden="true"></i>
+                        <strong>{{ 'mautomic_crm.deal.timeline.moved'|trans({'%stage%': record.toName}) }}</strong>
+                    {% elseif entry.type == 'task' %}
+                        <i class="ri-checkbox-circle-line" aria-hidden="true"></i>
+                        <strong>{{ 'mautomic_crm.deal.timeline.task_completed'|trans }}</strong>
+                        <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_action', {'objectAction': 'view', 'objectId': record.id}) }}">{{ record.title }}</a>
+                    {% elseif entry.type == 'note' %}
+                        <i class="{{ noteTypeIcons[record.type] ?? 'ri-chat-1-line' }}" aria-hidden="true"></i>
+                        <strong>{{ ('mautomic_crm.note.type.' ~ record.type)|trans }}</strong>
+                    {% else %}
+                        <i class="ri-flag-line" aria-hidden="true"></i>
+                        <strong>{{ 'mautomic_crm.deal.timeline.created'|trans }}</strong>
+                    {% endif %}
+                </div>
+                {% if entry.date %}
+                    <time class="crm-timeline__date" datetime="{{ entry.date|date('c') }}" title="{{ dateToFull(entry.date) }}">{{ dateToText(entry.date, 'local', 'Y-m-d H:i:s', true) }}</time>
+                {% endif %}
+                {% if entry.type == 'note' %}
+                    <div class="crm-note__actions">
+                        <a href="{{ path('mautic_mautomic_crm_note_action', {'objectAction': 'edit', 'objectId': record.id, 'dealId': item.id}) }}" title="{{ 'mautomic_crm.note.edit'|trans }}" aria-label="{{ 'mautomic_crm.note.edit'|trans }}"><i class="ri-pencil-line" aria-hidden="true"></i></a>
+                        <a href="{{ path('mautic_mautomic_crm_note_action', {'objectAction': 'delete', 'objectId': record.id, 'dealId': item.id}) }}" title="{{ 'mautomic_crm.note.delete'|trans }}" aria-label="{{ 'mautomic_crm.note.delete'|trans }}" data-toggle="confirmation" data-message="{{ 'mautomic_crm.note.confirmdelete'|trans }}" data-confirm-text="{{ 'mautic.core.form.delete'|trans }}" data-cancel-text="{{ 'mautic.core.form.cancel'|trans }}" data-confirm-callback="executeAction" data-cancel-callback="dismissConfirmation"><i class="ri-delete-bin-line" aria-hidden="true"></i></a>
+                    </div>
+                {% endif %}
+            </div>
+            {% if entry.type == 'note' %}
+                <div class="crm-timeline__text">{{ record.text|nl2br }}</div>
+            {% endif %}
+            <div class="crm-timeline__who">
+                {%- if entry.type == 'stage' -%}
+                    {{ 'mautomic_crm.deal.timeline.from'|trans({'%stage%': record.fromName}) }} &middot; {{ entry.user ?? 'mautomic_crm.deal.timeline.nobody'|trans }}
+                {%- else -%}
+                    {{ entry.user }}
+                {%- endif -%}
+            </div>
+        </article>
+    {% endfor %}
+    <p class="text-muted" id="deal-timeline-empty" hidden>{{ 'mautomic_crm.deal.timeline.empty'|trans }}</p>
+</section>
+<script>
+    (function() {
+        var timeline = document.getElementById('deal-timeline');
+        var buttons = timeline.querySelectorAll('[data-timeline-type]');
+        buttons.forEach(function(button) {
+            button.addEventListener('click', function() {
+                var type = button.dataset.timelineType;
+                var shown = 0;
+                timeline.querySelectorAll('[data-type]').forEach(function(entry) {
+                    entry.hidden = !!type && entry.dataset.type !== type;
+                    if (!entry.hidden) shown++;
+                });
+                document.getElementById('deal-timeline-empty').hidden = shown > 0;
+                buttons.forEach(function(other) {
+                    other.setAttribute('aria-pressed', String(other === button));
+                });
+            });
+        });
+    })();
+</script>

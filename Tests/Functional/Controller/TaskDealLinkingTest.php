@@ -60,7 +60,7 @@ class TaskDealLinkingTest extends MauticMysqlTestCase
         $response = $this->client->getResponse();
 
         $this->assertSame(Response::HTTP_OK, $response->getStatusCode());
-        $this->assertStringContainsString('No tasks linked to this deal yet', $response->getContent());
+        $this->assertStringContainsString('No open tasks on this deal', $response->getContent());
     }
 
     public function testOverdueTaskHighlightedOnDealDetail(): void
