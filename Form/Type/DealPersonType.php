@@ -12,7 +12,6 @@ use MauticPlugin\MautomicCrmBundle\Entity\DealContact;
 use MauticPlugin\MautomicCrmBundle\Form\RecordChoices;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
-use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -48,17 +47,7 @@ class DealPersonType extends AbstractType
             },
         ]);
 
-        $builder->add('role', ChoiceType::class, [
-            'label'       => 'mautomic_crm.deal.person.role',
-            'label_attr'  => ['class' => 'control-label'],
-            'attr'        => ['class' => 'form-control'],
-            'placeholder' => 'mautomic_crm.deal.person.role.choose',
-            'constraints' => [new NotBlank()],
-            'choices'     => array_combine(
-                array_map(static fn (string $role): string => 'mautomic_crm.deal.person.role.'.$role, DealContact::ROLES),
-                DealContact::ROLES
-            ),
-        ]);
+        $builder->add('role', PersonRoleType::class);
     }
 
     public function configureOptions(OptionsResolver $resolver): void

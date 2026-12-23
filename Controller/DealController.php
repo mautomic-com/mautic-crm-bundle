@@ -8,6 +8,7 @@ use Mautic\CoreBundle\Controller\AbstractStandardFormController;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldValueRepository;
+use MauticPlugin\MautomicCrmBundle\Form\Type\DealNewPersonType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealPersonType;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use MauticPlugin\MautomicCrmBundle\Model\NoteModel;
@@ -84,6 +85,12 @@ class DealController extends AbstractStandardFormController
                         'deal'   => $entity,
                         'action' => $this->generateUrl('mautic_mautomic_crm_deal_person_add', ['dealId' => $entity->getId()]),
                     ])->createView();
+
+                    if ($this->security->isGranted('lead:leads:create')) {
+                        $args['viewParameters']['newPersonForm'] = $this->createForm(DealNewPersonType::class, null, [
+                            'action' => $this->generateUrl('mautic_mautomic_crm_deal_person_new', ['dealId' => $entity->getId()]),
+                        ])->createView();
+                    }
                 }
 
                 $args['viewParameters']['customFields']      = $this->dealFieldRepository->getPublishedFields();

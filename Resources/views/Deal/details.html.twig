@@ -246,6 +246,27 @@
       .crm-person-actions .btn {
           margin: 0;
       }
+      .crm-person-choice {
+          display: flex;
+          align-items: flex-end;
+          gap: 8px;
+      }
+      .crm-person-choice > :first-child {
+          flex: 1 1 auto;
+          min-width: 0;
+      }
+      .crm-person-choice > .btn {
+          flex: none;
+          margin-bottom: 15px;
+      }
+      .crm-person-new__names:not([hidden]) {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 0 8px;
+      }
+      .crm-person-new__message:empty {
+          display: none;
+      }
       .crm-deal__side > .panel {
           border-top: 1px solid var(--border-subtle-01, #e0e0e0);
           background: transparent;
