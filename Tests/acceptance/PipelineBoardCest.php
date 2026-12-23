@@ -127,13 +127,13 @@ class PipelineBoardCest
         $I->amOnPage(PipelinePage::viewURL((int) $pipelineId));
         $I->waitForText('Total: 5,100.00', 15, $this->column($from));
         $I->hideDebugToolbar();
-        $I->click('#board-filter-toggle');
-        $I->waitForElementVisible('#board-filter-min', 10);
-        $I->fillField('#board-filter-min', '1000');
-        $I->click('Show deals', '#board-filter-form');
+        $I->click('#deal-filter-toggle');
+        $I->waitForElementVisible('#deal-filter-min', 10);
+        $I->fillField('#deal-filter-min', '1000');
+        $I->click('Show deals', '#deal-filter-form');
 
-        $I->waitForElement('#board-filter-summary', 15);
-        $I->see('1 of 2 deals', '#board-filter-summary');
+        $I->waitForElement('#deal-filter-summary', 15);
+        $I->see('1 of 2 deals', '#deal-filter-summary');
         $I->seeInCurrentUrl('?min=1000');
         $I->see('Total: 5,000.00', $this->column($from));
         $I->dontSee($small);

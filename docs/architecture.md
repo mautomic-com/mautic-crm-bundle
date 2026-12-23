@@ -13,6 +13,7 @@ Deal *──0..1 LostReason                  (why it was lost; the list is manag
 Deal 1──* DealContact *──1 Contact       (the people on a deal, each with a role)
 Deal 1──* DealFieldValue *──1 DealField  (custom deal properties, defined in CRM settings)
 Task *──0..1 Deal, Contact; *──0..1 Owner
+DealView                                 (filters of the deal list saved under a name, private or shared)
 TaskQueue 1──* TaskQueueItem *──1 Task   (a saved, ordered list of tasks to work through)
 Note *──0..1 Deal, Contact               (type: general, call, meeting, email)
 ```
@@ -27,6 +28,10 @@ such a deal shows "No reason given". Count won and lost deals by `closedAt`, not
 
 `Deal::$contact` is the primary contact, and `Deal::setContact()` also puts them among the people on the deal. To find
 the deals of a contact, look at the people (`DealContactRepository::isOnDeal()`), not at `contact` alone.
+
+`DealFilters` reads the filters of the board and the deal list from the page address, and `DealView::$filters` keeps the
+same array. So a view has no state of its own: its tab is a link with its filters, and the tab is active when the list has
+exactly these filters. An owner `me` stands for whoever looks at the list. Views never widen what a user may see.
 
 All tables start with `mautomic_` (Mautic adds the instance's table prefix on top).
 

@@ -8,12 +8,15 @@
 {% block headerTitle %}{{ 'mautomic_crm.deals'|trans }}{% endblock %}
 
 {% block content %}
+  {% set listUrl = path('mautic_mautomic_crm_deal_index', dealFilters.query) %}
   {% if isIndex %}
-    <div id="page-list-wrapper" class="{% if items|length > 0 or searchValue is not empty %}panel {% endif %}panel-default">
+    {{ include('@MautomicCrm/Deal/_views.html.twig') }}
+    {{ include('@MautomicCrm/Deal/_filters.html.twig', {'filters': dealFilters}) }}
+    <div id="page-list-wrapper" class="{% if items|length > 0 or searchValue is not empty or dealFilters.query is not empty %}panel {% endif %}panel-default">
         {{ include('@MauticCore/Helper/list_toolbar.html.twig', {
             'searchValue': searchValue,
             'searchHelp': 'mautomic_crm.deal.help.searchcommands',
-            'action': currentRoute,
+            'action': listUrl,
             'page_actions': {
                 'templateButtons': {
                     'new': permissions['mautomic_crm:deals:create'],

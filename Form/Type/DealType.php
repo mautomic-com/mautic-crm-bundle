@@ -274,7 +274,7 @@ class DealType extends AbstractType
             'select' => [
                 'type'    => ChoiceType::class,
                 'options' => array_merge($baseOptions, [
-                    'choices'     => $this->parseSelectOptions($field->getProperties()),
+                    'choices'     => array_combine($field->getSelectOptions(), $field->getSelectOptions()),
                     'placeholder' => '',
                     'required'    => $field->getIsRequired(),
                 ]),
@@ -298,25 +298,5 @@ class DealType extends AbstractType
                 'options' => $baseOptions,
             ],
         };
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function parseSelectOptions(?string $properties): array
-    {
-        if (empty($properties)) {
-            return [];
-        }
-
-        $options = [];
-        foreach (explode('|', $properties) as $option) {
-            $option = trim($option);
-            if ('' !== $option) {
-                $options[$option] = $option;
-            }
-        }
-
-        return $options;
     }
 }

@@ -9,9 +9,14 @@ use Mautic\CoreBundle\Service\FlashBag;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldValueRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealLostType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealNewPersonType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealPersonType;
+use MauticPlugin\MautomicCrmBundle\Form\Type\DealViewType;
+use MauticPlugin\MautomicCrmBundle\Helper\DealFilters;
+use MauticPlugin\MautomicCrmBundle\Helper\DealViewTabs;
+use MauticPlugin\MautomicCrmBundle\Helper\RecordVisibility;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use MauticPlugin\MautomicCrmBundle\Model\NoteModel;
 use MauticPlugin\MautomicCrmBundle\Model\TaskModel;
@@ -37,6 +42,12 @@ class DealController extends AbstractStandardFormController
 
     private DealFieldValueRepository $dealFieldValueRepository;
 
+    private PipelineRepository $pipelineRepository;
+
+    private DealViewTabs $dealViewTabs;
+
+    private RecordVisibility $recordVisibility;
+
     #[Required]
     public function autowireDealController(
         DealModel $dealModel,
@@ -44,12 +55,83 @@ class DealController extends AbstractStandardFormController
         NoteModel $noteModel,
         DealFieldRepository $dealFieldRepository,
         DealFieldValueRepository $dealFieldValueRepository,
+        PipelineRepository $pipelineRepository,
+        DealViewTabs $dealViewTabs,
+        RecordVisibility $recordVisibility,
     ): void {
         $this->dealModel = $dealModel;
         $this->taskModel = $taskModel;
         $this->noteModel = $noteModel;
         $this->dealFieldRepository = $dealFieldRepository;
         $this->dealFieldValueRepository = $dealFieldValueRepository;
+        $this->pipelineRepository = $pipelineRepository;
+        $this->dealViewTabs = $dealViewTabs;
+        $this->recordVisibility = $recordVisibility;
+    }
+
+    /**
+     * @param mixed        $start
+     * @param mixed        $limit
+     * @param mixed        $filter
+     * @param mixed        $orderBy
+     * @param mixed        $orderByDir
+     * @param array<mixed> $args
+     *
+     * @return array<mixed>
+     */
+    protected function getIndexItems($start, $limit, $filter, $orderBy, $orderByDir, array $args = [])
+    {
+        $args['dealFilters'] = $this->getFilters()->forUser((int) $this->user->getId());
+
+        return parent::getIndexItems($start, $limit, $filter, $orderBy, $orderByDir, $args);
+    }
+
+    private function getFilters(): DealFilters
+    {
+        return DealFilters::fromQuery($this->getCurrentRequest()->query->all(), $this->dealFieldRepository->getPublishedTypes());
+    }
+
+    /**
+     * The filters are in the address, also after Mautic replaced only the content of the page.
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
+    private function addFilterArguments(array $args): array
+    {
+        $filters   = $this->getFilters();
+        $query     = $filters->toQuery();
+        $viewId    = $this->getCurrentRequest()->query->getInt('view');
+        $fields    = $this->dealFieldRepository->getPublishedFields();
+        $createdBy = $this->recordVisibility->onlyCreatedBy('deals');
+        $deals     = $this->dealModel->getRepository();
+
+        $args['passthroughVars']['route'] = $this->generateUrl(
+            $this->getIndexRoute(),
+            ['page' => $args['viewParameters']['page']] + $query + ($viewId > 0 ? ['view' => $viewId] : [])
+        );
+
+        $args['viewParameters'] += [
+            'dealFilters' => [
+                'route'     => $this->getIndexRoute(),
+                'params'    => [],
+                'query'     => $query,
+                'unknown'   => 'mautomic_crm.deal.filter.unknown',
+                'owners'    => [DealFilters::ME => $this->translator->trans('mautomic_crm.deal.filter.me')] + $deals->getOwnerChoices(null, $createdBy),
+                'companies' => $deals->getCompanyChoices(null, $createdBy),
+                'periods'   => DealFilters::CLOSE_PERIODS,
+                'pipelines' => $this->pipelineRepository->findBy(['isPublished' => true], ['name' => 'ASC']),
+                'statuses'  => DealFilters::STATUSES,
+                'fields'    => $fields,
+            ],
+            'viewTabs' => $this->dealViewTabs->getTabs($this->user, $filters, $this->dealFieldRepository->getPublishedTypes(), $viewId),
+            'viewForm' => [] === $query ? null : $this->createForm(DealViewType::class, null, [
+                'action' => $this->generateUrl('mautic_mautomic_crm_deal_view_save', $query),
+            ])->createView(),
+        ];
+
+        return $args;
     }
 
     /**
@@ -61,6 +143,10 @@ class DealController extends AbstractStandardFormController
     protected function getViewArguments(array $args, $action): array
     {
         $args = $this->keepOriginInRoute($args, $action);
+
+        if ('index' === $action) {
+            return $this->addFilterArguments($args);
+        }
 
         if ('view' === $action) {
             $entity = $args['viewParameters']['item'] ?? null;
@@ -159,6 +245,11 @@ class DealController extends AbstractStandardFormController
      */
     protected function getPostActionRedirectArguments(array $args, $action): array
     {
+        if ('index' === $action) {
+            // The page in the address is behind the last one
+            $args['returnUrl'] = $this->generateUrl($this->getIndexRoute(), $args['viewParameters'] + $this->getFilters()->toQuery());
+        }
+
         $origin = 'new' === $action && null === $args['entity']->getId() ? $this->getOrigin() : null;
 
         return null === $origin ? $args : $this->redirectArgumentsToOrigin($args, $origin);

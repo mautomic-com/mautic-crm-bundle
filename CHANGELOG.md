@@ -3,7 +3,7 @@
 All notable changes to this plugin are documented here.
 Versions follow the git tags, which Packagist reads as releases.
 
-## [Unreleased] (planned as 1.0.6-beta)
+## [Unreleased] (planned as 1.0.7-beta)
 
 ### Added
 - Several people on a deal, each with a role: decision maker, champion, finance, user or other. One of them is the
@@ -14,6 +14,10 @@ Versions follow the git tags, which Packagist reads as releases.
 - Filters above the pipeline board: owner, company, expected close date and amount, and **Only mine** in one click. The
   number of deals and the total of each column follow the filters. The filters are in the page address, so a copied link
   opens the same view (#62).
+- The deal list has the filters of the board plus pipeline, stage, status and custom fields, and tabs above it: **My open
+  deals**, **Closing this month** and **Overdue** are there from the start. **Save view** keeps the current filters as
+  another tab, private or shared with the team. A shared view shows everyone only the deals they may view; its author or
+  an admin can delete it (#63).
 - Moving a deal to a lost stage asks for the reason, with an optional comment, on the board, on the deal page and in the
   deal form. The list of reasons is in CRM settings, **Lost Reasons**. The date when a deal was won or lost is saved
   automatically and cleared together with the reason when the deal is reopened. The dashboard shows the most common

@@ -6,7 +6,7 @@ namespace MauticPlugin\MautomicCrmBundle\Entity;
 
 use Doctrine\ORM\QueryBuilder;
 use Mautic\CoreBundle\Entity\CommonRepository;
-use MauticPlugin\MautomicCrmBundle\Helper\BoardFilters;
+use MauticPlugin\MautomicCrmBundle\Helper\DealFilters;
 
 /**
  * @extends CommonRepository<Deal>
@@ -18,6 +18,9 @@ class DealRepository extends CommonRepository
         return 'd';
     }
 
+    /**
+     * @param array<string, mixed> $args as in Mautic, and dealFilters: DealFilters with a real owner instead of "me"
+     */
     public function getEntities(array $args = [])
     {
         $alias = $this->getTableAlias();
@@ -31,6 +34,10 @@ class DealRepository extends CommonRepository
             $q->leftJoin($alias.'.category', 'c');
             $q->leftJoin($alias.'.pipeline', 'p');
             $q->leftJoin($alias.'.stage', 'st');
+        }
+
+        if (($args['dealFilters'] ?? null) instanceof DealFilters) {
+            $this->applyFilters($q, $args['dealFilters']);
         }
 
         $args['qb'] = $q;
@@ -100,7 +107,7 @@ class DealRepository extends CommonRepository
     /**
      * @return Deal[]
      */
-    public function getDealsForBoard(int $pipelineId, ?BoardFilters $filters = null): array
+    public function getDealsForBoard(int $pipelineId, ?DealFilters $filters = null): array
     {
         $qb = $this->_em->createQueryBuilder()
             ->select('d', 'st', 'c', 'o')
@@ -116,40 +123,100 @@ class DealRepository extends CommonRepository
             ->addOrderBy('d.dateAdded', 'DESC');
 
         if (null !== $filters) {
-            [$from, $to] = $filters->getCloseRange();
-            $conditions  = [
-                'd.owner = :owner'      => $filters->owner,
-                'd.company = :company'  => $filters->company,
-                'd.closeDate >= :from'  => $from,
-                'd.closeDate <= :to'    => $to,
-                'd.amount >= :min'      => $filters->min,
-                'd.amount <= :max'      => $filters->max,
-            ];
-            foreach (array_filter($conditions, static fn (int|string|null $value): bool => null !== $value) as $condition => $value) {
-                $qb->andWhere($condition)
-                    ->setParameter(substr($condition, strpos($condition, ':') + 1), $value);
-            }
+            $this->applyFilters($qb, $filters);
         }
 
         return $qb->getQuery()->getResult();
     }
 
+    /**
+     * Needs the deal as d and its stage as st.
+     */
+    private function applyFilters(QueryBuilder $qb, DealFilters $filters): void
+    {
+        [$from, $to] = $filters->getCloseRange();
+        $conditions  = [
+            'd.pipeline = :pipeline' => $filters->pipeline,
+            'd.stage = :stage'       => $filters->stage,
+            'st.type = :status'      => $filters->status,
+            'd.owner = :owner'       => $filters->owner,
+            'd.company = :company'   => $filters->company,
+            'd.closeDate >= :from'   => $from,
+            'd.closeDate <= :to'     => $to,
+            'd.amount >= :min'       => $filters->min,
+            'd.amount <= :max'       => $filters->max,
+        ];
+        foreach (array_filter($conditions, static fn (int|string|null $value): bool => null !== $value) as $condition => $value) {
+            $qb->andWhere($condition)
+                ->setParameter(substr($condition, strpos($condition, ':') + 1), $value);
+        }
+
+        $this->applyCustomFields($qb, $filters->cf);
+    }
+
+    /**
+     * Values of custom fields are saved as text: dates as Y-m-d, yes and no as 1 and 0.
+     *
+     * @param array<array-key, string|array<string, string>> $filters
+     */
+    private function applyCustomFields(QueryBuilder $qb, array $filters): void
+    {
+        $fields = [] === $filters ? [] : $this->_em->createQueryBuilder()
+            ->select('f.id', 'f.alias', 'f.type')
+            ->from(DealField::class, 'f')
+            ->where('f.alias IN (:aliases)')
+            ->setParameter('aliases', array_map(strval(...), array_keys($filters)))
+            ->getQuery()
+            ->getArrayResult();
+
+        foreach ($fields as ['id' => $id, 'alias' => $alias, 'type' => $type]) {
+            $filter     = $filters[$alias];
+            $value      = "fv{$id}.value";
+            $conditions = [];
+            if (is_array($filter)) {
+                $conditions[] = "{$value} <> ''";
+                foreach (['from' => '>=', 'to' => '<='] as $limit => $operator) {
+                    if (isset($filter[$limit])) {
+                        $asNumber     = 'number' === $type ? ' + 0' : '';
+                        $conditions[] = "{$value}{$asNumber} {$operator} :cf{$id}{$limit}{$asNumber}";
+                        $qb->setParameter("cf{$id}{$limit}", $filter[$limit]);
+                    }
+                }
+            } elseif (in_array($type, ['text', 'textarea'], true)) {
+                $conditions[] = "{$value} LIKE :cf{$id}";
+                $qb->setParameter("cf{$id}", '%'.addcslashes($filter, '%_\\').'%');
+            } else {
+                $conditions[] = "{$value} = :cf{$id}";
+                $qb->setParameter("cf{$id}", $filter);
+            }
+
+            $qb->andWhere(sprintf(
+                'EXISTS (SELECT fv%1$d.id FROM %2$s fv%1$d WHERE fv%1$d.deal = d.id AND fv%1$d.field = %1$d AND %3$s)',
+                $id,
+                DealFieldValue::class,
+                implode(' AND ', $conditions)
+            ));
+        }
+    }
+
     public function countDealsForBoard(int $pipelineId): int
     {
-        return (int) $this->createBoardChoicesQueryBuilder($pipelineId)
+        return (int) $this->createChoicesQueryBuilder($pipelineId)
             ->select('COUNT(d.id)')
             ->getQuery()
             ->getSingleScalarResult();
     }
 
     /**
-     * Owners of the deals on a board, by ID.
+     * Owners to filter by, by ID: those of the deals on a board, or of all deals on the list.
+     *
+     * @param int|null $createdBy only deals created by this user, or null for all
      *
      * @return array<int, string>
      */
-    public function getBoardOwners(int $pipelineId): array
+    public function getOwnerChoices(?int $pipelineId = null, ?int $createdBy = null): array
     {
-        $rows = $this->createBoardChoicesQueryBuilder($pipelineId)
+        $rows = $this->createChoicesQueryBuilder($pipelineId, $createdBy)
             ->select('DISTINCT o.id, o.firstName, o.lastName')
             ->innerJoin('d.owner', 'o')
             ->orderBy('o.firstName', 'ASC')
@@ -164,13 +231,15 @@ class DealRepository extends CommonRepository
     }
 
     /**
-     * Companies of the deals on a board, by ID.
+     * Companies to filter by, by ID: those of the deals on a board, or of all deals on the list.
+     *
+     * @param int|null $createdBy only deals created by this user, or null for all
      *
      * @return array<int, string>
      */
-    public function getBoardCompanies(int $pipelineId): array
+    public function getCompanyChoices(?int $pipelineId = null, ?int $createdBy = null): array
     {
-        $rows = $this->createBoardChoicesQueryBuilder($pipelineId)
+        $rows = $this->createChoicesQueryBuilder($pipelineId, $createdBy)
             ->select('DISTINCT co.id, co.name')
             ->innerJoin('d.company', 'co')
             ->orderBy('co.name', 'ASC')
@@ -180,14 +249,26 @@ class DealRepository extends CommonRepository
         return array_map(static fn (?string $name): string => (string) $name, array_column($rows, 'name', 'id'));
     }
 
-    private function createBoardChoicesQueryBuilder(int $pipelineId): QueryBuilder
+    /**
+     * The board has only published deals, the list has all of them.
+     */
+    private function createChoicesQueryBuilder(?int $pipelineId, ?int $createdBy = null): QueryBuilder
     {
-        return $this->_em->createQueryBuilder()
-            ->from(Deal::class, 'd')
-            ->where('d.pipeline = :pipelineId')
-            ->andWhere('d.isPublished = :published')
-            ->setParameter('pipelineId', $pipelineId)
-            ->setParameter('published', true);
+        $qb = $this->_em->createQueryBuilder()->from(Deal::class, 'd');
+
+        if (null !== $pipelineId) {
+            $qb->andWhere('d.pipeline = :pipelineId')
+                ->andWhere('d.isPublished = :published')
+                ->setParameter('pipelineId', $pipelineId)
+                ->setParameter('published', true);
+        }
+
+        if (null !== $createdBy) {
+            $qb->andWhere('d.createdBy = :createdBy')
+                ->setParameter('createdBy', $createdBy);
+        }
+
+        return $qb;
     }
 
     /**

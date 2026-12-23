@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MautomicCrmTests;
 
+use Facebook\WebDriver\WebDriverKeys;
 use MautomicCrmTests\Page\Acceptance\DealPage;
 use MautomicCrmTests\Step\Acceptance\DealStep;
 
@@ -126,5 +127,53 @@ class DealManagementCest
 
         $I->waitForText($name, 15);
         $I->takeNamedScreenshot('deal_custom_fields_form');
+    }
+
+    public function saveView(AcceptanceTester $I, DealStep $deal): void
+    {
+        $I->wantTo('Filter the deal list, save the filters as a view, and delete the view');
+
+        $small = $I->uniqueName('SmallListed');
+        $big   = $I->uniqueName('BigListed');
+        foreach ([$small => '100', $big => '7654321'] as $name => $amount) {
+            $deal->createDeal($name, 'E2E Default Pipeline', 'Qualified', (string) $amount);
+            $I->waitForText($name, 15, 'h1.page-header-title');
+        }
+
+        $I->amOnPage('/s/mautomic/deals');
+        $I->waitForElement('#deal-filter-toggle', 15);
+        $I->hideDebugToolbar();
+        $I->dontSeeElement('#deal-view-toggle');
+        $I->click('#deal-filter-toggle');
+        $I->waitForElementVisible('#deal-filter-min', 10);
+        $I->fillField('#deal-filter-min', '7000000');
+        $I->click('Show deals', '#deal-filter-form');
+        $I->waitForElement('#deal-view-toggle', 15);
+        $I->see($big, '#dealTable');
+        $I->dontSee($small, '#dealTable');
+
+        $view = $I->uniqueName('View');
+        $I->hideDebugToolbar();
+        $I->click('#deal-view-toggle');
+        $I->waitForElementVisible('#deal_view_name', 10);
+        $I->fillField('#deal_view_name', $view);
+        $I->pressKey('#deal_view_name', WebDriverKeys::ENTER);
+        $I->waitForElement('#deal-view-delete', 15);
+        $I->see($view, '#deal-views li.active');
+        $I->takeNamedScreenshot('deal_view_saved');
+
+        $I->click('All deals', '#deal-views');
+        $I->waitForElementNotVisible('#deal-view-toggle', 15);
+        $I->click($view, '#deal-views');
+        $I->waitForElement('#deal-view-delete', 15);
+        $I->see($big, '#dealTable');
+        $I->dontSee($small, '#dealTable');
+
+        $I->hideDebugToolbar();
+        $I->click('#deal-view-delete');
+        $I->waitForElementVisible('.confirmation-modal .btn-danger', 10);
+        $I->click('.confirmation-modal .btn-danger');
+        $I->waitForElementNotVisible('#deal-view-delete', 15);
+        $I->dontSee($view, '#deal-views');
     }
 }

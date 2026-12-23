@@ -56,9 +56,9 @@ class PipelineBoardFiltersTest extends MauticMysqlTestCase
 
         $this->assertEqualsCanonicalizing($expected, $this->cards($board));
         if ([] === $query) {
-            $this->assertCount(0, $board->filter('#board-filter-summary'));
+            $this->assertCount(0, $board->filter('#deal-filter-summary'));
         } else {
-            $this->assertStringContainsString(count($expected).' of 4 deals', $board->filter('#board-filter-summary')->text());
+            $this->assertStringContainsString(count($expected).' of 4 deals', $board->filter('#deal-filter-summary')->text());
         }
     }
 
@@ -96,19 +96,19 @@ class PipelineBoardFiltersTest extends MauticMysqlTestCase
         $this->assertStringContainsString('Owner: '.$this->sales->getName(), $chips->eq(0)->text());
         $this->assertStringContainsString('Company: Acme <b>', $chips->eq(1)->text());
         $this->assertStringEndsWith('?company='.$this->acme->getId().'&min=5', $chips->eq(0)->filter('a')->attr('href'));
-        $this->assertStringEndsWith('/view/'.$this->pipeline->getId(), $board->filter('#board-filter-summary a')->attr('href'));
-        $this->assertSame((string) $this->sales->getId(), $board->filter('#board-filter-owner option[selected]')->attr('value'));
+        $this->assertStringEndsWith('/view/'.$this->pipeline->getId(), $board->filter('#deal-filter-summary a')->attr('href'));
+        $this->assertSame((string) $this->sales->getId(), $board->filter('#deal-filter-owner option[selected]')->attr('value'));
     }
 
     public function testOnlyMineIsALinkThatWorksForColleaguesToo(): void
     {
-        $link = $this->board(['min' => '5'])->filter('#board-filter-mine');
+        $link = $this->board(['min' => '5'])->filter('#deal-filter-mine');
         $this->assertStringEndsWith('?min=5&owner='.$this->admin->getId(), $link->attr('href'));
 
         $board = $this->client->request('GET', $link->attr('href'));
         $this->assertEqualsCanonicalizing(['Mine now', 'Mine later'], $this->cards($board));
-        $this->assertSame('true', $board->filter('#board-filter-mine')->attr('aria-current'));
-        $this->assertStringEndsWith('?min=5', $board->filter('#board-filter-mine')->attr('href'));
+        $this->assertSame('true', $board->filter('#deal-filter-mine')->attr('aria-current'));
+        $this->assertStringEndsWith('?min=5', $board->filter('#deal-filter-mine')->attr('href'));
     }
 
     public function testChoicesComeFromThisPipelineOnly(): void
@@ -119,8 +119,8 @@ class PipelineBoardFiltersTest extends MauticMysqlTestCase
         $board = $this->client->request('GET', '/s/mautomic/pipelines/view/'.$other->getId().'?owner='.$this->sales->getId());
 
         $this->assertResponseIsSuccessful();
-        $this->assertCount(1, $board->filter('#board-filter-owner option'));
-        $this->assertStringNotContainsString($this->sales->getName(), $board->filter('#board-filters')->text());
+        $this->assertCount(1, $board->filter('#deal-filter-owner option'));
+        $this->assertStringNotContainsString($this->sales->getName(), $board->filter('#deal-filters')->text());
         $this->assertStringContainsString('not in this pipeline', $board->filter('.crm-filters__chip')->text());
     }
 

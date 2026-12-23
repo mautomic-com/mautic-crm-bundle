@@ -193,6 +193,19 @@ class DealField extends FormEntity
         return $this->properties;
     }
 
+    /**
+     * Choices of a select field, which are kept in the properties: "Inbound|Outbound".
+     *
+     * @return string[]
+     */
+    public function getSelectOptions(): array
+    {
+        return array_values(array_filter(
+            array_map(trim(...), explode('|', (string) $this->properties)),
+            static fn (string $option): bool => '' !== $option
+        ));
+    }
+
     public function setProperties(?string $properties): self
     {
         $this->isChanged('properties', $properties);

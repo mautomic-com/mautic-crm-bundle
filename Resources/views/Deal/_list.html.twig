@@ -105,8 +105,9 @@
             'limit': limit,
             'baseUrl': path('mautic_mautomic_crm_deal_index'),
             'sessionVar': 'mautomic_crm_deal',
+            'queryString': dealFilters.query is empty ? '' : '&' ~ dealFilters.query|url_encode,
         }) }}
     </div>
 {% else %}
-    {{ include('@MauticCore/Helper/noresults.html.twig', {'tip': 'mautomic_crm.deal.noresults.tip'}) }}
+    {{ include('@MauticCore/Helper/noresults.html.twig', dealFilters.query is empty ? {'tip': 'mautomic_crm.deal.noresults.tip'} : {'message': 'mautomic_crm.deal.filter.noresults'}) }}
 {% endif %}
