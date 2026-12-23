@@ -105,7 +105,9 @@
 
         form.addEventListener('submit', function (event) {
             event.preventDefault();
-            event.stopPropagation();
+            // Mautic submits forms on its own as well, which would save the person twice
+            event.stopImmediatePropagation();
+            if (submit.disabled) return;
             // First show what will happen, then do it.
             if (answeredFor !== email.value.trim()) {
                 lookUp();

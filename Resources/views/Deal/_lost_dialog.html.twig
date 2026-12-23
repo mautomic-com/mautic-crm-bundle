@@ -3,7 +3,7 @@
 <dialog id="deal-lost-dialog" class="crm-lost-dialog" aria-labelledby="deal-lost-title"
         data-title="{{ 'mautomic_crm.deal.lost.title'|trans({'%name%': '__NAME__'})|e('html_attr') }}"
         data-error="{{ 'mautomic_crm.deal.lost.error'|trans|e('html_attr') }}">
-    {{ form_start(lostForm, {'attr': {'id': 'deal-lost-form', 'data-toggle': ''}}) }}
+    {{ form_start(lostForm, {'attr': {'id': 'deal-lost-form'}}) }}
         <h4 id="deal-lost-title" class="crm-lost-dialog__title"></h4>
         <p class="crm-lost-dialog__error" role="alert"></p>
         {{ form_row(lostForm.lostReason) }}

@@ -32,6 +32,8 @@ class DealPeopleCest
         $I->selectChosenOption('#deal_new_person_role', 'Finance');
         $I->click('Create and add', '#deal-person-new');
 
+        // waitForText() fails at once when the element isn't on the page yet
+        $I->waitForElement('#deal-people li', 15);
         $I->waitForText('Anna Nowak', 15, '#deal-people li');
         $I->see('Primary', '#deal-people li');
         $I->see('Finance', '#deal-people li');

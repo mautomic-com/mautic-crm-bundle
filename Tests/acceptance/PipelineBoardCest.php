@@ -97,6 +97,7 @@ class PipelineBoardCest
         $I->reloadPage();
         $I->waitForText($deal, 15, $this->column($lost));
         $I->click($deal, $this->column($lost));
+        $I->waitForElement('#deal-lost-reason', 15); // waitForText() fails at once when it isn't on the page yet
         $I->waitForText('No budget', 15, '#deal-lost-reason');
         $I->see('Maybe next year', '#deal-lost-reason');
         $I->see(date('Y'), '#deal-closed-at');
