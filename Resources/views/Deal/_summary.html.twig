@@ -1,0 +1,31 @@
+{# The facts to see first. Needs item (the deal). #}
+<dl class="crm-deal-summary" id="deal-summary">
+    <div>
+        <dt>{{ 'mautomic_crm.deal.amount'|trans }}</dt>
+        <dd class="crm-deal-summary__amount">{% if item.amount is not null %}{{ item.amount|number_format(2) }} {{ item.currency }}{% else %}-{% endif %}</dd>
+    </div>
+    <div>
+        <dt>{{ 'mautomic_crm.deal.close_date'|trans }}</dt>
+        <dd>{{ item.closeDate ? item.closeDate|date('Y-m-d') : '-' }}</dd>
+    </div>
+    <div>
+        <dt>{{ 'mautomic_crm.deal.owner'|trans }}</dt>
+        <dd>{{ item.owner ? item.owner.name : '-' }}</dd>
+    </div>
+    <div>
+        <dt>{{ 'mautomic_crm.deal.contact'|trans }}</dt>
+        <dd>
+            {%- if item.contact -%}
+                <a data-toggle="ajax" href="{{ path('mautic_contact_action', {'objectAction': 'view', 'objectId': item.contact.id}) }}">{{ item.contact.name ?: item.contact.email ?: 'Contact #' ~ item.contact.id }}</a>
+            {%- else -%}-{%- endif -%}
+        </dd>
+    </div>
+    <div>
+        <dt>{{ 'mautomic_crm.deal.company'|trans }}</dt>
+        <dd>
+            {%- if item.company -%}
+                <a data-toggle="ajax" href="{{ path('mautic_company_action', {'objectAction': 'view', 'objectId': item.company.id}) }}">{{ item.company.name }}</a>
+            {%- else -%}-{%- endif -%}
+        </dd>
+    </div>
+</dl>

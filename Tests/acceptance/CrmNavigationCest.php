@@ -98,10 +98,10 @@ class CrmNavigationCest
         // Go to the seed deal detail
         $I->openDeal('E2E Seed Deal');
 
-        // The pipeline name is in the collapsed "Details" section
+        // The key facts and the pipeline are visible without a click
         $I->hideDebugToolbar();
-        $I->click('[data-target="#deal-details"]');
-        $I->waitForText('E2E Default Pipeline', 10, '#deal-details');
+        $I->see('Amount', '#deal-summary');
+        $I->see('E2E Default Pipeline', '#deal-about');
 
         // Verify tasks section header exists
         $I->see('Tasks');

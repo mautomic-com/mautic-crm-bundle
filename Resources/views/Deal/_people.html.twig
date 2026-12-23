@@ -1,15 +1,17 @@
 {# The people on a deal. Needs item (the deal), canEdit, and personForm when canEdit is true. #}
 {% set people = item.people %}
 {% set primaryMissing = people|length > 0 and item.contact is null %}
-<div class="pa-md" id="deal-people">
-    <h4>{{ 'mautomic_crm.deal.people'|trans }}</h4>
+<section class="crm-section" id="deal-people">
+    <div class="crm-section__header">
+        <h4>{{ 'mautomic_crm.deal.people'|trans }}</h4>
+    </div>
 
     {% if primaryMissing %}
         <div class="alert alert-warning">{{ 'mautomic_crm.deal.people.no_primary'|trans }}</div>
     {% endif %}
 
     {% if people is empty %}
-        <div class="alert alert-info">{{ 'mautomic_crm.deal.people.empty'|trans }}</div>
+        <p class="text-muted">{{ 'mautomic_crm.deal.people.empty'|trans }}</p>
     {% else %}
         <ul class="list-group">
             {% for person in people %}
@@ -39,33 +41,33 @@
                             <summary class="text-muted" style="cursor: pointer; text-decoration: underline;">{{ 'mautomic_crm.deal.person.edit'|trans }}</summary>
                             <form method="post" class="mt-sm" action="{{ path('mautic_mautomic_crm_deal_person_update', {'dealId': item.id, 'personId': person.id}) }}">
                                 <input type="hidden" name="_token" value="{{ csrf_token(constant('MauticPlugin\\MautomicCrmBundle\\Controller\\DealPersonController::CSRF_TOKEN_ID')) }}">
-                                <div class="row">
-                                    <div class="col-sm-6 form-group">
-                                        <label class="control-label" for="deal_person_role_{{ person.id }}">{{ 'mautomic_crm.deal.person.role'|trans }}</label>
-                                        <select class="form-control" id="deal_person_role_{{ person.id }}" name="role">
-                                            <option value="">{{ 'mautomic_crm.deal.person.role.none'|trans }}</option>
-                                            {% for role in constant('MauticPlugin\\MautomicCrmBundle\\Entity\\DealContact::ROLES') %}
-                                                <option value="{{ role }}"{% if role == person.role %} selected{% endif %}>{{ ('mautomic_crm.deal.person.role.' ~ role)|trans }}</option>
+                                <div class="form-group">
+                                    <label class="control-label" for="deal_person_role_{{ person.id }}">{{ 'mautomic_crm.deal.person.role'|trans }}</label>
+                                    <select class="form-control" id="deal_person_role_{{ person.id }}" name="role">
+                                        <option value="">{{ 'mautomic_crm.deal.person.role.none'|trans }}</option>
+                                        {% for role in constant('MauticPlugin\\MautomicCrmBundle\\Entity\\DealContact::ROLES') %}
+                                            <option value="{{ role }}"{% if role == person.role %} selected{% endif %}>{{ ('mautomic_crm.deal.person.role.' ~ role)|trans }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                {% if person.primary and people|length > 1 %}
+                                    <div class="form-group">
+                                        <label class="control-label" for="deal_person_new_primary_{{ person.id }}">{{ 'mautomic_crm.deal.person.new_primary'|trans }}</label>
+                                        <select class="form-control" id="deal_person_new_primary_{{ person.id }}" name="newPrimary">
+                                            <option value="">{{ 'mautomic_crm.deal.person.contact.choose'|trans }}</option>
+                                            {% for other in people|filter(other => other.id != person.id) %}
+                                                <option value="{{ other.id }}">{{ other.contact.name ?: other.contact.email ?: 'Contact #' ~ other.contact.id }}</option>
                                             {% endfor %}
                                         </select>
                                     </div>
-                                    {% if person.primary and people|length > 1 %}
-                                        <div class="col-sm-6 form-group">
-                                            <label class="control-label" for="deal_person_new_primary_{{ person.id }}">{{ 'mautomic_crm.deal.person.new_primary'|trans }}</label>
-                                            <select class="form-control" id="deal_person_new_primary_{{ person.id }}" name="newPrimary">
-                                                <option value="">{{ 'mautomic_crm.deal.person.contact.choose'|trans }}</option>
-                                                {% for other in people|filter(other => other.id != person.id) %}
-                                                    <option value="{{ other.id }}">{{ other.contact.name ?: other.contact.email ?: 'Contact #' ~ other.contact.id }}</option>
-                                                {% endfor %}
-                                            </select>
-                                        </div>
-                                    {% endif %}
-                                </div>
-                                <button type="submit" class="btn btn-primary btn-sm" name="task" value="role">{{ 'mautomic_crm.deal.person.save_role'|trans }}</button>
-                                {% if not person.primary %}
-                                    <button type="submit" class="btn btn-default btn-sm" name="task" value="primary">{{ 'mautomic_crm.deal.person.make_primary'|trans }}</button>
                                 {% endif %}
-                                <button type="submit" class="btn btn-danger btn-sm" name="task" value="remove">{{ 'mautomic_crm.deal.person.remove'|trans }}</button>
+                                <div class="crm-person-actions">
+                                    <button type="submit" class="btn btn-primary btn-sm" name="task" value="role">{{ 'mautomic_crm.deal.person.save_role'|trans }}</button>
+                                    {% if not person.primary %}
+                                        <button type="submit" class="btn btn-default btn-sm" name="task" value="primary">{{ 'mautomic_crm.deal.person.make_primary'|trans }}</button>
+                                    {% endif %}
+                                    <button type="submit" class="btn btn-default btn-sm" name="task" value="remove">{{ 'mautomic_crm.deal.person.remove'|trans }}</button>
+                                </div>
                             </form>
                         </details>
                     {% endif %}
@@ -75,13 +77,13 @@
     {% endif %}
 
     {% if canEdit and personForm is defined %}
-        <h5 class="fw-b mb-sm">{{ 'mautomic_crm.deal.person.add'|trans }}</h5>
-        {{ form_start(personForm) }}
-            <div class="row">
-                <div class="col-sm-6">{{ form_row(personForm.contact) }}</div>
-                <div class="col-sm-6">{{ form_row(personForm.role) }}</div>
-            </div>
-            <button type="submit" class="btn btn-primary btn-sm">{{ 'mautomic_crm.deal.person.add.submit'|trans }}</button>
-        {{ form_end(personForm) }}
+        <details{% if people is empty %} open{% endif %}>
+            <summary class="text-muted mb-sm" style="cursor: pointer; text-decoration: underline;">{{ 'mautomic_crm.deal.person.add'|trans }}</summary>
+            {{ form_start(personForm) }}
+                {{ form_row(personForm.contact) }}
+                {{ form_row(personForm.role) }}
+                <button type="submit" class="btn btn-tertiary btn-sm">{{ 'mautomic_crm.deal.person.add.submit'|trans }}</button>
+            {{ form_end(personForm) }}
+        </details>
     {% endif %}
-</div>
+</section>

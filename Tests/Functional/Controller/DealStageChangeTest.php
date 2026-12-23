@@ -8,6 +8,7 @@ use Mautic\CoreBundle\Test\MauticMysqlTestCase;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -74,7 +75,7 @@ class DealStageChangeTest extends MauticMysqlTestCase
         }
     }
 
-    public function testWonStageShowsBadge(): void
+    public function testWonStageIsMarkedAsCurrent(): void
     {
         $pipeline = $this->createPipelineWithStages();
         $stages   = $pipeline->getStages()->toArray();
@@ -90,14 +91,14 @@ class DealStageChangeTest extends MauticMysqlTestCase
 
         $deal = $this->createDeal($pipeline, $wonStage);
 
-        $this->client->request(Request::METHOD_GET, '/s/mautomic/deals/view/'.$deal->getId());
-        $content = $this->client->getResponse()->getContent();
+        $crawler = $this->client->request(Request::METHOD_GET, '/s/mautomic/deals/view/'.$deal->getId());
 
         $this->assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
-        $this->assertStringContainsString('label-success', $content);
+        $this->assertSame('Closed Won', trim($crawler->filter('#deal-stages .crm-stages__step--won[aria-current]')->text()));
+        $this->assertCount(2, $crawler->filter('#deal-stages .crm-stages__step--done'), 'A won deal went through all open stages');
     }
 
-    public function testLostStageShowsBadge(): void
+    public function testLostStageIsMarkedAsCurrent(): void
     {
         $pipeline = $this->createPipelineWithStages();
         $stages   = $pipeline->getStages()->toArray();
@@ -113,11 +114,27 @@ class DealStageChangeTest extends MauticMysqlTestCase
 
         $deal = $this->createDeal($pipeline, $lostStage);
 
-        $this->client->request(Request::METHOD_GET, '/s/mautomic/deals/view/'.$deal->getId());
-        $content = $this->client->getResponse()->getContent();
+        $crawler = $this->client->request(Request::METHOD_GET, '/s/mautomic/deals/view/'.$deal->getId());
 
         $this->assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
-        $this->assertStringContainsString('label-danger', $content);
+        $this->assertSame('Closed Lost', trim($crawler->filter('#deal-stages .crm-stages__step--lost[aria-current]')->text()));
+        $this->assertCount(0, $crawler->filter('#deal-stages .crm-stages__step--done'), 'We can\'t tell how far a lost deal got');
+    }
+
+    public function testStageBarShowsProgressAndOffersOtherStages(): void
+    {
+        $pipeline = $this->createPipelineWithStages();
+        $stages   = $pipeline->getStages()->toArray();
+        $deal     = $this->createDeal($pipeline, $stages[1]);
+
+        $bar = $this->client->request(Request::METHOD_GET, '/s/mautomic/deals/view/'.$deal->getId())->filter('#deal-stages');
+
+        $this->assertSame(['Qualification', 'Proposal'], $bar->filter('ol li .crm-stages__step')->each(static fn (Crawler $step): string => trim($step->text())));
+        $this->assertSame('Proposal', trim($bar->filter('[aria-current="step"]')->text()));
+        $this->assertSame('Qualification', trim($bar->filter('.crm-stages__step--done')->text()));
+        // One click to any other stage, also to won and lost, which are not part of the progress
+        $this->assertSame(['Qualification', 'Closed Won', 'Closed Lost'], $bar->filter('form button')->each(static fn (Crawler $button): string => trim($button->text())));
+        $this->assertSame(['Closed Won', 'Closed Lost'], $bar->filter('.crm-stages__closed button')->each(static fn (Crawler $button): string => trim($button->text())));
     }
 
     public function testAuditLogRecordsStageChange(): void

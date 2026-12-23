@@ -33,236 +33,232 @@
 {% endblock %}
 
 {% block content %}
-  <div class="box-layout">
-      <div class="col-md-9 height-auto">
-          <div>
-              <div class="row">
-                  <div class="col-md-5">
-                      {% include '@MauticCore/Helper/description--expanded.html.twig' with {'description': item.description} %}
-                  </div>
-                  <div class="col-md-7 pa-md">
-                      <div class="row">
-                          <div class="col-md-6">
-                              <span class="fw-b text-muted">{{ 'mautomic_crm.deal.contact'|trans }}</span><br>
-                              {% if item.contact %}
-                                  <a href="{{ path('mautic_contact_action', {'objectAction': 'view', 'objectId': item.contact.id}) }}">
-                                      <i class="fa fa-user"></i> {{ item.contact.name ?: item.contact.email ?: 'Contact #' ~ item.contact.id }}
-                                  </a>
-                              {% else %}
-                                  <span class="text-muted">-</span>
-                              {% endif %}
-                          </div>
-                          <div class="col-md-6">
-                              <span class="fw-b text-muted">{{ 'mautomic_crm.deal.company'|trans }}</span><br>
-                              {% if item.company %}
-                                  <a href="{{ path('mautic_company_action', {'objectAction': 'view', 'objectId': item.company.id}) }}">
-                                      <i class="fa fa-building"></i> {{ item.company.name }}
-                                  </a>
-                              {% else %}
-                                  <span class="text-muted">-</span>
-                              {% endif %}
-                          </div>
-                      </div>
-                  </div>
-              </div>
-
-              <div class="collapse pr-md pl-md" id="deal-details">
-                  <div class="pr-md pl-md pb-md">
-                      <div class="panel shd-none mb-0">
-                          <table class="table table-hover mb-0" data-view-table data-entity-id="{{ item.id }}">
-                              <tbody>
-                              {{ include('@MauticCore/Helper/details.html.twig', {'entity': item}) }}
-                              <tr>
-                                  <td width="20%"><span class="fw-b">{{ 'mautomic_crm.deal.amount'|trans }}</span></td>
-                                  <td>{% if item.amount %}{{ item.amount }} {{ item.currency }}{% else %}-{% endif %}</td>
-                              </tr>
-                              <tr>
-                                  <td width="20%"><span class="fw-b">{{ 'mautomic_crm.deal.pipeline'|trans }}</span></td>
-                                  <td>{% if item.pipeline %}{{ item.pipeline.name }}{% else %}-{% endif %}</td>
-                              </tr>
-                              <tr>
-                                  <td width="20%"><span class="fw-b">{{ 'mautomic_crm.deal.stage'|trans }}</span></td>
-                                  <td>
-                                      {% if item.stage %}
-                                          {{ item.stage.name }}
-                                          {% if item.stage.type == 'won' %}
-                                              <span class="label label-success">{{ 'mautomic_crm.deal.stage.won'|trans }}</span>
-                                          {% elseif item.stage.type == 'lost' %}
-                                              <span class="label label-danger">{{ 'mautomic_crm.deal.stage.lost'|trans }}</span>
-                                          {% endif %}
-                                      {% else %}-{% endif %}
-                                  </td>
-                              </tr>
-                              <tr>
-                                  <td width="20%"><span class="fw-b">{{ 'mautomic_crm.deal.close_date'|trans }}</span></td>
-                                  <td>{% if item.closeDate %}{{ item.closeDate|date('Y-m-d') }}{% else %}-{% endif %}</td>
-                              </tr>
-                              <tr>
-                                  <td width="20%"><span class="fw-b">{{ 'mautomic_crm.deal.owner'|trans }}</span></td>
-                                  <td>{% if item.owner %}{{ item.owner.name }}{% else %}-{% endif %}</td>
-                              </tr>
-                              <tr>
-                                  <td width="20%"><span class="fw-b">{{ 'mautomic_crm.deal.contact'|trans }}</span></td>
-                                  <td>{% if item.contact %}
-                                      <a data-toggle="ajax" href="{{ path('mautic_contact_action', {'objectAction': 'view', 'objectId': item.contact.id}) }}">
-                                          {{ item.contact.name }}
-                                      </a>
-                                  {% else %}-{% endif %}</td>
-                              </tr>
-                              <tr>
-                                  <td width="20%"><span class="fw-b">{{ 'mautomic_crm.deal.company'|trans }}</span></td>
-                                  <td>{% if item.company %}
-                                      <a data-toggle="ajax" href="{{ path('mautic_company_action', {'objectAction': 'view', 'objectId': item.company.id}) }}">
-                                          {{ item.company.name }}
-                                      </a>
-                                  {% else %}-{% endif %}</td>
-                              </tr>
-                              {% if customFields is defined %}
-                                  {% for field in customFields %}
-                                      <tr>
-                                          <td width="20%"><span class="fw-b">{{ field.label }}</span></td>
-                                          <td>{{ customFieldValues[field.alias] ?? '-' }}</td>
-                                      </tr>
-                                  {% endfor %}
-                              {% endif %}
-                              </tbody>
-                          </table>
-                      </div>
-                  </div>
-              </div>
-          </div>
-
-          <div>
-              <div class="hr-expand nm">
-                  <span data-toggle="tooltip" title="{{ 'mautic.core.details'|trans }}">
-                      <a href="javascript:void(0)" class="arrow text-secondary collapsed" data-toggle="collapse" data-target="#deal-details"><span class="caret"></span>
-                        {{ 'mautic.core.details'|trans }}
-                      </a>
-                  </span>
-              </div>
-          </div>
-
-          {% if pipelineStages is defined and pipelineStages|length > 0 %}
-              <div class="pa-md">
-                  <div class="btn-group btn-group-sm" role="group" style="display: flex; flex-wrap: wrap; gap: 2px;">
-                      {% set canEdit = securityHasEntityAccess(permissions['mautomic_crm:deals:editown'], permissions['mautomic_crm:deals:editother'], item.createdBy) %}
-                      {% for stage in pipelineStages %}
-                          {% set isCurrent = item.stage and item.stage.id == stage.id %}
-                          {% if canEdit and not isCurrent %}
-                              <form method="post" action="{{ path('mautic_mautomic_crm_deal_stage_change', {'objectId': item.id}) }}" style="display: inline;">
-                                  <input type="hidden" name="stageId" value="{{ stage.id }}">
-                                  <button type="submit" class="btn {% if stage.type == 'won' %}btn-success{% elseif stage.type == 'lost' %}btn-danger{% else %}btn-default{% endif %}">
-                                      {{ stage.name }}
-                                  </button>
-                              </form>
-                          {% else %}
-                              <span class="btn {% if isCurrent %}btn-primary{% elseif stage.type == 'won' %}btn-success{% elseif stage.type == 'lost' %}btn-danger{% else %}btn-default{% endif %}{% if not canEdit %} disabled{% endif %}"{% if isCurrent %} title="{{ 'mautomic_crm.deal.stage.current'|trans }}"{% endif %}>
-                                  {{ stage.name }}{% if isCurrent %} &#10003;{% endif %}
-                              </span>
-                          {% endif %}
-                      {% endfor %}
-                  </div>
-              </div>
+  {% set canEdit = securityHasEntityAccess(permissions['mautomic_crm:deals:editown'], permissions['mautomic_crm:deals:editother'], item.createdBy) %}
+  <div class="crm-deal">
+      <div class="pa-md">
+          {{ include('@MautomicCrm/Deal/_summary.html.twig') }}
+          {% if pipelineStages|default([]) is not empty %}
+              {{ include('@MautomicCrm/Deal/_stages.html.twig') }}
           {% endif %}
-
-          {{ include('@MautomicCrm/Deal/_people.html.twig', {
-              'canEdit': securityHasEntityAccess(permissions['mautomic_crm:deals:editown'], permissions['mautomic_crm:deals:editother'], item.createdBy),
-          }) }}
-
-          <div class="pa-md">
-              <h4>
-                  {{ 'mautomic_crm.deal.tasks'|trans }}
-                  <a class="btn btn-primary btn-xs pull-right" href="{{ path('mautic_mautomic_crm_task_action', {'objectAction': 'new', 'dealId': item.id}) }}">
-                      <i class="ri-add-line"></i> {{ 'mautomic_crm.task.add'|trans }}
-                  </a>
-              </h4>
-              {% if tasks is defined and tasks|length > 0 %}
-                  <table class="table table-hover">
-                      <thead>
-                          <tr>
-                              <th>{{ 'mautomic_crm.task.title'|trans }}</th>
-                              <th>{{ 'mautomic_crm.task.status'|trans }}</th>
-                              <th>{{ 'mautomic_crm.task.priority'|trans }}</th>
-                              <th>{{ 'mautomic_crm.task.due_date'|trans }}</th>
-                              <th>{{ 'mautomic_crm.task.owner'|trans }}</th>
-                          </tr>
-                      </thead>
-                      <tbody>
-                          {% for task in tasks %}
-                              {% set isOverdue = task.dueDate is not null and task.dueDate < date() and task.status != 'completed' %}
-                              <tr{% if isOverdue %} class="text-danger"{% endif %}>
-                                  <td>
-                                      <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_action', {'objectAction': 'view', 'objectId': task.id}) }}">
-                                          {{ task.title }}
-                                      </a>
-                                      {% if isOverdue %} <span class="label label-danger">{{ 'mautomic_crm.task.overdue'|trans }}</span>{% endif %}
-                                  </td>
-                                  <td>{{ ('mautomic_crm.task.status.' ~ task.status)|trans }}</td>
-                                  <td>{{ ('mautomic_crm.task.priority.' ~ task.priority)|trans }}</td>
-                                  <td>{% if task.dueDate %}{{ task.dueDate|date('Y-m-d H:i') }}{% else %}-{% endif %}</td>
-                                  <td>{% if task.owner %}{{ task.owner.name }}{% else %}-{% endif %}</td>
-                              </tr>
-                          {% endfor %}
-                      </tbody>
-                  </table>
-              {% else %}
-                  <div class="alert alert-info">
-                      {{ 'mautomic_crm.deal.tasks.empty'|trans }}
-                  </div>
-              {% endif %}
-          </div>
-
-          <div class="pa-md">
-              <h4>
-                  {{ 'mautomic_crm.deal.notes'|trans }}
-                  <a class="btn btn-primary btn-xs pull-right" href="{{ path('mautic_mautomic_crm_note_action', {'objectAction': 'new', 'dealId': item.id}) }}">
-                      <i class="ri-add-line"></i> {{ 'mautomic_crm.note.add'|trans }}
-                  </a>
-              </h4>
-              {% if notes is defined and notes|length > 0 %}
-                  <div class="mt-sm">
-                      {% for note in notes %}
-                          {% set noteTypeIcons = {
-                              'general': 'ri-chat-1-line',
-                              'call': 'ri-phone-line',
-                              'meeting': 'ri-team-line',
-                              'email': 'ri-mail-line'
-                          } %}
-                          <div class="panel panel-default mb-sm">
-                              <div class="panel-body">
-                                  <div class="pull-right">
-                                      <a class="btn btn-default btn-xs" href="{{ path('mautic_mautomic_crm_note_action', {'objectAction': 'edit', 'objectId': note.id, 'dealId': item.id}) }}">
-                                          <i class="ri-pencil-line"></i>
-                                      </a>
-                                      <a class="btn btn-danger btn-xs" href="{{ path('mautic_mautomic_crm_note_action', {'objectAction': 'delete', 'objectId': note.id, 'dealId': item.id}) }}" data-toggle="confirmation" data-message="{{ 'mautomic_crm.note.confirmdelete'|trans }}" data-confirm-text="Delete" data-cancel-text="Cancel" data-confirm-callback="executeAction" data-cancel-callback="dismissConfirmation">
-                                          <i class="ri-delete-bin-line"></i>
-                                      </a>
-                                  </div>
-                                  <div>
-                                      <i class="{{ noteTypeIcons[note.type] ?? 'ri-chat-1-line' }} note-type-icon"></i>
-                                      <strong>{{ ('mautomic_crm.note.type.' ~ note.type)|trans }}</strong>
-                                      <span class="text-muted ml-sm">
-                                          {% if note.createdByUser %}{{ note.createdByUser }}{% endif %}
-                                          {% if note.dateAdded %} &middot; {{ note.dateAdded|date('Y-m-d H:i') }}{% endif %}
-                                      </span>
-                                  </div>
-                                  <div class="mt-xs">{{ note.text|nl2br }}</div>
-                              </div>
-                          </div>
-                      {% endfor %}
-                  </div>
-              {% else %}
-                  <div class="alert alert-info">
-                      {{ 'mautomic_crm.deal.notes.empty'|trans }}
-                  </div>
-              {% endif %}
-          </div>
       </div>
-
-      <div class="col-md-3 bdr-l height-auto">
-          <div class="panel shd-none bdr-rds-0 bdr-w-0 mb-0">
+      <div class="crm-deal__columns">
+          <div class="crm-deal__main">
+              {{ include('@MautomicCrm/Deal/_tasks.html.twig') }}
+              {{ include('@MautomicCrm/Deal/_notes.html.twig') }}
+          </div>
+          <div class="crm-deal__side">
+              {{ include('@MautomicCrm/Deal/_people.html.twig') }}
+              {{ include('@MautomicCrm/Deal/_about.html.twig') }}
               {{ include('@MauticCore/Helper/recentactivity.html.twig', {'logs': logs}) }}
           </div>
       </div>
   </div>
+
+  {# Mautic's design tokens, so the page follows the light and dark themes. #}
+  <style>
+      .crm-deal-summary {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+          gap: 16px;
+          margin: 0 0 20px;
+      }
+      .crm-deal-summary dt {
+          color: var(--text-secondary, #525252);
+          font-size: 12px;
+          font-weight: 400;
+      }
+      .crm-deal-summary dd {
+          margin: 0;
+          color: var(--text-primary, #161616);
+          font-size: 14px;
+          font-weight: 600;
+          overflow-wrap: anywhere;
+      }
+      .crm-deal-summary .crm-deal-summary__amount {
+          font-size: 18px;
+          line-height: 1.2;
+          font-variant-numeric: tabular-nums;
+      }
+      .crm-stages {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: flex-start;
+          gap: 8px 16px;
+      }
+      /* Wide basis: when won and lost don't fit next to the bar, they go below it instead of squeezing it. */
+      .crm-stages__open {
+          display: flex;
+          flex: 1 1 640px;
+          flex-wrap: wrap;
+          gap: 4px 0;
+          margin: 0;
+          padding: 0 6px 0 0;
+          list-style: none;
+      }
+      .crm-stages__open li {
+          display: flex;
+          flex: 1 1 auto;
+          margin-right: -6px;
+      }
+      .crm-stages form {
+          display: flex;
+          flex: 1 1 auto;
+          margin: 0;
+      }
+      .crm-stages__closed {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+      }
+      .crm-stages__step {
+          flex: 1 1 auto;
+          padding: 8px 14px;
+          border: 1px solid transparent;
+          background: var(--layer-01, #f4f4f4);
+          color: var(--text-secondary, #525252);
+          font-size: 13px;
+          line-height: 1.4;
+          text-align: center;
+      }
+      .crm-stages__open .crm-stages__step {
+          padding: 9px 20px;
+          clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%, 10px 50%);
+      }
+      .crm-stages__open li:first-child .crm-stages__step {
+          clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%);
+      }
+      .crm-stages__open .crm-stages__step--done {
+          background: var(--layer-accent-01, #e0e0e0);
+          color: var(--text-primary, #161616);
+      }
+      .crm-stages__open .crm-stages__step--current {
+          background: var(--button-primary, #0f62fe);
+          color: var(--text-on-color, #ffffff);
+          font-weight: 600;
+      }
+      .crm-stages__closed .crm-stages__step {
+          border-color: var(--border-strong-01, #8d8d8d);
+          border-radius: var(--border-radius-md, 6px);
+          background: transparent;
+          color: var(--text-primary, #161616);
+      }
+      .crm-stages__closed .crm-stages__step--won {
+          border: 2px solid var(--support-success, #24a148);
+          font-weight: 600;
+      }
+      .crm-stages__closed .crm-stages__step--lost {
+          border: 2px solid var(--support-error, #da1e28);
+          font-weight: 600;
+      }
+      .crm-stages button.crm-stages__step {
+          cursor: pointer;
+      }
+      .crm-stages button.crm-stages__step:hover {
+          background: var(--layer-hover-01, #e8e8e8);
+          color: var(--text-primary, #161616);
+      }
+      .crm-stages button.crm-stages__step:focus-visible {
+          outline: 2px solid var(--focus, #0f62fe);
+          outline-offset: -4px;
+      }
+      .crm-deal__columns {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          border-top: 1px solid var(--border-subtle-01, #e0e0e0);
+      }
+      .crm-section {
+          padding: 16px;
+      }
+      .crm-section + .crm-section {
+          border-top: 1px solid var(--border-subtle-01, #e0e0e0);
+      }
+      .crm-section__header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          min-height: 32px;
+          margin-bottom: 8px;
+      }
+      .crm-section__header h4 {
+          margin: 0;
+      }
+      .crm-note {
+          padding: 12px 0;
+      }
+      .crm-note + .crm-note {
+          border-top: 1px solid var(--border-subtle-01, #e0e0e0);
+      }
+      .crm-note__header {
+          display: flex;
+          justify-content: space-between;
+          gap: 8px;
+          margin-bottom: 4px;
+      }
+      .crm-note__actions {
+          display: flex;
+          flex: none;
+          gap: 4px;
+      }
+      .crm-note__actions a {
+          padding: 2px 6px;
+          color: var(--text-secondary, #525252);
+      }
+      .crm-note__actions a:hover {
+          color: var(--text-primary, #161616);
+      }
+      .crm-about__description {
+          margin-bottom: 12px;
+          overflow-wrap: anywhere;
+          white-space: pre-line;
+      }
+      .crm-deal .crm-about__facts th,
+      .crm-deal .crm-about__facts td {
+          padding-left: 0;
+          overflow-wrap: anywhere;
+      }
+      .crm-deal .crm-about__facts th {
+          width: 40%;
+          color: var(--text-secondary, #525252);
+          font-weight: 400;
+      }
+      .crm-deal .crm-tasks td:first-child {
+          min-width: 120px;
+          white-space: normal;
+      }
+      .crm-deal .crm-tasks td:nth-child(2) {
+          min-width: 108px;
+      }
+      .crm-deal .crm-tasks .text-danger {
+          color: var(--text-error, #da1e28);
+      }
+      .crm-deal__side {
+          border-top: 1px solid var(--border-subtle-01, #e0e0e0);
+      }
+      .crm-deal__side .list-group-item {
+          border-color: var(--border-subtle-01, #e0e0e0);
+      }
+      .crm-person-actions {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+      }
+      .crm-person-actions .btn {
+          margin: 0;
+      }
+      .crm-deal__side > .panel {
+          border-top: 1px solid var(--border-subtle-01, #e0e0e0);
+          background: transparent;
+          box-shadow: none;
+      }
+      @media (min-width: 992px) {
+          .crm-deal__columns {
+              grid-template-columns: minmax(0, 1fr) minmax(300px, 34%);
+          }
+          .crm-deal__side {
+              border-top: 0;
+              border-left: 1px solid var(--border-subtle-01, #e0e0e0);
+          }
+      }
+  </style>
 {% endblock %}
