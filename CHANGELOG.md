@@ -9,6 +9,8 @@ Versions follow the git tags, which Packagist reads as releases.
 - Several people on a deal, each with a role: decision maker, champion, finance, user or other. One of them is the
   primary contact. The deal is on the contact page of each of these people, and the segment filters include all of
   them. Existing deals keep their contact, now as the primary one. In the API, `contact` is the primary contact (#60).
+- **Add new** next to it: paste an email address to add someone without leaving the deal. A contact with that address
+  is reused, otherwise a new one is created. It needs the permission to create contacts (#82).
 - **CRM** tab on the contact page with the contact's deals, open tasks and latest notes, and buttons that
   start a new deal, task or note for that contact (#58).
 - **Deals** tab on the company page with the totals of open and won deals per currency, the list of deals, and a

@@ -1,4 +1,5 @@
-{# The people on a deal. Needs item (the deal), canEdit, and personForm when canEdit is true. #}
+{# The people on a deal. Needs item (the deal), canEdit, personForm when canEdit is true,
+   and newPersonForm when the user may also create contacts. #}
 {% set people = item.people %}
 {% set primaryMissing = people|length > 0 and item.contact is null %}
 <section class="crm-section" id="deal-people">
@@ -64,9 +65,9 @@
                                 <div class="crm-person-actions">
                                     <button type="submit" class="btn btn-primary btn-sm" name="task" value="role">{{ 'mautomic_crm.deal.person.save_role'|trans }}</button>
                                     {% if not person.primary %}
-                                        <button type="submit" class="btn btn-default btn-sm" name="task" value="primary">{{ 'mautomic_crm.deal.person.make_primary'|trans }}</button>
+                                        <button type="submit" class="btn btn-ghost btn-sm" name="task" value="primary">{{ 'mautomic_crm.deal.person.make_primary'|trans }}</button>
                                     {% endif %}
-                                    <button type="submit" class="btn btn-default btn-sm" name="task" value="remove">{{ 'mautomic_crm.deal.person.remove'|trans }}</button>
+                                    <button type="submit" class="btn btn-ghost btn-sm" name="task" value="remove">{{ 'mautomic_crm.deal.person.remove'|trans }}</button>
                                 </div>
                             </form>
                         </details>
@@ -79,11 +80,21 @@
     {% if canEdit and personForm is defined %}
         <details{% if people is empty %} open{% endif %}>
             <summary class="text-muted mb-sm" style="cursor: pointer; text-decoration: underline;">{{ 'mautomic_crm.deal.person.add'|trans }}</summary>
-            {{ form_start(personForm) }}
-                {{ form_row(personForm.contact) }}
+            {{ form_start(personForm, {'attr': {'id': 'deal-person-choose'}}) }}
+                <div class="crm-person-choice">
+                    {{ form_row(personForm.contact) }}
+                    {% if newPersonForm is defined %}
+                        <button type="button" class="btn btn-tertiary" data-person-new>
+                            <i class="ri-add-line"></i> {{ 'mautomic_crm.deal.person.new'|trans }}
+                        </button>
+                    {% endif %}
+                </div>
                 {{ form_row(personForm.role) }}
                 <button type="submit" class="btn btn-tertiary btn-sm">{{ 'mautomic_crm.deal.person.add.submit'|trans }}</button>
             {{ form_end(personForm) }}
+            {% if newPersonForm is defined %}
+                {{ include('@MautomicCrm/Deal/_person_new.html.twig') }}
+            {% endif %}
         </details>
     {% endif %}
 </section>

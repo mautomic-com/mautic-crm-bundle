@@ -33,6 +33,18 @@ return [
                 'method'       => 'POST',
                 'requirements' => ['dealId' => '\d+'],
             ],
+            'mautic_mautomic_crm_deal_person_lookup' => [
+                'path'         => '/mautomic/deals/{dealId}/people/lookup',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\DealPersonController::lookupAction',
+                'method'       => 'POST',
+                'requirements' => ['dealId' => '\d+'],
+            ],
+            'mautic_mautomic_crm_deal_person_new' => [
+                'path'         => '/mautomic/deals/{dealId}/people/new',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\DealPersonController::newAction',
+                'method'       => 'POST',
+                'requirements' => ['dealId' => '\d+'],
+            ],
             'mautic_mautomic_crm_deal_person_update' => [
                 'path'         => '/mautomic/deals/{dealId}/people/{personId}',
                 'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\DealPersonController::updateAction',

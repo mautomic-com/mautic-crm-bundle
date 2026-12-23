@@ -1,0 +1,130 @@
+{# "Add new": a person known only by email. Needs item (the deal) and newPersonForm.
+   The server says what adding this address would do; nothing is saved until the user confirms. #}
+{{ form_start(newPersonForm, {'attr': {
+    'id': 'deal-person-new',
+    'hidden': 'hidden',
+    'novalidate': 'novalidate',
+    'data-lookup-url': path('mautic_mautomic_crm_deal_person_lookup', {'dealId': item.id}),
+    'data-error': 'mautomic_crm.deal.person.new.error'|trans,
+}}) }}
+    {{ form_row(newPersonForm.email) }}
+    <p class="crm-person-new__message" role="status"></p>
+    <div class="crm-person-new__names" hidden>
+        {{ form_row(newPersonForm.firstname) }}
+        {{ form_row(newPersonForm.lastname) }}
+    </div>
+    {{ form_row(newPersonForm.role) }}
+    <div class="crm-person-actions">
+        <button type="submit" class="btn btn-tertiary btn-sm" data-label-new="{{ 'mautomic_crm.deal.person.new.submit'|trans }}" data-label-existing="{{ 'mautomic_crm.deal.person.add.submit'|trans }}">{{ 'mautomic_crm.deal.person.add.submit'|trans }}</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-person-cancel>{{ 'mautic.core.form.cancel'|trans }}</button>
+    </div>
+{{ form_end(newPersonForm) }}
+<script>
+    (function () {
+        var form = document.getElementById('deal-person-new');
+        var choose = document.getElementById('deal-person-choose');
+        if (!form || !choose) return;
+
+        var email = form.querySelector('input[type="email"]');
+        var message = form.querySelector('.crm-person-new__message');
+        var names = form.querySelector('.crm-person-new__names');
+        var submit = form.querySelector('button[type="submit"]');
+        var timer = null;
+        var lastRequest = 0;
+        var answeredFor = null;
+
+        function toggle(isNew) {
+            form.hidden = !isNew;
+            choose.hidden = isNew;
+            if (isNew) {
+                email.focus();
+            }
+        }
+
+        function show(answer) {
+            var isNew = 'new' === answer.status;
+            message.textContent = answer.message || '';
+            message.classList.toggle('text-danger', -1 === ['new', 'existing'].indexOf(answer.status));
+            names.hidden = !isNew;
+            submit.textContent = isNew ? submit.dataset.labelNew : submit.dataset.labelExisting;
+        }
+
+        function reset() {
+            lastRequest++;
+            answeredFor = null;
+            show({status: 'existing'});
+        }
+
+        function post(url, data) {
+            return fetch(url, {
+                method: 'POST',
+                body: data,
+                credentials: 'same-origin',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-Token': typeof mauticAjaxCsrf !== 'undefined' ? mauticAjaxCsrf : ''
+                }
+            }).then(function (response) {
+                return response.json();
+            }).then(function (answer) {
+                // Mautic answers without a status, for example when the session has expired.
+                return answer.status ? answer : {status: 'error', message: form.dataset.error};
+            }).catch(function () {
+                return {status: 'error', message: form.dataset.error};
+            });
+        }
+
+        function lookUp() {
+            clearTimeout(timer);
+            var request = ++lastRequest;
+            var address = email.value.trim();
+            var data = new FormData();
+            data.append('email', address);
+            post(form.dataset.lookupUrl, data).then(function (answer) {
+                if (request !== lastRequest) return;
+                answeredFor = 'error' === answer.status ? null : address;
+                show(answer);
+            });
+        }
+
+        document.querySelector('[data-person-new]').addEventListener('click', function () { toggle(true); });
+        form.querySelector('[data-person-cancel]').addEventListener('click', function () { toggle(false); });
+
+        email.addEventListener('input', function () {
+            clearTimeout(timer);
+            reset();
+            if (email.value.trim() && email.checkValidity()) {
+                timer = setTimeout(lookUp, 300);
+            }
+        });
+        email.addEventListener('change', function () {
+            if (email.value.trim() && answeredFor !== email.value.trim()) {
+                lookUp();
+            }
+        });
+
+        form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            // First show what will happen, then do it.
+            if (answeredFor !== email.value.trim()) {
+                lookUp();
+                return;
+            }
+            submit.disabled = true;
+            post(form.action, new FormData(form)).then(function (answer) {
+                if ('added' === answer.status) {
+                    window.location.reload();
+                    return;
+                }
+                submit.disabled = false;
+                if ('form' === answer.status) {
+                    message.textContent = answer.message;
+                    message.classList.add('text-danger');
+                    return;
+                }
+                show(answer);
+            });
+        });
+    })();
+</script>
