@@ -1,11 +1,12 @@
 {# Tabs above the deal list: the views to start with, the saved ones, and "Save view" for the current filters.
+   A tab clears the search: Mautic remembers the last one, and it would hide deals of the view.
    Needs viewTabs, dealFilters, and viewForm when there are filters to save. #}
 {% set activeTab = viewTabs|filter(tab => tab.active)|first %}
 <div class="deal-views">
     <ul class="nav nav-tabs" id="deal-views" aria-label="{{ 'mautomic_crm.deal.view.tabs'|trans }}">
         {% for tab in viewTabs %}
             <li{% if tab.active %} class="active"{% endif %}>
-                <a href="{{ path(dealFilters.route, tab.query|merge(tab.id ? {'view': tab.id} : {})) }}" data-toggle="ajax"{% if tab.active %} aria-current="page"{% endif %}>
+                <a href="{{ path(dealFilters.route, tab.query|merge(tab.id ? {'view': tab.id} : {})|merge({'search': ''})) }}" data-toggle="ajax"{% if tab.active %} aria-current="page"{% endif %}>
                     {{ tab.name }}
                     {% if tab.sharedBy is not null %}
                         {% set sharedBy = 'mautomic_crm.deal.view.shared_by'|trans({'%name%': tab.sharedBy}) %}

@@ -107,7 +107,7 @@ class CrmNavigationCest
         $I->see('Tasks');
 
         // Verify notes section header exists
-        $I->see('Notes');
+        $I->see('Timeline');
 
         // Verify there's an "Add Note" link
         $I->seeElement('a[href*="/notes/new"]');

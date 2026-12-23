@@ -36,8 +36,8 @@ class DealManagementCest
         $I->waitForText($name, 15);
 
         // Verify deal detail sections exist
-        $I->waitForText('Tasks', 15);
-        $I->waitForText('Notes', 15);
+        $I->waitForText('Open tasks', 15);
+        $I->waitForText('Timeline', 15);
         $I->takeNamedScreenshot('deal_detail_view');
     }
 
@@ -77,6 +77,15 @@ class DealManagementCest
         $I->click("//form[contains(@action, '/stage')]//button[contains(., 'Meeting')]");
         $I->waitForText('Deal stage updated successfully.', 15);
         $I->see('Meeting', '#deal-stages [aria-current="step"]');
+
+        // The move is on the timeline, which can be narrowed to one type
+        $I->waitForPageLoad();
+        $I->see('Moved to Meeting', '#deal-timeline');
+        $I->click('Notes', '#deal-timeline');
+        $I->dontSee('Moved to Meeting', '#deal-timeline');
+        $I->click('Stages', '#deal-timeline');
+        $I->see('Moved to Meeting', '#deal-timeline');
+        $I->dontSee('Deal created', '#deal-timeline');
 
         $I->takeNamedScreenshot('deal_after_stage_change');
     }
@@ -140,7 +149,7 @@ class DealManagementCest
             $I->waitForText($name, 15, 'h1.page-header-title');
         }
 
-        $I->amOnPage('/s/mautomic/deals');
+        $I->amOnPage('/s/mautomic/deals?search='); // Mautic remembers the last search, here from an earlier test
         $I->waitForElement('#deal-filter-toggle', 15);
         $I->hideDebugToolbar();
         $I->dontSeeElement('#deal-view-toggle');
@@ -149,6 +158,7 @@ class DealManagementCest
         $I->fillField('#deal-filter-min', '7000000');
         $I->click('Show deals', '#deal-filter-form');
         $I->waitForElement('#deal-view-toggle', 15);
+        $I->waitForPageLoad();
         $I->see($big, '#dealTable');
         $I->dontSee($small, '#dealTable');
 
@@ -166,6 +176,7 @@ class DealManagementCest
         $I->waitForElementNotVisible('#deal-view-toggle', 15);
         $I->click($view, '#deal-views');
         $I->waitForElement('#deal-view-delete', 15);
+        $I->waitForPageLoad();
         $I->see($big, '#dealTable');
         $I->dontSee($small, '#dealTable');
 

@@ -54,6 +54,18 @@ class TaskModel extends FormModel
     }
 
     /**
+     * @param Task $entity
+     */
+    public function saveEntity($entity, $unlock = true): void
+    {
+        if ($entity instanceof Task) {
+            $entity->updateCompletion(new \DateTime(), $this->userHelper->getUser());
+        }
+
+        parent::saveEntity($entity, $unlock);
+    }
+
+    /**
      * @param array<string, mixed> $options
      */
     public function createForm($entity, FormFactoryInterface $formFactory, $action = null, $options = []): \Symfony\Component\Form\FormInterface

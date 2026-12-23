@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'name'        => 'Mautomic CRM',
     'description' => 'HubSpot-style CRM for Mautic — deals, pipelines, tasks, and notes.',
-    'version'     => '1.0.7-beta',
+    'version'     => '1.0.8-beta',
     'author'      => 'Mautomic',
 
     'routes' => [

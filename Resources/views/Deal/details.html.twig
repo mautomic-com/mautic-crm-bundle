@@ -44,7 +44,7 @@
       <div class="crm-deal__columns">
           <div class="crm-deal__main">
               {{ include('@MautomicCrm/Deal/_tasks.html.twig') }}
-              {{ include('@MautomicCrm/Deal/_notes.html.twig') }}
+              {{ include('@MautomicCrm/Deal/_timeline.html.twig') }}
           </div>
           <div class="crm-deal__side">
               {{ include('@MautomicCrm/Deal/_people.html.twig') }}
@@ -207,17 +207,48 @@
       .crm-section__header h4 {
           margin: 0;
       }
-      .crm-note {
+      .crm-timeline__types {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+      }
+      .crm-timeline__types .btn {
+          margin: 0;
+      }
+      .crm-timeline__types [aria-pressed="true"]:not(:hover) {
+          background: var(--layer-selected-01, rgba(141, 141, 141, 0.3));
+          box-shadow: inset 0 0 0 1px currentColor;
+      }
+      .crm-timeline__entry {
           padding: 12px 0;
       }
-      .crm-note + .crm-note {
+      .crm-timeline__entry[hidden] {
+          display: none;
+      }
+      .crm-timeline__entry + .crm-timeline__entry {
           border-top: 1px solid var(--border-subtle-01, #e0e0e0);
       }
-      .crm-note__header {
+      .crm-timeline__header {
           display: flex;
-          justify-content: space-between;
+          align-items: baseline;
           gap: 8px;
-          margin-bottom: 4px;
+      }
+      .crm-timeline__header > :first-child {
+          flex: 1 1 auto;
+          min-width: 0;
+          overflow-wrap: anywhere;
+      }
+      .crm-timeline__date {
+          flex: none;
+      }
+      .crm-timeline__text {
+          margin: 4px 0;
+          overflow-wrap: anywhere;
+      }
+      .crm-timeline__date,
+      .crm-timeline__who {
+          color: var(--text-secondary, #525252);
+          font-size: 13px;
       }
       .crm-note__actions {
           display: flex;

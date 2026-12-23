@@ -15,6 +15,7 @@ HubSpot-style CRM plugin for [Mautic](https://mautic.org/) 7 — deals, pipeline
 - **Sales Dashboard**: KPI cards (open deals, weighted forecast, win rate, avg deal size, avg sales cycle), Chart.js charts (pipeline funnel, revenue over time, deals by stage), at-risk deals, top deals, and recent activity tables with pipeline filtering
 - **Pipelines & Stages**: Configurable sales pipelines with ordered stages, probabilities, and win/loss types — includes Kanban board view with filters by owner, company, close date and amount
 - **Deals**: Track revenue opportunities linked to a company, a pipeline stage, and several contacts, each with a role, and why they were lost; the list has filters, also by custom fields, and saves them as views, private or shared with the team
+- **Timeline**: Notes, stage changes, and completed tasks of a deal in one list, with who and when
 - **Tasks**: Action items with due dates, priorities, and user assignment
 - **Notes**: Log calls, meetings, and general notes on deals and contacts
 - **Campaign Integration**: Create deals automatically from Mautic campaign workflows

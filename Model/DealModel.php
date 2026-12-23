@@ -9,6 +9,7 @@ use Mautic\LeadBundle\Entity\Lead;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealContact;
 use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\DealStageChange;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
@@ -122,10 +123,25 @@ class DealModel extends FormModel
                 $this->takeOffDeal($entity, $clearedPrimary);
             }
 
-            $entity->updateClosing(new \DateTime());
+            $now = new \DateTime();
+            $entity->updateClosing($now);
+            $this->recordStageChange($entity, $now);
         }
 
         parent::saveEntity($entity, $unlock);
+    }
+
+    /**
+     * Every change goes through here: the board, the forms, the API and campaigns.
+     */
+    private function recordStageChange(Deal $deal, \DateTimeInterface $now): void
+    {
+        $from = null === $deal->getId() ? null : $this->em->getUnitOfWork()->getOriginalEntityData($deal)['stage'] ?? null;
+        $to   = $deal->getStage();
+
+        if ($from instanceof Stage && null !== $to && $from->getId() !== $to->getId()) {
+            $this->em->persist(new DealStageChange($deal, $from, $to, $now, $this->userHelper->getUser()));
+        }
     }
 
     /**
