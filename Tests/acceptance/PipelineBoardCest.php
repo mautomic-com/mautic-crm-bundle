@@ -56,6 +56,53 @@ class PipelineBoardCest
         $I->takeNamedScreenshot('board_deal_moved');
     }
 
+    public function lostStageAsksForReason(AcceptanceTester $I, PipelineStep $pipelines, DealStep $deals): void
+    {
+        $I->wantTo('Say why a deal was lost when it is dragged to a lost stage');
+
+        $pipeline = $I->uniqueName('LostPipeline');
+        $from     = $I->uniqueName('From');
+        $lost     = $I->uniqueName('Lost');
+        $pipelines->createPipeline($pipeline, '', [
+            ['name' => $from, 'order' => 1, 'probability' => 10],
+            ['name' => $lost, 'order' => 2, 'probability' => 0, 'type' => 'lost'],
+        ]);
+        $I->waitForElement('#pipeline-board', 15);
+        $pipelineId = $I->grabFromCurrentUrl('~/view/(\d+)~');
+
+        $deal = $I->uniqueName('LostDeal');
+        $deals->createDeal($deal, $pipeline, $from, '1200');
+        $I->waitForText($deal, 15, 'h1.page-header-title');
+
+        $I->amOnPage(PipelinePage::viewURL((int) $pipelineId));
+        $I->waitForText($deal, 15, $this->column($from));
+        $I->hideDebugToolbar();
+        $card = $this->column($from)."//*[contains(@class, 'board-deal-card')]";
+        $zone = $this->column($lost)."//*[contains(@class, 'board-drop-zone')]";
+
+        // Cancel: the deal goes back
+        $this->drag($I, $card, $zone);
+        $I->waitForText('Mark "'.$deal.'" as lost?', 10, '#deal-lost-dialog');
+        $I->click('Cancel', '#deal-lost-dialog');
+        $I->waitForText($deal, 10, $this->column($from));
+
+        $this->drag($I, $card, $zone);
+        $I->waitForElementVisible('#deal-lost-dialog', 10);
+        $I->selectOption('#deal_lost_lostReason', 'No budget');
+        $I->fillField('#deal_lost_lostComment', 'Maybe next year');
+        $I->takeNamedScreenshot('board_lost_dialog');
+        $I->click('Mark as lost', '#deal-lost-dialog');
+        $I->waitForElementNotVisible('#deal-lost-dialog', 10);
+
+        $I->reloadPage();
+        $I->waitForText($deal, 15, $this->column($lost));
+        $I->click($deal, $this->column($lost));
+        $I->waitForElement('#deal-lost-reason', 15); // waitForText() fails at once when it isn't on the page yet
+        $I->waitForText('No budget', 15, '#deal-lost-reason');
+        $I->see('Maybe next year', '#deal-lost-reason');
+        $I->see(date('Y'), '#deal-closed-at');
+    }
+
     /**
      * One continuous mouse gesture: Chrome doesn't start an HTML5 drag from the separate moves of dragAndDrop().
      */

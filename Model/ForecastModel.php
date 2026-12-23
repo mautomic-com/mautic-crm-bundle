@@ -6,6 +6,7 @@ namespace MauticPlugin\MautomicCrmBundle\Model;
 
 use Doctrine\ORM\EntityManagerInterface;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
+use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 
 class ForecastModel
 {
@@ -112,16 +113,16 @@ class ForecastModel
     }
 
     /**
-     * Average days from creation to won stage.
+     * Average days from creation to winning the deal.
      */
     public function getAvgSalesCycle(?int $pipelineId = null): float
     {
         $conn = $this->em->getConnection();
-        $sql  = 'SELECT AVG(DATEDIFF(d.date_modified, d.date_added)) as avg_days
-                 FROM mautomic_deals d
-                 INNER JOIN mautomic_stages st ON d.stage_id = st.id
+        $sql  = "SELECT AVG(DATEDIFF(d.closed_at, d.date_added)) as avg_days
+                 FROM {$this->table(Deal::class)} d
+                 INNER JOIN {$this->table(Stage::class)} st ON d.stage_id = st.id
                  WHERE st.stage_type = :stageType
-                 AND d.is_published = :published';
+                 AND d.is_published = :published";
 
         $params = ['stageType' => 'won', 'published' => 1];
 
@@ -180,14 +181,14 @@ class ForecastModel
     {
         $conn = $this->em->getConnection();
 
-        $sql = "SELECT DATE_FORMAT(d.date_modified, '%Y-%m') as month,
+        $sql = "SELECT DATE_FORMAT(d.closed_at, '%Y-%m') as month,
                        COALESCE(SUM(d.amount), 0) as revenue,
                        COUNT(d.id) as cnt
-                FROM mautomic_deals d
-                INNER JOIN mautomic_stages st ON d.stage_id = st.id
+                FROM {$this->table(Deal::class)} d
+                INNER JOIN {$this->table(Stage::class)} st ON d.stage_id = st.id
                 WHERE st.stage_type = :stageType
                 AND d.is_published = :published
-                AND d.date_modified >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)";
+                AND d.closed_at >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)";
 
         $params = ['stageType' => 'won', 'published' => 1];
 
@@ -196,7 +197,7 @@ class ForecastModel
             $params['pipelineId'] = $pipelineId;
         }
 
-        $sql .= " GROUP BY DATE_FORMAT(d.date_modified, '%Y-%m')
+        $sql .= " GROUP BY DATE_FORMAT(d.closed_at, '%Y-%m')
                    ORDER BY month ASC";
 
         $rows   = $conn->fetchAllAssociative($sql, $params);
@@ -333,8 +334,8 @@ class ForecastModel
                          ELSE 'updated'
                        END as action,
                        d.date_modified as date
-                FROM mautomic_deals d
-                INNER JOIN mautomic_stages st ON d.stage_id = st.id
+                FROM {$this->table(Deal::class)} d
+                INNER JOIN {$this->table(Stage::class)} st ON d.stage_id = st.id
                 WHERE d.is_published = :published";
 
         $params = ['published' => 1];
@@ -368,6 +369,43 @@ class ForecastModel
     }
 
     /**
+     * Why deals were lost in the last 12 months, the most common reason first.
+     *
+     * @return array<int, array{name: string|null, count: int, percent: int}> a null name means that no reason was given
+     */
+    public function getLostReasons(?int $pipelineId = null): array
+    {
+        $qb = $this->em->createQueryBuilder()
+            ->select('lr.name, COUNT(d.id) as cnt')
+            ->from(Deal::class, 'd')
+            ->innerJoin('d.stage', 'st')
+            ->leftJoin('d.lostReason', 'lr')
+            ->where('st.type = :lost')
+            ->andWhere('d.isPublished = :published')
+            ->andWhere('d.closedAt >= :since')
+            ->setParameter('lost', 'lost')
+            ->setParameter('published', true)
+            ->setParameter('since', new \DateTime('-12 months midnight'))
+            ->groupBy('lr.id, lr.name')
+            ->orderBy('cnt', 'DESC')
+            ->addOrderBy('lr.name', 'ASC');
+
+        if (null !== $pipelineId) {
+            $qb->andWhere('d.pipeline = :pipelineId')
+                ->setParameter('pipelineId', $pipelineId);
+        }
+
+        $rows  = $qb->getQuery()->getResult();
+        $total = array_sum(array_column($rows, 'cnt'));
+
+        return array_map(static fn (array $row): array => [
+            'name'    => $row['name'],
+            'count'   => (int) $row['cnt'],
+            'percent' => (int) round($row['cnt'] / $total * 100),
+        ], $rows);
+    }
+
+    /**
      * Get all KPI data at once.
      *
      * @return array<string, mixed>
@@ -393,6 +431,16 @@ class ForecastModel
     }
 
     /**
+     * The name of the entity's table, with the prefix of this Mautic.
+     *
+     * @param class-string $entity
+     */
+    private function table(string $entity): string
+    {
+        return $this->em->getClassMetadata($entity)->getTableName();
+    }
+
+    /**
      * @return array{count: int, value: float}
      */
     private function getClosedByType(string $type, ?int $pipelineId = null): array
@@ -403,7 +451,7 @@ class ForecastModel
             ->innerJoin('d.stage', 'st')
             ->where('st.type = :type')
             ->andWhere('d.isPublished = :published')
-            ->andWhere('d.dateModified >= :monthStart')
+            ->andWhere('d.closedAt >= :monthStart')
             ->setParameter('type', $type)
             ->setParameter('published', true)
             ->setParameter('monthStart', new \DateTime('first day of this month midnight'));

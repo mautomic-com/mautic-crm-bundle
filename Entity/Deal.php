@@ -30,7 +30,19 @@ class Deal extends FormEntity
 
     private ?string $currency = null;
 
+    /**
+     * When the deal is planned to close.
+     */
     private ?\DateTimeInterface $closeDate = null;
+
+    /**
+     * When the deal was won or lost, null while it is open.
+     */
+    private ?\DateTimeInterface $closedAt = null;
+
+    private ?LostReason $lostReason = null;
+
+    private ?string $lostComment = null;
 
     private ?Pipeline $pipeline = null;
 
@@ -64,7 +76,8 @@ class Deal extends FormEntity
 
     public function __clone()
     {
-        $this->id = null;
+        $this->id       = null;
+        $this->closedAt = null;
 
         $people       = $this->people;
         $this->people = new ArrayCollection();
@@ -100,6 +113,17 @@ class Deal extends FormEntity
             ->columnName('close_date')
             ->nullable()
             ->build();
+
+        $builder->createField('closedAt', 'datetime')
+            ->columnName('closed_at')
+            ->nullable()
+            ->build();
+
+        $builder->createManyToOne('lostReason', LostReason::class)
+            ->addJoinColumn('lost_reason_id', 'id', true, false, 'SET NULL')
+            ->build();
+
+        $builder->addNullableField('lostComment', 'text', 'lost_comment');
 
         $builder->createManyToOne('pipeline', Pipeline::class)
             ->addJoinColumn('pipeline_id', 'id', false)
@@ -144,6 +168,9 @@ class Deal extends FormEntity
                 'description',
                 'currency',
                 'closeDate',
+                'closedAt',
+                'lostReason',
+                'lostComment',
                 'pipeline',
                 'contact',
                 'company',
@@ -224,6 +251,66 @@ class Deal extends FormEntity
         return $this;
     }
 
+    public function getClosedAt(): ?\DateTimeInterface
+    {
+        return $this->closedAt;
+    }
+
+    public function setClosedAt(?\DateTimeInterface $closedAt): self
+    {
+        $this->isChanged('closedAt', $closedAt);
+        $this->closedAt = $closedAt;
+
+        return $this;
+    }
+
+    public function getLostReason(): ?LostReason
+    {
+        return $this->lostReason;
+    }
+
+    public function setLostReason(?LostReason $lostReason): self
+    {
+        $this->isChanged('lostReason', $lostReason);
+        $this->lostReason = $lostReason;
+
+        return $this;
+    }
+
+    public function getLostComment(): ?string
+    {
+        return $this->lostComment;
+    }
+
+    public function setLostComment(?string $lostComment): self
+    {
+        $this->isChanged('lostComment', $lostComment);
+        $this->lostComment = $lostComment;
+
+        return $this;
+    }
+
+    /**
+     * Makes the closing date and the lost reason match the stage. Called before every save.
+     */
+    public function updateClosing(\DateTimeInterface $now): self
+    {
+        $type = $this->stage?->getType();
+
+        if ('lost' !== $type) {
+            $this->setLostReason(null);
+            $this->setLostComment(null);
+        }
+
+        if (!\in_array($type, ['won', 'lost'], true)) {
+            $this->setClosedAt(null);
+        } elseif (null === $this->closedAt) {
+            $this->setClosedAt($now);
+        }
+
+        return $this;
+    }
+
     public function getPipeline(): ?Pipeline
     {
         return $this->pipeline;
@@ -244,6 +331,11 @@ class Deal extends FormEntity
 
     public function setStage(?Stage $stage): self
     {
+        // Won, lost and open are different outcomes: the date of the previous one doesn't apply any more.
+        if ($this->stage?->getType() !== $stage?->getType()) {
+            $this->setClosedAt(null);
+        }
+
         $this->isChanged('stage', $stage);
         $this->stage = $stage;
 

@@ -121,6 +121,8 @@ class DealModel extends FormModel
             if (null !== $clearedPrimary) {
                 $this->takeOffDeal($entity, $clearedPrimary);
             }
+
+            $entity->updateClosing(new \DateTime());
         }
 
         parent::saveEntity($entity, $unlock);

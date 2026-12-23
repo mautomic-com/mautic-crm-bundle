@@ -18,6 +18,7 @@ use Mautic\UserBundle\Form\Type\UserListType;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealField;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\LostReasonRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
@@ -32,7 +33,11 @@ use Symfony\Component\Form\Extension\Core\Type\NumberType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormEvent;
+use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @extends AbstractType<Deal>
@@ -42,6 +47,8 @@ class DealType extends AbstractType
     public function __construct(
         private EntityManagerInterface $entityManager,
         private DealFieldRepository $dealFieldRepository,
+        private LostReasonRepository $lostReasonRepository,
+        private TranslatorInterface $translator,
     ) {
     }
 
@@ -108,10 +115,13 @@ class DealType extends AbstractType
             'label'         => 'mautomic_crm.deal.stage',
             'label_attr'    => ['class' => 'control-label'],
             'attr'          => ['class' => 'form-control'],
+            'choice_attr'   => static fn (Stage $stage): array => ['data-type' => $stage->getType()],
             'required'      => true,
             'query_builder' => fn (StageRepository $repo) => $repo->createQueryBuilder('s')
                 ->orderBy('s.order', 'ASC'),
         ]);
+
+        $this->addLostFields($builder, $options);
 
         $builder->add('contact', EntityType::class, [
             'class'         => Lead::class,
@@ -170,7 +180,47 @@ class DealType extends AbstractType
         $resolver->setDefaults([
             'data_class'          => Deal::class,
             'custom_field_values' => [],
+            // The API may set a deal to lost without a reason
+            'ask_lost_reason'     => false,
         ]);
+        $resolver->setAllowedTypes('ask_lost_reason', 'bool');
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    private function addLostFields(FormBuilderInterface $builder, array $options): void
+    {
+        $deal = ($options['data'] ?? null) instanceof Deal ? $options['data'] : new Deal();
+
+        $builder->add('lostReason', LostReasonChoiceType::class, [
+            'label_attr' => ['class' => 'control-label'],
+            'attr'       => ['class' => 'form-control'],
+            'required'   => false,
+            'current'    => $deal->getLostReason(),
+        ]);
+
+        $builder->add('lostComment', TextareaType::class, [
+            'label'      => 'mautomic_crm.deal.lost_comment',
+            'label_attr' => ['class' => 'control-label'],
+            'attr'       => ['class' => 'form-control', 'rows' => 2],
+            'required'   => false,
+        ]);
+
+        // A deal lost without a reason, before reasons existed or through the API, can still be edited as it is.
+        $hasNoReason = null !== $deal->getId() && 'lost' === $deal->getStage()?->getType() && null === $deal->getLostReason();
+        if (!$options['ask_lost_reason'] || $hasNoReason || !$this->lostReasonRepository->hasChoices()) {
+            return;
+        }
+
+        $builder->addEventListener(FormEvents::POST_SUBMIT, function (FormEvent $event): void {
+            $deal = $event->getData();
+            if ($deal instanceof Deal && 'lost' === $deal->getStage()?->getType() && null === $deal->getLostReason()) {
+                $event->getForm()->get('lostReason')->addError(new FormError(
+                    $this->translator->trans('mautomic_crm.deal.lost_reason.required', [], 'validators')
+                ));
+            }
+        });
     }
 
     /**

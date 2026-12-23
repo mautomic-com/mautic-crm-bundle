@@ -30,6 +30,10 @@
                 <div class="col-md-6">{{ form_row(form.pipeline) }}</div>
                 <div class="col-md-6">{{ form_row(form.stage) }}</div>
             </div>
+            <div class="row" id="deal-lost-fields">
+                <div class="col-md-6">{{ form_row(form.lostReason) }}</div>
+                <div class="col-md-6">{{ form_row(form.lostComment) }}</div>
+            </div>
             <div class="row">
                 <div class="col-md-4">{{ form_row(form.closeDate) }}</div>
                 <div class="col-md-4">{{ form_row(form.owner) }}</div>
@@ -60,4 +64,18 @@
         </div>
     </div>
   {{ form_end(form) }}
+  <script>
+      (function() {
+          // The reason only matters for a deal in a lost stage
+          var stage = document.getElementById('deal_stage');
+          var fields = document.getElementById('deal-lost-fields');
+          function update() {
+              var option = stage.options[stage.selectedIndex];
+              fields.hidden = !option || option.dataset.type !== 'lost';
+          }
+          update();
+          // Mautic's select fires jQuery events, which addEventListener doesn't get
+          mQuery(stage).on('change', update);
+      })();
+  </script>
 {% endblock %}

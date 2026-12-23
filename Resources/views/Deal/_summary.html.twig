@@ -1,4 +1,5 @@
 {# The facts to see first. Needs item (the deal). #}
+{% set outcome = item.stage and item.stage.type in ['won', 'lost'] ? item.stage.type : null %}
 <dl class="crm-deal-summary" id="deal-summary">
     <div>
         <dt>{{ 'mautomic_crm.deal.amount'|trans }}</dt>
@@ -8,6 +9,21 @@
         <dt>{{ 'mautomic_crm.deal.close_date'|trans }}</dt>
         <dd>{{ item.closeDate ? item.closeDate|date('Y-m-d') : '-' }}</dd>
     </div>
+    {% if outcome %}
+        <div id="deal-closed-at">
+            <dt>{{ ('mautomic_crm.deal.closed_at.' ~ outcome)|trans }}</dt>
+            <dd>{{ item.closedAt ? item.closedAt|date('Y-m-d') : '-' }}</dd>
+        </div>
+    {% endif %}
+    {% if outcome == 'lost' %}
+        <div id="deal-lost-reason">
+            <dt>{{ 'mautomic_crm.deal.lost_reason'|trans }}</dt>
+            <dd>
+                {{ item.lostReason ? item.lostReason.name : 'mautomic_crm.deal.lost_reason.none'|trans }}
+                {% if item.lostComment is not empty %}<div class="crm-deal-summary__comment">{{ item.lostComment }}</div>{% endif %}
+            </dd>
+        </div>
+    {% endif %}
     <div>
         <dt>{{ 'mautomic_crm.deal.owner'|trans }}</dt>
         <dd>{{ item.owner ? item.owner.name : '-' }}</dd>

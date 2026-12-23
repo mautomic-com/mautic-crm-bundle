@@ -198,9 +198,45 @@
         </div>
     </div>
 
-    {# Recent activity #}
     <div class="row">
-        <div class="col-md-12">
+        {# Lost reasons #}
+        <div class="col-md-6">
+            <div class="panel panel-default" id="lost-reasons">
+                <div class="panel-heading">
+                    <h3 class="panel-title">{{ 'mautomic_crm.dashboard.lost_reasons'|trans }}</h3>
+                </div>
+                <div class="panel-body">
+                    {% if lostReasons is empty %}
+                        <p class="text-muted text-center">{{ 'mautomic_crm.dashboard.no_lost_reasons'|trans }}</p>
+                    {% else %}
+                        <table class="table table-condensed crm-lost-reasons">
+                            <thead>
+                                <tr>
+                                    <th>{{ 'mautomic_crm.deal.lost_reason'|trans }}</th>
+                                    <th class="crm-lost-reasons__share">{{ 'mautomic_crm.dashboard.share'|trans }}</th>
+                                    <th class="text-right">{{ 'mautomic_crm.dashboard.deal_count'|trans }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for reason in lostReasons %}
+                                    <tr>
+                                        <td>{{ reason.name ?? 'mautomic_crm.deal.lost_reason.none'|trans }}</td>
+                                        <td>
+                                            <span class="crm-lost-reasons__track" aria-hidden="true"><span style="width: {{ reason.percent }}%"></span></span>
+                                            {{ reason.percent }}%
+                                        </td>
+                                        <td class="text-right">{{ reason.count }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        {# Recent activity #}
+        <div class="col-md-6">
             <div class="panel panel-default">
                 <div class="panel-heading">
                     <h3 class="panel-title">{{ 'mautomic_crm.dashboard.recent_activity'|trans }}</h3>
@@ -244,6 +280,28 @@
     </div>
 </div>
 
+<style>
+    .crm-lost-reasons td {
+        overflow-wrap: anywhere;
+    }
+    .crm-lost-reasons .crm-lost-reasons__share {
+        width: 45%;
+    }
+    .crm-lost-reasons__track {
+        display: inline-block;
+        width: calc(100% - 48px);
+        height: 8px;
+        margin-right: 4px;
+        border-radius: 4px;
+        background: var(--layer-accent-01, #e0e0e0);
+        overflow: hidden;
+    }
+    .crm-lost-reasons__track > span {
+        display: block;
+        height: 100%;
+        background: var(--support-error, #da1e28);
+    }
+</style>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {

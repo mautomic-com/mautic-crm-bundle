@@ -8,6 +8,7 @@ use Mautic\CoreBundle\Controller\AbstractStandardFormController;
 use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
+use MauticPlugin\MautomicCrmBundle\Form\Type\DealLostType;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use MauticPlugin\MautomicCrmBundle\Model\PipelineModel;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -68,6 +69,7 @@ class PipelineController extends AbstractStandardFormController
                 }
 
                 $args['viewParameters']['boardData'] = $boardData;
+                $args['viewParameters']['lostForm']  = $this->createForm(DealLostType::class)->createView();
 
                 /** @var PipelineRepository $pipelineRepo */
                 $pipelineRepo                            = $this->pipelineModel->getRepository();
