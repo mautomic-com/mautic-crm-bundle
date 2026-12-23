@@ -12,6 +12,7 @@ use Mautic\CoreBundle\Translation\Translator;
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\DealStageChangeRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
@@ -67,6 +68,7 @@ class DealModelStageResetTest extends TestCase
             $this->dealRepository,
             $this->createMock(PipelineRepository::class),
             $this->stageRepository,
+            $this->createMock(DealStageChangeRepository::class),
         );
     }
 

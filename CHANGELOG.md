@@ -14,6 +14,11 @@ Versions follow the git tags, which Packagist reads as releases.
 - Filters above the pipeline board: owner, company, expected close date and amount, and **Only mine** in one click. The
   number of deals and the total of each column follow the filters. The filters are in the page address, so a copied link
   opens the same view (#62).
+- Campaign action **Create task**: title with contact fields, due in a number of days, priority and assignee. By default
+  the task goes to the owner of the deal, or to the owner of the contact if there is none (#65).
+- Campaign action **Move deal**: moves the deal whose change of stage started this part of the campaign, otherwise the
+  contact's newest open deal in the pipeline of the chosen stage. If nothing was moved, the campaign continues and its log says why. Campaigns make the same move of a deal only once until a person
+  moves it, so they can't move it back and forth forever. The timeline names the campaign that moved the deal (#65).
 - Campaign decision **Deal stage changed**: choose the stage a deal moves to and, if you want, the stage it comes from.
   The contact continues on the "yes" path at once, whether the deal was moved on the board, in a form, through the API or
   by other code. It applies to the primary contact, or to all people on the deal. The contact has to be in the campaign

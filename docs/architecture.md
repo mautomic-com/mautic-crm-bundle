@@ -58,6 +58,7 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Where | What | Code |
 |---|---|---|
 | Campaign builder | "Create deal" action, with `{contactfield=…}` tokens in the deal name | `EventListener/CampaignSubscriber.php` |
+| Campaign builder | "Create task" and "Move deal" actions | `EventListener/CampaignDealActionSubscriber.php` |
 | Campaign builder | "Deal stage changed" decision, for the primary contact or everyone on the deal | `EventListener/CampaignStageDecisionSubscriber.php` |
 | Contact page | **CRM** tab: deals, open tasks, latest notes; the buttons open the forms with `?contactId=` | `EventListener/ContactTabSubscriber.php`, `Controller/PrefillTrait.php` |
 | Company page (Mautic 7.3+) | **Deals** tab: totals per currency, open deals, won and lost deals; the button opens the form with `?companyId=` | `EventListener/CompanyTabSubscriber.php`, `Controller/PrefillTrait.php` |
@@ -71,6 +72,13 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 The "Deal stage changed" decision runs campaigns while the deal is being saved, with its own `RealTimeExecutioner` and
 `DealContactTracker` (see `Config/services.php`). Mautic's shared ones keep the current contact, so a deal moved by a campaign
 would disturb the campaign that moved it. An error in a campaign is logged and does not stop the change of the stage.
+
+`CampaignDealFinder` says which deal an action is about. The decision keeps the ID of its deal in the metadata of Mautic's
+campaign log, and the actions below it look it up there. Without such a decision they use the contact's newest open deal.
+
+Campaigns move deals with `DealModel::moveByCampaign()`. It records the campaign instead of the user in `DealStageChange`, and
+refuses a move that a campaign has already made since a person last moved the deal. That is what ends a circle of campaigns,
+also when cron runs them hours apart.
 
 Templates style themselves with Mautic's CSS custom properties (`--layer-01`, `--text-primary`, …) with fallbacks,
 so they follow whatever admin theme is active. The plugin ships no CSS for other plugins and expects none.

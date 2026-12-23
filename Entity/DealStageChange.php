@@ -32,9 +32,11 @@ class DealStageChange
     private ?string $changedByUser;
 
     /**
-     * @param User|null $user null when nobody is logged in, for example in a campaign
+     * @param User|null   $user     null when nobody is logged in
+     * @param string|null $campaign name of the campaign that moved the deal. Then the user isn't recorded, even if the
+     *                              campaign ran because of something they did.
      */
-    public function __construct(Deal $deal, Stage $from, Stage $to, \DateTimeInterface $now, ?User $user)
+    public function __construct(Deal $deal, Stage $from, Stage $to, \DateTimeInterface $now, ?User $user, ?string $campaign = null)
     {
         $this->deal          = $deal;
         $this->fromStage     = $from;
@@ -42,8 +44,8 @@ class DealStageChange
         $this->fromName      = (string) $from->getName();
         $this->toName        = (string) $to->getName();
         $this->changedAt     = $now;
-        $this->changedBy     = $user?->getId();
-        $this->changedByUser = null === $this->changedBy ? null : $user->getName();
+        $this->changedBy     = null === $campaign ? $user?->getId() : null;
+        $this->changedByUser = $campaign ?? (null === $this->changedBy ? null : $user?->getName());
     }
 
     public static function loadMetadata(ORM\ClassMetadata $metadata): void
@@ -114,8 +116,16 @@ class DealStageChange
         return $this->changedBy;
     }
 
+    /**
+     * The name of the user, or of the campaign (see isByCampaign()).
+     */
     public function getChangedByUser(): ?string
     {
         return $this->changedByUser;
+    }
+
+    public function isByCampaign(): bool
+    {
+        return null === $this->changedBy && null !== $this->changedByUser;
     }
 }

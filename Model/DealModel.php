@@ -10,6 +10,7 @@ use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealContact;
 use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\DealStageChange;
+use MauticPlugin\MautomicCrmBundle\Entity\DealStageChangeRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
@@ -34,15 +35,22 @@ class DealModel extends FormModel
 
     private StageRepository $stageRepository;
 
+    private DealStageChangeRepository $stageChangeRepository;
+
+    /** Set while a campaign moves a deal */
+    private ?string $campaignName = null;
+
     #[Required]
     public function autowireDealModel(
         DealRepository $dealRepository,
         PipelineRepository $pipelineRepository,
         StageRepository $stageRepository,
+        DealStageChangeRepository $stageChangeRepository,
     ): void {
         $this->dealRepository = $dealRepository;
         $this->pipelineRepository = $pipelineRepository;
         $this->stageRepository = $stageRepository;
+        $this->stageChangeRepository = $stageChangeRepository;
     }
 
     public function getActionRouteBase(): string
@@ -149,10 +157,37 @@ class DealModel extends FormModel
             return null;
         }
 
-        $change = new DealStageChange($deal, $from, $to, $now, $this->userHelper->getUser());
+        $change = new DealStageChange($deal, $from, $to, $now, $this->userHelper->getUser(), $this->campaignName);
         $this->em->persist($change);
 
         return $change;
+    }
+
+    /**
+     * Campaigns can answer each other's moves, so they make the same move of a deal only once until a person moves it.
+     *
+     * @return bool false when a campaign has already made this move and the deal stayed where it is
+     */
+    public function moveByCampaign(Deal $deal, Stage $stage, string $campaignName): bool
+    {
+        $from = $deal->getStage();
+        if ($from?->getId() === $stage->getId()) {
+            return true;
+        }
+
+        if (null !== $from && $this->stageChangeRepository->hasCampaignMoved((int) $deal->getId(), (int) $from->getId(), (int) $stage->getId())) {
+            return false;
+        }
+
+        $deal->setStage($stage);
+        $this->campaignName = $campaignName;
+        try {
+            $this->saveEntity($deal);
+        } finally {
+            $this->campaignName = null;
+        }
+
+        return true;
     }
 
     /**
