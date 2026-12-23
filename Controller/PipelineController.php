@@ -9,7 +9,7 @@ use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealLostType;
-use MauticPlugin\MautomicCrmBundle\Helper\BoardFilters;
+use MauticPlugin\MautomicCrmBundle\Helper\DealFilters;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use MauticPlugin\MautomicCrmBundle\Model\PipelineModel;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -48,7 +48,7 @@ class PipelineController extends AbstractStandardFormController
             if (null !== $entity && null !== $entity->getId()) {
                 /** @var DealRepository $dealRepo */
                 $dealRepo = $this->dealModel->getRepository();
-                $filters  = BoardFilters::fromQuery($this->getCurrentRequest()->query->all());
+                $filters  = DealFilters::forBoard($this->getCurrentRequest()->query->all());
                 $deals    = $dealRepo->getDealsForBoard((int) $entity->getId(), $filters);
 
                 $boardData = [];
@@ -86,10 +86,10 @@ class PipelineController extends AbstractStandardFormController
     /**
      * @return array<string, mixed>
      */
-    private function getFilterArguments(Pipeline $pipeline, DealRepository $dealRepository, BoardFilters $filters): array
+    private function getFilterArguments(Pipeline $pipeline, DealRepository $dealRepository, DealFilters $filters): array
     {
         $pipelineId = (int) $pipeline->getId();
-        $owners     = $dealRepository->getBoardOwners($pipelineId);
+        $owners     = $dealRepository->getOwnerChoices($pipelineId);
         $userId     = (int) $this->user?->getId();
 
         // "Only mine" also works for someone without deals in this pipeline
@@ -98,10 +98,13 @@ class PipelineController extends AbstractStandardFormController
         }
 
         return [
+            'route'     => $this->getActionRoute(),
+            'params'    => ['objectAction' => 'view', 'objectId' => $pipelineId],
             'query'     => $filters->toQuery(),
+            'unknown'   => 'mautomic_crm.deal.filter.unknown.board',
             'owners'    => $owners,
-            'companies' => $dealRepository->getBoardCompanies($pipelineId),
-            'periods'   => BoardFilters::CLOSE_PERIODS,
+            'companies' => $dealRepository->getCompanyChoices($pipelineId),
+            'periods'   => DealFilters::CLOSE_PERIODS,
             'userId'    => $userId,
             'total'     => $dealRepository->countDealsForBoard($pipelineId),
         ];

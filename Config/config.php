@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'name'        => 'Mautomic CRM',
     'description' => 'HubSpot-style CRM for Mautic — deals, pipelines, tasks, and notes.',
-    'version'     => '1.0.6-beta',
+    'version'     => '1.0.7-beta',
     'author'      => 'Mautomic',
 
     'routes' => [
@@ -50,6 +50,17 @@ return [
                 'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\DealPersonController::updateAction',
                 'method'       => 'POST',
                 'requirements' => ['dealId' => '\d+', 'personId' => '\d+'],
+            ],
+            'mautic_mautomic_crm_deal_view_save' => [
+                'path'       => '/mautomic/deals/views',
+                'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\DealViewController::saveAction',
+                'method'     => 'POST',
+            ],
+            'mautic_mautomic_crm_deal_view_delete' => [
+                'path'         => '/mautomic/deals/views/{viewId}/delete',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\DealViewController::deleteAction',
+                'method'       => 'POST',
+                'requirements' => ['viewId' => '\d+'],
             ],
             'mautic_mautomic_crm_deal_index' => [
                 'path'       => '/mautomic/deals/{page}',

@@ -1,0 +1,114 @@
+{# Tabs above the deal list: the views to start with, the saved ones, and "Save view" for the current filters.
+   Needs viewTabs, dealFilters, and viewForm when there are filters to save. #}
+{% set activeTab = viewTabs|filter(tab => tab.active)|first %}
+<div class="deal-views">
+    <ul class="nav nav-tabs" id="deal-views" aria-label="{{ 'mautomic_crm.deal.view.tabs'|trans }}">
+        {% for tab in viewTabs %}
+            <li{% if tab.active %} class="active"{% endif %}>
+                <a href="{{ path(dealFilters.route, tab.query|merge(tab.id ? {'view': tab.id} : {})) }}" data-toggle="ajax"{% if tab.active %} aria-current="page"{% endif %}>
+                    {{ tab.name }}
+                    {% if tab.sharedBy is not null %}
+                        {% set sharedBy = 'mautomic_crm.deal.view.shared_by'|trans({'%name%': tab.sharedBy}) %}
+                        <i class="ri-team-line" title="{{ sharedBy }}" aria-hidden="true"></i><span class="sr-only">{{ sharedBy }}</span>
+                    {% endif %}
+                </a>
+            </li>
+        {% endfor %}
+    </ul>
+    {% if viewForm %}
+        <div class="deal-views__actions">
+            <button type="button" class="btn btn-tertiary btn-sm btn-nospin" id="deal-view-toggle" aria-expanded="false" aria-controls="deal-view-save">
+                <i class="ri-add-line" aria-hidden="true"></i> {{ 'mautomic_crm.deal.view.save'|trans }}
+            </button>
+            {% if activeTab and activeTab.canDelete %}
+                <a class="btn btn-tertiary btn-sm btn-nospin" id="deal-view-delete" href="{{ path('mautic_mautomic_crm_deal_view_delete', {'viewId': activeTab.id}) }}"
+                   data-toggle="confirmation"
+                   data-message="{{ ('mautomic_crm.deal.view.delete.confirm' ~ (activeTab.sharedBy is null ? '' : '_shared'))|trans({'%name%': activeTab.name})|e }}"
+                   data-confirm-text="{{ 'mautomic_crm.deal.view.delete'|trans }}" data-confirm-callback="executeAction"
+                   data-cancel-text="{{ 'mautic.core.form.cancel'|trans }}" data-cancel-callback="dismissConfirmation">
+                    <i class="ri-delete-bin-line" aria-hidden="true"></i> {{ 'mautomic_crm.deal.view.delete'|trans }}
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+{% if viewForm %}
+    <div id="deal-view-save" class="deal-views__save" hidden>
+        {{ form_start(viewForm) }}
+            <div>
+                {{ form_label(viewForm.name) }}
+                {{ form_widget(viewForm.name, {'attr': {'aria-describedby': 'deal-view-name-help'}}) }}
+                <p class="text-muted" id="deal-view-name-help">{{ 'mautomic_crm.deal.view.name.help'|trans }}</p>
+            </div>
+            <div>
+                <label class="deal-views__shared" for="{{ viewForm.shared.vars.id }}">
+                    <input type="checkbox" id="{{ viewForm.shared.vars.id }}" name="{{ viewForm.shared.vars.full_name }}" value="1" aria-describedby="deal-view-shared-help">
+                    {{ 'mautomic_crm.deal.view.shared'|trans }}
+                </label>
+                <p class="text-muted" id="deal-view-shared-help">{{ 'mautomic_crm.deal.view.shared.help'|trans }}</p>
+            </div>
+            {% do viewForm.shared.setRendered %}
+            <button type="submit" class="btn btn-primary btn-sm">{{ 'mautomic_crm.deal.view.save'|trans }}</button>
+        {{ form_end(viewForm) }}
+    </div>
+{% endif %}
+<style>
+    .deal-views {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+        margin-bottom: 16px;
+    }
+    .deal-views .nav-tabs {
+        flex: 1 1 auto;
+        margin: 0;
+    }
+    .deal-views__actions {
+        display: flex;
+        gap: 8px;
+    }
+    .deal-views__save {
+        max-width: 480px;
+        margin-bottom: 16px;
+        padding: 16px;
+        border: 1px solid var(--border-subtle-01, #e0e0e0);
+        border-radius: var(--border-radius-lg, 8px);
+    }
+    .deal-views__save[hidden] {
+        display: none;
+    }
+    .deal-views__shared {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .deal-views__shared input[type="checkbox"] {
+        flex: none;
+        margin: 0;
+    }
+    .deal-views__save p {
+        margin: 4px 0 12px;
+        font-size: 13px;
+    }
+</style>
+<script>
+    (function() {
+        var toggle = document.getElementById('deal-view-toggle');
+        if (!toggle) return;
+        var box = document.getElementById('deal-view-save');
+        toggle.addEventListener('click', function() {
+            box.hidden = !box.hidden;
+            toggle.setAttribute('aria-expanded', String(!box.hidden));
+            if (!box.hidden) box.querySelector('input[type="text"]').focus();
+        });
+
+        // In Mautic's forms Enter only moves on to the next field
+        box.addEventListener('keydown', function(e) {
+            if ('Enter' !== e.key || 'text' !== e.target.type) return;
+            e.preventDefault();
+            e.stopPropagation();
+            box.querySelector('button[type="submit"]').click();
+        }, true);
+    })();
+</script>

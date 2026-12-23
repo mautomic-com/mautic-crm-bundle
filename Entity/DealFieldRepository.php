@@ -32,6 +32,19 @@ class DealFieldRepository extends CommonRepository
             ->getResult();
     }
 
+    /**
+     * @return array<array-key, string> alias => type
+     */
+    public function getPublishedTypes(): array
+    {
+        $types = [];
+        foreach ($this->getPublishedFields() as $field) {
+            $types[(string) $field->getAlias()] = (string) $field->getType();
+        }
+
+        return $types;
+    }
+
     public function getFieldByAlias(string $alias): ?DealField
     {
         return $this->findOneBy(['alias' => $alias]);

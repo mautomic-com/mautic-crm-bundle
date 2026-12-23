@@ -68,7 +68,8 @@
                       {% endif %}
 
                       {% if boardData is defined and boardData|length > 0 %}
-                          {{ include('@MautomicCrm/Pipeline/_board_filters.html.twig', {
+                          {{ include('@MautomicCrm/Deal/_filters.html.twig', {
+                              'filters': boardFilters,
                               'shown': boardData|reduce((sum, column) => sum + column.count, 0),
                           }) }}
                           <div id="pipeline-board" class="crm-board"
