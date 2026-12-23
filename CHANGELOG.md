@@ -3,7 +3,7 @@
 All notable changes to this plugin are documented here.
 Versions follow the git tags, which Packagist reads as releases.
 
-## [Unreleased] (planned as 1.0.8-beta)
+## [Unreleased] (planned as 1.0.9-beta)
 
 ### Added
 - Several people on a deal, each with a role: decision maker, champion, finance, user or other. One of them is the
@@ -14,11 +14,15 @@ Versions follow the git tags, which Packagist reads as releases.
 - Filters above the pipeline board: owner, company, expected close date and amount, and **Only mine** in one click. The
   number of deals and the total of each column follow the filters. The filters are in the page address, so a copied link
   opens the same view (#62).
+- **Add to campaign** in the pipeline settings: when a deal reaches a stage, its primary contact, or everyone on the deal,
+  is added to the chosen campaign at once. The contact stays in the campaign when the deal moves on, and the campaign's
+  actions work with that deal. Deals that are already at the stage are not affected (#88).
 - Campaign action **Create task**: title with contact fields, due in a number of days, priority and assignee. By default
   the task goes to the owner of the deal, or to the owner of the contact if there is none (#65).
 - Campaign action **Move deal**: moves the deal whose change of stage started this part of the campaign, otherwise the
-  contact's newest open deal in the pipeline of the chosen stage. If nothing was moved, the campaign continues and its log says why. Campaigns make the same move of a deal only once until a person
-  moves it, so they can't move it back and forth forever. The timeline names the campaign that moved the deal (#65).
+  contact's newest open deal in the pipeline of the chosen stage. If nothing was moved, the campaign continues and its
+  log says why. Campaigns make the same move of a deal only once until a person moves it, so they can't move it back and
+  forth forever. The timeline names the campaign that moved the deal (#65).
 - Campaign decision **Deal stage changed**: choose the stage a deal moves to and, if you want, the stage it comes from.
   The contact continues on the "yes" path at once, whether the deal was moved on the board, in a form, through the API or
   by other code. It applies to the primary contact, or to all people on the deal. The contact has to be in the campaign
@@ -49,6 +53,7 @@ Versions follow the git tags, which Packagist reads as releases.
   tasks (#79).
 
 ### Fixed
+- **Add Stage** in the pipeline settings could overwrite an existing stage, and with it the stage of its deals.
 - New deals keep the stage chosen in the campaign action **Create Deal** or in the deal form. They always
   landed in the pipeline's first stage. A stage of another pipeline still falls back to the first one.
 - Segment filters **Deal Pipeline** and **Deal Stage** list the pipelines and stages to choose from, and

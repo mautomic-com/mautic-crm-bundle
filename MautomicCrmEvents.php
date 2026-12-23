@@ -20,6 +20,8 @@ final class MautomicCrmEvents
 
     public const DEAL_STAGE_CHANGED = 'mautomic_crm.deal_stage_changed';
 
+    public const DEAL_STAGE_ENTERED = 'mautomic_crm.deal_stage_entered';
+
     public const DEAL_PRE_DELETE = 'mautomic_crm.deal_pre_delete';
 
     public const DEAL_POST_DELETE = 'mautomic_crm.deal_post_delete';

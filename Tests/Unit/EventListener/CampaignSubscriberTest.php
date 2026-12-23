@@ -70,7 +70,7 @@ class CampaignSubscriberTest extends TestCase
             ['name' => 'Test', 'pipeline' => 1],
         );
 
-        $this->dealModel->expects($this->never())->method('saveEntity');
+        $this->dealModel->expects($this->never())->method('saveByCampaign');
 
         $this->subscriber->onCampaignCreateDeal($pendingEvent);
     }
@@ -130,7 +130,7 @@ class CampaignSubscriberTest extends TestCase
 
         $savedDeals = [];
         $this->dealModel->expects($this->exactly(2))
-            ->method('saveEntity')
+            ->method('saveByCampaign')
             ->willReturnCallback(function (Deal $deal) use (&$savedDeals): void {
                 $savedDeals[] = $deal;
             });
@@ -177,7 +177,7 @@ class CampaignSubscriberTest extends TestCase
 
         $savedDeal = null;
         $this->dealModel->expects($this->once())
-            ->method('saveEntity')
+            ->method('saveByCampaign')
             ->willReturnCallback(function (Deal $deal) use (&$savedDeal): void {
                 $savedDeal = $deal;
             });
@@ -210,7 +210,7 @@ class CampaignSubscriberTest extends TestCase
 
         $savedDeal = null;
         $this->dealModel->expects($this->once())
-            ->method('saveEntity')
+            ->method('saveByCampaign')
             ->willReturnCallback(function (Deal $deal) use (&$savedDeal): void {
                 $savedDeal = $deal;
             });
@@ -243,7 +243,7 @@ class CampaignSubscriberTest extends TestCase
 
         $savedDeal = null;
         $this->dealModel->expects($this->once())
-            ->method('saveEntity')
+            ->method('saveByCampaign')
             ->willReturnCallback(function (Deal $deal) use (&$savedDeal): void {
                 $savedDeal = $deal;
             });
@@ -279,7 +279,7 @@ class CampaignSubscriberTest extends TestCase
 
         $savedDeal = null;
         $this->dealModel->expects($this->once())
-            ->method('saveEntity')
+            ->method('saveByCampaign')
             ->willReturnCallback(function (Deal $deal) use (&$savedDeal): void {
                 $savedDeal = $deal;
             });
@@ -313,7 +313,7 @@ class CampaignSubscriberTest extends TestCase
 
         $savedDeal = null;
         $this->dealModel->expects($this->once())
-            ->method('saveEntity')
+            ->method('saveByCampaign')
             ->willReturnCallback(function (Deal $deal) use (&$savedDeal): void {
                 $savedDeal = $deal;
             });

@@ -14,6 +14,7 @@ Deal 1──* DealContact *──1 Contact       (the people on a deal, each wit
 Deal 1──* DealFieldValue *──1 DealField  (custom deal properties, defined in CRM settings)
 Task *──0..1 Deal, Contact; *──0..1 Owner
 Deal 1──* DealStageChange                (one move to another stage: from, to, when and by whom)
+Deal 1──* CampaignDeal                   (the contact this deal brought into a campaign)
 DealView                                 (filters of the deal list saved under a name, private or shared)
 TaskQueue 1──* TaskQueueItem *──1 Task   (a saved, ordered list of tasks to work through)
 Note *──0..1 Deal, Contact               (type: general, call, meeting, email)
@@ -60,6 +61,7 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Campaign builder | "Create deal" action, with `{contactfield=…}` tokens in the deal name | `EventListener/CampaignSubscriber.php` |
 | Campaign builder | "Create task" and "Move deal" actions | `EventListener/CampaignDealActionSubscriber.php` |
 | Campaign builder | "Deal stage changed" decision, for the primary contact or everyone on the deal | `EventListener/CampaignStageDecisionSubscriber.php` |
+| Pipeline settings | "Add to campaign" on a stage | `EventListener/StageCampaignSubscriber.php` |
 | Contact page | **CRM** tab: deals, open tasks, latest notes; the buttons open the forms with `?contactId=` | `EventListener/ContactTabSubscriber.php`, `Controller/PrefillTrait.php` |
 | Company page (Mautic 7.3+) | **Deals** tab: totals per currency, open deals, won and lost deals; the button opens the form with `?companyId=` | `EventListener/CompanyTabSubscriber.php`, `Controller/PrefillTrait.php` |
 | Segment builder | Contact filters: deal pipeline, deal stage, deal amount; they match everyone on the deal | `EventListener/SegmentSubscriber.php`, `Segment/DealFilterQueryBuilder.php` |
@@ -67,14 +69,19 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Task list | "Add to queue" batch button | `EventListener/TaskButtonSubscriber.php` |
 | Notifications | Task reminders, sent by `mautomic:tasks:send-reminders` (cron) | `Command/SendTaskRemindersCommand.php` |
 | Plugin install and update | The list of lost reasons to start with | `EventListener/DefaultLostReasonsSubscriber.php` |
-| Own events | Pre/post save and delete for each entity, and `DEAL_STAGE_CHANGED` with the `DealStageChange` | `MautomicCrmEvents.php` |
+| Own events | Pre/post save and delete for each entity, `DEAL_STAGE_CHANGED` with the `DealStageChange`, and `DEAL_STAGE_ENTERED`, also for a new deal | `MautomicCrmEvents.php` |
 
 The "Deal stage changed" decision runs campaigns while the deal is being saved, with its own `RealTimeExecutioner` and
 `DealContactTracker` (see `Config/services.php`). Mautic's shared ones keep the current contact, so a deal moved by a campaign
 would disturb the campaign that moved it. An error in a campaign is logged and does not stop the change of the stage.
 
 `CampaignDealFinder` says which deal an action is about. The decision keeps the ID of its deal in the metadata of Mautic's
-campaign log, and the actions below it look it up there. Without such a decision they use the contact's newest open deal.
+campaign log, and the actions below it look it up there. For a campaign started from a stage, `CampaignDeal` keeps the deal.
+In other cases they use the contact's newest open deal.
+
+`StageCampaignSubscriber` adds contacts as if by hand, otherwise `mautic:campaigns:rebuild` would remove those who are not in a
+segment of the campaign. A deal saved by a campaign (`DealModel::saveByCampaign()`) never restarts a campaign for a contact who
+has been in it, so campaigns can't keep starting each other.
 
 Campaigns move deals with `DealModel::moveByCampaign()`. It records the campaign instead of the user in `DealStageChange`, and
 refuses a move that a campaign has already made since a person last moved the deal. That is what ends a circle of campaigns,
