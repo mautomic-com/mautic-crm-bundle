@@ -149,7 +149,7 @@ class DealManagementCest
             $I->waitForText($name, 15, 'h1.page-header-title');
         }
 
-        $I->amOnPage('/s/mautomic/deals');
+        $I->amOnPage('/s/mautomic/deals?search='); // Mautic remembers the last search, here from an earlier test
         $I->waitForElement('#deal-filter-toggle', 15);
         $I->hideDebugToolbar();
         $I->dontSeeElement('#deal-view-toggle');

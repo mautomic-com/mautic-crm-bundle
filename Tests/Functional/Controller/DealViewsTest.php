@@ -175,6 +175,21 @@ class DealViewsTest extends MauticMysqlTestCase
         }
     }
 
+    public function testAViewIsNotNarrowedByAnEarlierSearch(): void
+    {
+        $this->list(['search' => 'nothing like this']);
+        $this->assertDeals([], $this->list());
+
+        $list = $this->client->click($this->list()->filter('#deal-views a:contains("My open deals")')->link());
+
+        $this->assertDeals(['Now', 'Renewal'], $list);
+        $this->assertSame('', (string) $list->filter('#list-search')->attr('value'));
+        $this->assertSame('My open deals', $this->activeTab($list));
+
+        $this->list(['search' => 'nothing like this']);
+        $this->assertDeals(['Now', 'Renewal'], $this->save(['status' => 'open', 'owner' => 'me'], 'Mine'));
+    }
+
     public function testASavedViewIsATabAfterTheNextLogin(): void
     {
         $list = $this->save(['status' => 'open', 'cf' => ['vip' => '1']], 'VIP <b>');

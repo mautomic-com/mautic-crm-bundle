@@ -56,7 +56,7 @@ class DealViewController extends CommonController
         $view = $this->dealViewModel->saveFilters($this->user, $data['name'], $filters, $data['shared']);
         $this->addFlashMessage('mautomic_crm.deal.view.saved', ['%name%' => $view->getName()]);
 
-        return $this->redirectToRoute('mautic_mautomic_crm_deal_index', $query + ['view' => $view->getId()]);
+        return $this->redirectToRoute('mautic_mautomic_crm_deal_index', $query + ['view' => $view->getId(), 'search' => '']);
     }
 
     public function deleteAction(Request $request, int $viewId): RedirectResponse
