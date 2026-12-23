@@ -38,7 +38,7 @@ class DealPeopleCest
 
         // The same address again: no second contact
         $I->hideDebugToolbar();
-        $I->click('Add a person', '#deal-people');
+        $I->click('#deal-people > details > summary');
         $I->click('[data-person-new]');
         $I->fillField('#deal_new_person_email', $email);
         $I->waitForText('Anna Nowak is already on this deal.', 10, '#deal-person-new');
