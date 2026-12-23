@@ -15,6 +15,7 @@ use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use MauticPlugin\MautomicCrmBundle\Entity\StageRepository;
 use MauticPlugin\MautomicCrmBundle\Event\DealEvent;
+use MauticPlugin\MautomicCrmBundle\Event\DealStageChangedEvent;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealType;
 use MauticPlugin\MautomicCrmBundle\MautomicCrmEvents;
 use Symfony\Component\Form\FormFactoryInterface;
@@ -101,6 +102,7 @@ class DealModel extends FormModel
      */
     public function saveEntity($entity, $unlock = true): void
     {
+        $stageChange = null;
         if ($entity instanceof Deal) {
             $changes  = $entity->getChanges();
             $pipeline = $entity->getPipeline();
@@ -125,23 +127,32 @@ class DealModel extends FormModel
 
             $now = new \DateTime();
             $entity->updateClosing($now);
-            $this->recordStageChange($entity, $now);
+            $stageChange = $this->recordStageChange($entity, $now);
         }
 
         parent::saveEntity($entity, $unlock);
+
+        if (null !== $stageChange) {
+            $this->dispatcher->dispatch(new DealStageChangedEvent($stageChange), MautomicCrmEvents::DEAL_STAGE_CHANGED);
+        }
     }
 
     /**
      * Every change goes through here: the board, the forms, the API and campaigns.
      */
-    private function recordStageChange(Deal $deal, \DateTimeInterface $now): void
+    private function recordStageChange(Deal $deal, \DateTimeInterface $now): ?DealStageChange
     {
         $from = null === $deal->getId() ? null : $this->em->getUnitOfWork()->getOriginalEntityData($deal)['stage'] ?? null;
         $to   = $deal->getStage();
 
-        if ($from instanceof Stage && null !== $to && $from->getId() !== $to->getId()) {
-            $this->em->persist(new DealStageChange($deal, $from, $to, $now, $this->userHelper->getUser()));
+        if (!$from instanceof Stage || null === $to || $from->getId() === $to->getId()) {
+            return null;
         }
+
+        $change = new DealStageChange($deal, $from, $to, $now, $this->userHelper->getUser());
+        $this->em->persist($change);
+
+        return $change;
     }
 
     /**

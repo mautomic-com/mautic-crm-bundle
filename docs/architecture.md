@@ -58,6 +58,7 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Where | What | Code |
 |---|---|---|
 | Campaign builder | "Create deal" action, with `{contactfield=…}` tokens in the deal name | `EventListener/CampaignSubscriber.php` |
+| Campaign builder | "Deal stage changed" decision, for the primary contact or everyone on the deal | `EventListener/CampaignStageDecisionSubscriber.php` |
 | Contact page | **CRM** tab: deals, open tasks, latest notes; the buttons open the forms with `?contactId=` | `EventListener/ContactTabSubscriber.php`, `Controller/PrefillTrait.php` |
 | Company page (Mautic 7.3+) | **Deals** tab: totals per currency, open deals, won and lost deals; the button opens the form with `?companyId=` | `EventListener/CompanyTabSubscriber.php`, `Controller/PrefillTrait.php` |
 | Segment builder | Contact filters: deal pipeline, deal stage, deal amount; they match everyone on the deal | `EventListener/SegmentSubscriber.php`, `Segment/DealFilterQueryBuilder.php` |
@@ -65,7 +66,11 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Task list | "Add to queue" batch button | `EventListener/TaskButtonSubscriber.php` |
 | Notifications | Task reminders, sent by `mautomic:tasks:send-reminders` (cron) | `Command/SendTaskRemindersCommand.php` |
 | Plugin install and update | The list of lost reasons to start with | `EventListener/DefaultLostReasonsSubscriber.php` |
-| Own events | Pre/post save and delete for each entity | `MautomicCrmEvents.php` |
+| Own events | Pre/post save and delete for each entity, and `DEAL_STAGE_CHANGED` with the `DealStageChange` | `MautomicCrmEvents.php` |
+
+The "Deal stage changed" decision runs campaigns while the deal is being saved, with its own `RealTimeExecutioner` and
+`DealContactTracker` (see `Config/services.php`). Mautic's shared ones keep the current contact, so a deal moved by a campaign
+would disturb the campaign that moved it. An error in a campaign is logged and does not stop the change of the stage.
 
 Templates style themselves with Mautic's CSS custom properties (`--layer-01`, `--text-primary`, …) with fallbacks,
 so they follow whatever admin theme is active. The plugin ships no CSS for other plugins and expects none.

@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
+use Mautic\CampaignBundle\Executioner\RealTimeExecutioner;
 use Mautic\CoreBundle\DependencyInjection\MauticCoreExtension;
+use MauticPlugin\MautomicCrmBundle\Campaign\DealContactTracker;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+
+use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
 return function (ContainerConfigurator $configurator): void {
     $services = $configurator->services()
@@ -19,6 +23,10 @@ return function (ContainerConfigurator $configurator): void {
 
     $services->load('MauticPlugin\\MautomicCrmBundle\\Entity\\', '../Entity/*Repository.php')
         ->tag(Doctrine\Bundle\DoctrineBundle\DependencyInjection\Compiler\ServiceRepositoryCompilerPass::REPOSITORY_SERVICE_TAG);
+
+    // An executioner of our own, so a deal moved while Mautic runs a campaign doesn't disturb that run
+    $services->set('mautomic_crm.campaign.real_time_executioner', RealTimeExecutioner::class)
+        ->arg('$contactTracker', service(DealContactTracker::class));
 
     $services->alias('mautic.mautomic_crm.model.pipeline', MauticPlugin\MautomicCrmBundle\Model\PipelineModel::class)->public();
     $services->alias('mautic.mautomic_crm.model.deal', MauticPlugin\MautomicCrmBundle\Model\DealModel::class)->public();
