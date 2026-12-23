@@ -1,0 +1,56 @@
+{# "My tasks" on Mautic's main dashboard. Needs counts, rows and height. #}
+{% set start = counts.today > 0 or counts.overdue == 0 ? 'today' : 'overdue' %}
+<style>
+    .crm-my-tasks { display: flex; flex-direction: column; }
+    .crm-my-tasks__counts { display: flex; gap: 32px; padding-bottom: 12px; }
+    .crm-my-tasks__count { color: inherit; }
+    .crm-my-tasks__count small { display: block; }
+    .crm-my-tasks__count strong { font-size: 24px; line-height: 1.2; }
+    .crm-my-tasks__list { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+    .crm-my-tasks__list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid rgba(128, 128, 128, .2); }
+    .crm-my-tasks__list li > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .crm-my-tasks__list .label { flex: none; }
+    .crm-my-tasks__actions { display: flex; gap: 8px; padding-top: 12px; }
+</style>
+<div class="crm-my-tasks" style="height: {{ height }}px">
+    <div class="crm-my-tasks__counts">
+        {% for period in ['overdue', 'today'] %}
+            <a class="crm-my-tasks__count" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_queue_action', {'objectAction': 'view', 'objectId': period}) }}">
+                <small class="text-muted">{{ ('mautomic_crm.my_tasks.' ~ period)|trans }}</small>
+                <strong{% if period == 'overdue' and counts.overdue > 0 %} class="text-danger"{% endif %}>{{ counts[period] }}</strong>
+            </a>
+        {% endfor %}
+        <span class="crm-my-tasks__count">
+            <small class="text-muted">{{ 'mautomic_crm.my_tasks.upcoming'|trans }}</small>
+            <strong>{{ counts.upcoming }}</strong>
+        </span>
+    </div>
+    <ul class="crm-my-tasks__list">
+        {% for row in rows %}
+            <li>
+                {% if row.canOpen %}
+                    <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_action', {'objectAction': 'view', 'objectId': row.id}) }}" title="{{ row.title }}">{{ row.title }}</a>
+                {% else %}
+                    <span title="{{ row.title }}">{{ row.title }}</span>
+                {% endif %}
+                {% if row.period == 'overdue' %}
+                    <span class="label label-danger" title="{{ row.due|date('Y-m-d H:i') }}">{{ 'mautomic_crm.task.overdue'|trans }}</span>
+                {% elseif row.period == 'today' %}
+                    <span class="label label-warning">{{ 'mautomic_crm.my_tasks.today'|trans }}{% if row.due|date('H:i') != '00:00' %} {{ row.due|date('H:i') }}{% endif %}</span>
+                {% else %}
+                    <span class="label label-default">{{ row.due|date('Y-m-d') }}</span>
+                {% endif %}
+            </li>
+        {% else %}
+            <li class="text-muted">{{ 'mautomic_crm.my_tasks.empty'|trans }}</li>
+        {% endfor %}
+    </ul>
+    <div class="crm-my-tasks__actions">
+        {% if counts[start] > 0 %}
+            <a class="btn btn-primary btn-sm" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_queue_action', {'objectAction': 'focus', 'objectId': start, 'start': 1}) }}">
+                {{ ('mautomic_crm.my_tasks.start.' ~ start)|trans }}
+            </a>
+        {% endif %}
+        <a class="btn btn-default btn-sm" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_index') }}">{{ 'mautomic_crm.my_tasks.all'|trans }}</a>
+    </div>
+</div>

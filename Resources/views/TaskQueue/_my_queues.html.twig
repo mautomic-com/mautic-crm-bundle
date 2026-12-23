@@ -1,0 +1,25 @@
+{# The two queues that are always up to date. Needs myTasks: how many tasks each of them has. #}
+<div class="row" id="my-task-queues">
+    {% for name in ['today', 'overdue'] %}
+        <div class="col-sm-6">
+            <div class="panel panel-default">
+                <div class="panel-body">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                    <div>
+                        <a data-toggle="ajax" class="fw-b" href="{{ path('mautic_mautomic_crm_task_queue_action', {'objectAction': 'view', 'objectId': name}) }}">
+                            {{- ('mautomic_crm.my_tasks.' ~ name)|trans -}}
+                        </a>
+                        <span class="label label-{{ myTasks[name] == 0 ? 'default' : (name == 'overdue' ? 'danger' : 'warning') }}">{{ myTasks[name] }}</span>
+                        <div class="text-muted"><small>{{ ('mautomic_crm.my_tasks.' ~ name ~ '.descr')|trans }}</small></div>
+                    </div>
+                    {% if myTasks[name] > 0 %}
+                        <a class="btn btn-primary btn-sm" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_queue_action', {'objectAction': 'focus', 'objectId': name, 'start': 1}) }}">
+                            {{ 'mautomic_crm.my_tasks.start'|trans }}
+                        </a>
+                    {% endif %}
+                </div>
+                </div>
+            </div>
+        </div>
+    {% endfor %}
+</div>

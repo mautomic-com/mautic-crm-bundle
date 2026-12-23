@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Controller;
 
 use Mautic\CoreBundle\Controller\AbstractStandardFormController;
+use MauticPlugin\MautomicCrmBundle\Entity\Task;
 use MauticPlugin\MautomicCrmBundle\Entity\TaskQueueItem;
+use MauticPlugin\MautomicCrmBundle\Helper\MyTasks;
+use MauticPlugin\MautomicCrmBundle\Helper\RecordVisibility;
 use MauticPlugin\MautomicCrmBundle\Model\TaskModel;
 use MauticPlugin\MautomicCrmBundle\Model\TaskQueueModel;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -20,13 +23,36 @@ class TaskQueueController extends AbstractStandardFormController
 
     private TaskModel $taskModel;
 
+    private MyTasks $myTasks;
+
+    private RecordVisibility $visibility;
+
     #[Required]
     public function autowireTaskQueueController(
         TaskQueueModel $taskQueueModel,
         TaskModel $taskModel,
+        MyTasks $myTasks,
+        RecordVisibility $visibility,
     ): void {
         $this->taskQueueModel = $taskQueueModel;
         $this->taskModel = $taskModel;
+        $this->myTasks = $myTasks;
+        $this->visibility = $visibility;
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @param mixed                $action
+     *
+     * @return array<string, mixed>
+     */
+    protected function getViewArguments(array $args, $action): array
+    {
+        if ('index' === $action) {
+            $args['viewParameters']['myTasks'] = $this->myTasks->count();
+        }
+
+        return $args;
     }
 
     protected function getTemplateBase(): string
@@ -79,6 +105,10 @@ class TaskQueueController extends AbstractStandardFormController
      */
     public function viewAction(Request $request, int|string $objectId): array|JsonResponse|RedirectResponse|Response
     {
+        if (MyTasks::isQueue($objectId)) {
+            return $this->viewMyQueue((string) $objectId);
+        }
+
         return parent::viewStandard($request, $objectId, 'mautomic_crm.task_queue', 'mautomic_crm');
     }
 
@@ -89,6 +119,14 @@ class TaskQueueController extends AbstractStandardFormController
 
     public function focusAction(Request $request, int|string $objectId): Response
     {
+        if (!$this->visibility->canView('tasks')) {
+            $this->throwAccessDenied();
+        }
+
+        if (MyTasks::isQueue($objectId)) {
+            return $this->focusMyQueue($request, (string) $objectId);
+        }
+
         $queue = $this->taskQueueModel->getEntity((int) $objectId);
 
         if (null === $queue) {
@@ -99,20 +137,11 @@ class TaskQueueController extends AbstractStandardFormController
         $currentItem = $itemRepo->getNextPendingItem((int) $queue->getId());
         $stats       = $itemRepo->getQueueStats((int) $queue->getId());
 
-        return $this->delegateView([
-            'viewParameters' => [
-                'queue'       => $queue,
-                'currentItem' => $currentItem,
-                'stats'       => $stats,
-            ],
-            'contentTemplate' => '@MautomicCrm/TaskQueue/focus.html.twig',
-            'passthroughVars' => [
-                'mauticContent' => 'mautomic_crm_task_queue',
-                'route'         => $this->generateUrl('mautic_mautomic_crm_task_queue_action', [
-                    'objectAction' => 'focus',
-                    'objectId'     => $objectId,
-                ]),
-            ],
+        return $this->showFocus((int) $queue->getId(), [
+            'queueName' => $queue->getName(),
+            'itemId'    => $currentItem?->getId(),
+            'task'      => $currentItem?->getTask(),
+            'stats'     => $stats,
         ]);
     }
 
@@ -121,6 +150,14 @@ class TaskQueueController extends AbstractStandardFormController
      */
     public function focusUpdateAction(Request $request, int|string $objectId): Response
     {
+        if (!$this->visibility->canEdit('tasks')) {
+            $this->throwAccessDenied();
+        }
+
+        if (MyTasks::isQueue($objectId)) {
+            return $this->updateMyQueue($request, (string) $objectId);
+        }
+
         $queue = $this->taskQueueModel->getEntity((int) $objectId);
 
         if (null === $queue) {
@@ -139,17 +176,13 @@ class TaskQueueController extends AbstractStandardFormController
             $this->taskQueueModel->updateItemStatus($item, 'completed');
             $task = $item->getTask();
             if (null !== $task) {
-                $task->setStatus('completed');
-                $this->taskModel->saveEntity($task);
+                $this->complete($task);
             }
         } elseif ('skipped' === $action) {
             $this->taskQueueModel->updateItemStatus($item, 'skipped');
         }
 
-        return $this->redirectToRoute('mautic_mautomic_crm_task_queue_action', [
-            'objectAction' => 'focus',
-            'objectId'     => $queue->getId(),
-        ]);
+        return $this->redirectToFocus((int) $queue->getId());
     }
 
     public function addTasksAction(Request $request, int|string $objectId): JsonResponse
@@ -170,5 +203,121 @@ class TaskQueueController extends AbstractStandardFormController
         $this->taskQueueModel->addTasksToQueue($queue, $taskIds);
 
         return new JsonResponse(['success' => true, 'added' => \count($taskIds)]);
+    }
+
+    private function viewMyQueue(string $name): Response
+    {
+        if (!$this->visibility->canView('tasks')) {
+            $this->throwAccessDenied();
+        }
+
+        return $this->delegateView([
+            'viewParameters'  => ['name' => $name, 'tasks' => $this->myTasks->find($name)],
+            'contentTemplate' => '@MautomicCrm/TaskQueue/my_queue.html.twig',
+            'passthroughVars' => [
+                'mauticContent' => 'mautomic_crm_task_queue',
+                'route'         => $this->generateUrl($this->getActionRoute(), ['objectAction' => 'view', 'objectId' => $name]),
+            ],
+        ]);
+    }
+
+    private function focusMyQueue(Request $request, string $name): Response
+    {
+        if ($request->query->getBoolean('start')) {
+            $this->saveProgress($request, $name, ['completed' => [], 'skipped' => []]);
+
+            // Without "start" in the address, so that reloading the page doesn't start again
+            return $this->redirectToFocus($name);
+        }
+
+        $progress = $this->getProgress($request, $name);
+        $tasks    = $this->myTasks->find($name);
+        $pending  = array_values(array_filter($tasks, static fn (Task $task): bool => !\in_array($task->getId(), $progress['skipped'], true)));
+
+        $completed = \count($progress['completed']);
+        $skipped   = \count($tasks) - \count($pending);
+
+        return $this->showFocus($name, [
+            'queueName' => $this->translator->trans('mautomic_crm.my_tasks.'.$name),
+            'itemId'    => ($pending[0] ?? null)?->getId(),
+            'task'      => $pending[0] ?? null,
+            'stats'     => [
+                'total'     => $completed + \count($tasks),
+                'completed' => $completed,
+                'skipped'   => $skipped,
+                'pending'   => \count($pending),
+            ],
+        ]);
+    }
+
+    private function updateMyQueue(Request $request, string $name): Response
+    {
+        $taskId = (int) $request->request->get('itemId', 0);
+
+        // Only the user's own open tasks are in the queue. A second click on "Done" finds nothing and changes nothing.
+        foreach ($this->myTasks->find($name) as $task) {
+            if ($task->getId() !== $taskId) {
+                continue;
+            }
+
+            $progress = $this->getProgress($request, $name);
+            $action   = $request->request->get('action');
+
+            if ('completed' === $action) {
+                $this->complete($task);
+                $progress['completed'][] = $taskId;
+                $this->saveProgress($request, $name, $progress);
+            } elseif ('skipped' === $action) {
+                $progress['skipped'][] = $taskId;
+                $this->saveProgress($request, $name, $progress);
+            }
+        }
+
+        return $this->redirectToFocus($name);
+    }
+
+    /**
+     * What the user has done in one of their own queues since they started it. "Skip" doesn't change the task itself.
+     *
+     * @return array{completed: int[], skipped: int[]}
+     */
+    private function getProgress(Request $request, string $name): array
+    {
+        return $request->getSession()->get('mautic.mautomic_crm_task_queue.my.'.$name, ['completed' => [], 'skipped' => []]);
+    }
+
+    /**
+     * @param array{completed: int[], skipped: int[]} $progress
+     */
+    private function saveProgress(Request $request, string $name, array $progress): void
+    {
+        $request->getSession()->set('mautic.mautomic_crm_task_queue.my.'.$name, $progress);
+    }
+
+    private function complete(Task $task): void
+    {
+        $task->setStatus('completed');
+        $this->taskModel->saveEntity($task);
+    }
+
+    /**
+     * @param int|string           $queueId    the ID of a saved queue or the name of one of the user's own queues
+     * @param array<string, mixed> $parameters
+     */
+    private function showFocus(int|string $queueId, array $parameters): Response
+    {
+        return $this->delegateView([
+            'viewParameters'  => ['queueId' => $queueId, 'canEdit' => $this->visibility->canEdit('tasks')] + $parameters,
+            'contentTemplate' => '@MautomicCrm/TaskQueue/focus.html.twig',
+            'passthroughVars' => [
+                'mauticContent' => 'mautomic_crm_task_queue',
+                'route'         => $this->generateUrl($this->getActionRoute(), ['objectAction' => 'focus', 'objectId' => $queueId]),
+            ],
+        ]);
+    }
+
+    private function redirectToFocus(int|string $queueId): RedirectResponse
+    {
+        return $this->redirectToRoute($this->getActionRoute(), ['objectAction' => 'focus', 'objectId' => $queueId]);
     }
 }

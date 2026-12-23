@@ -1,0 +1,49 @@
+{# One of the queues that are always up to date. Needs name and tasks. #}
+{% extends '@MauticCore/Default/content.html.twig' %}
+
+{% block mauticContent %}mautomic_crm_task_queue{% endblock %}
+
+{% block headerTitle %}{{ 'mautomic_crm.my_tasks'|trans }}: {{ ('mautomic_crm.my_tasks.' ~ name)|trans }}{% endblock %}
+
+{% block content %}
+  <div class="pa-md" id="my-queue">
+      {% if tasks is empty %}
+          <p class="text-muted">{{ ('mautomic_crm.my_tasks.' ~ name ~ '.empty')|trans }}</p>
+      {% else %}
+          <div class="table-responsive mb-md">
+              <table class="table table-hover">
+                  <thead>
+                  <tr>
+                      <th>{{ 'mautomic_crm.task.title'|trans }}</th>
+                      <th>{{ 'mautomic_crm.task.due_date'|trans }}</th>
+                      <th>{{ 'mautomic_crm.task.priority'|trans }}</th>
+                      <th>{{ 'mautomic_crm.task.deal'|trans }}</th>
+                      <th>{{ 'mautomic_crm.task.contact'|trans }}</th>
+                  </tr>
+                  </thead>
+                  <tbody>
+                  {% for task in tasks %}
+                      <tr>
+                          <td>
+                              {% if securityHasEntityAccess('mautomic_crm:tasks:viewown', 'mautomic_crm:tasks:viewother', task.createdBy) %}
+                                  <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_action', {'objectAction': 'view', 'objectId': task.id}) }}">{{ task.title }}</a>
+                              {% else %}
+                                  {{ task.title }}
+                              {% endif %}
+                          </td>
+                          <td>{{ task.dueDate|date('Y-m-d H:i') }}</td>
+                          <td>{{ ('mautomic_crm.task.priority.' ~ task.priority)|trans }}</td>
+                          <td>{{ task.deal ? task.deal.name : '-' }}</td>
+                          <td>{{ task.contact ? task.contact.name : '-' }}</td>
+                      </tr>
+                  {% endfor %}
+                  </tbody>
+              </table>
+          </div>
+          <a class="btn btn-primary" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_queue_action', {'objectAction': 'focus', 'objectId': name, 'start': 1}) }}">
+              {{ 'mautomic_crm.my_tasks.start'|trans }}
+          </a>
+      {% endif %}
+      <a class="btn btn-default" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_queue_index') }}">{{ 'mautomic_crm.task_queues'|trans }}</a>
+  </div>
+{% endblock %}

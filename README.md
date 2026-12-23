@@ -95,6 +95,15 @@ an email three days after a deal reaches "Proposal".
 - It reacts at once, wherever the deal is moved: on the board, in a form, through the API, or by a campaign.
 - The contact has to be in the campaign before the deal moves, for example through a segment with the "Deal pipeline" filter.
 
+## My Tasks for Today
+
+**CRM > Task Queues** has two queues that are always up to date: **Today** and **Overdue**. They hold your own open tasks, those
+where you are in **Assigned To**, and days follow the time zone in your Mautic account. **Start** shows the tasks one by one.
+**Done** completes a task, **Skip** leaves it open for the next time you start.
+
+To see your tasks when you open Mautic, add the **My tasks** widget to the main dashboard: **Add widget**, then **CRM Widgets >
+My tasks**.
+
 ## Campaign Integration: Start a Campaign from a Stage
 
 In the pipeline settings, choose **Add to campaign** for a stage. When a deal reaches that stage, its primary contact is

@@ -20,6 +20,10 @@ TaskQueue 1──* TaskQueueItem *──1 Task   (a saved, ordered list of tasks
 Note *──0..1 Deal, Contact               (type: general, call, meeting, email)
 ```
 
+The queues "Today" and "Overdue" are not saved as a `TaskQueue`. `Helper/MyTasks` reads them from the open tasks assigned to the
+current user each time, with days in that user's time zone. The progress in focus mode is kept in the session. Tasks due earlier
+today belong to "Today", not to "Overdue".
+
 Won and lost stages are terminal: a deal in one of them is closed. Exactly one pipeline is the default, and a new
 deal gets the default pipeline and its first stage (`DealModel::getEntity()`, enforced again in `saveEntity()`).
 
@@ -67,6 +71,7 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Segment builder | Contact filters: deal pipeline, deal stage, deal amount; they match everyone on the deal | `EventListener/SegmentSubscriber.php`, `Segment/DealFilterQueryBuilder.php` |
 | Audit log | Deal create/update entries | `EventListener/DealSubscriber.php` |
 | Task list | "Add to queue" batch button | `EventListener/TaskButtonSubscriber.php` |
+| Main dashboard | "My tasks" widget | `EventListener/DashboardSubscriber.php` |
 | Notifications | Task reminders, sent by `mautomic:tasks:send-reminders` (cron) | `Command/SendTaskRemindersCommand.php` |
 | Plugin install and update | The list of lost reasons to start with | `EventListener/DefaultLostReasonsSubscriber.php` |
 | Own events | Pre/post save and delete for each entity, `DEAL_STAGE_CHANGED` with the `DealStageChange`, and `DEAL_STAGE_ENTERED`, also for a new deal | `MautomicCrmEvents.php` |
@@ -104,4 +109,4 @@ so they follow whatever admin theme is active. The plugin ships no CSS for other
 
 ## Menu
 
-A top-level "CRM" item with Dashboard, Deals, Pipelines and Tasks, and CRM settings in the admin menu.
+A top-level "CRM" item with Dashboard, Deals, Pipelines, Tasks and Task Queues, and CRM settings in the admin menu.

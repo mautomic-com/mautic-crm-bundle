@@ -2,7 +2,7 @@
 
 {% block mauticContent %}mautomic_crm_task_queue{% endblock %}
 
-{% block headerTitle %}{{ 'mautomic_crm.task_queue.focus_mode'|trans }}: {{ queue.name }}{% endblock %}
+{% block headerTitle %}{{ 'mautomic_crm.task_queue.focus_mode'|trans }}: {{ queueName }}{% endblock %}
 
 {% block content %}
 <div class="pa-md">
@@ -23,13 +23,12 @@
         </div>
     </div>
 
-    {% if currentItem %}
-        {% set task = currentItem.task %}
+    {% if task %}
         <div class="panel panel-default" id="focusCard">
             <div class="panel-heading">
                 <h3 class="panel-title">
                     <strong>{{ task.title }}</strong>
-                    <span class="pull-right">
+                    <span class="pull-right" style="margin-left: 8px;">
                         <span class="label label-{{ task.priority == 'high' ? 'danger' : (task.priority == 'low' ? 'default' : 'info') }}">
                             {{ ('mautomic_crm.task.priority.' ~ task.priority)|trans }}
                         </span>
@@ -76,9 +75,10 @@
                     </div>
                 </div>
             </div>
+            {% if canEdit %}
             <div class="panel-footer text-center">
-                <form method="post" action="{{ path('mautic_mautomic_crm_task_queue_action', {'objectAction': 'focusUpdate', 'objectId': queue.id}) }}">
-                    <input type="hidden" name="itemId" value="{{ currentItem.id }}">
+                <form method="post" action="{{ path('mautic_mautomic_crm_task_queue_action', {'objectAction': 'focusUpdate', 'objectId': queueId}) }}">
+                    <input type="hidden" name="itemId" value="{{ itemId }}">
                     <button type="submit" name="action" value="completed" class="btn btn-success btn-lg mr-sm">
                         <i class="ri-check-line"></i> {{ 'mautomic_crm.task_queue.focus.done'|trans }}
                     </button>
@@ -87,6 +87,7 @@
                     </button>
                 </form>
             </div>
+            {% endif %}
         </div>
     {% else %}
         {# Queue completed #}
@@ -96,7 +97,7 @@
             <p class="text-muted">
                 {{ 'mautomic_crm.task_queue.focus.summary'|trans({'%completed%': stats.completed, '%skipped%': stats.skipped, '%total%': stats.total}) }}
             </p>
-            <a class="btn btn-default mt-md" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_queue_action', {'objectAction': 'view', 'objectId': queue.id}) }}">
+            <a class="btn btn-default mt-md" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_queue_action', {'objectAction': 'view', 'objectId': queueId}) }}">
                 {{ 'mautomic_crm.task_queue.back_to_queue'|trans }}
             </a>
         </div>
