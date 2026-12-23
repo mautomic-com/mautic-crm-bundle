@@ -9,6 +9,7 @@ use Doctrine\DBAL\Result;
 use Doctrine\DBAL\Statement;
 use Doctrine\ORM\AbstractQuery;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\QueryBuilder;
 use MauticPlugin\MautomicCrmBundle\Model\ForecastModel;
 use PHPUnit\Framework\TestCase;
@@ -47,6 +48,12 @@ class ForecastModelTest extends TestCase
         $this->qb->method('getQuery')->willReturn($this->query);
 
         $this->em->method('createQueryBuilder')->willReturn($this->qb);
+        $this->em->method('getClassMetadata')->willReturnCallback(static function (string $entity): ClassMetadata {
+            $metadata = new ClassMetadata($entity);
+            $metadata->setPrimaryTable(['name' => 'test_table']);
+
+            return $metadata;
+        });
 
         $this->model = new ForecastModel($this->em);
     }

@@ -9,6 +9,7 @@ The code is the reference for fields and mappings; this page explains how the pi
 Pipeline 1──* Stage                      (stage: order, probability 0–100, type open|won|lost)
 Deal *──1 Pipeline, *──1 Stage           (both required)
 Deal *──0..1 Contact (Lead), Company, Owner (User), Category
+Deal *──0..1 LostReason                  (why it was lost; the list is managed in CRM settings)
 Deal 1──* DealContact *──1 Contact       (the people on a deal, each with a role)
 Deal 1──* DealFieldValue *──1 DealField  (custom deal properties, defined in CRM settings)
 Task *──0..1 Deal, Contact; *──0..1 Owner
@@ -18,6 +19,11 @@ Note *──0..1 Deal, Contact               (type: general, call, meeting, emai
 
 Won and lost stages are terminal: a deal in one of them is closed. Exactly one pipeline is the default, and a new
 deal gets the default pipeline and its first stage (`DealModel::getEntity()`, enforced again in `saveEntity()`).
+
+`Deal::$closeDate` is the planned date, `Deal::$closedAt` the day the deal was really won or lost.
+`Deal::updateClosing()` runs on every save and makes `closedAt`, `lostReason` and `lostComment` match the stage: an
+open deal has none of them. The dialog and the deal form ask for a reason; the API and campaigns may leave it out, and
+such a deal shows "No reason given". Count won and lost deals by `closedAt`, not by the date of the last change.
 
 `Deal::$contact` is the primary contact, and `Deal::setContact()` also puts them among the people on the deal. To find
 the deals of a contact, look at the people (`DealContactRepository::isOnDeal()`), not at `contact` alone.
@@ -48,6 +54,7 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Audit log | Deal create/update entries | `EventListener/DealSubscriber.php` |
 | Task list | "Add to queue" batch button | `EventListener/TaskButtonSubscriber.php` |
 | Notifications | Task reminders, sent by `mautomic:tasks:send-reminders` (cron) | `Command/SendTaskRemindersCommand.php` |
+| Plugin install and update | The list of lost reasons to start with | `EventListener/DefaultLostReasonsSubscriber.php` |
 | Own events | Pre/post save and delete for each entity | `MautomicCrmEvents.php` |
 
 Templates style themselves with Mautic's CSS custom properties (`--layer-01`, `--text-primary`, …) with fallbacks,

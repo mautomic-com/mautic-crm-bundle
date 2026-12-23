@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'name'        => 'Mautomic CRM',
     'description' => 'HubSpot-style CRM for Mautic — deals, pipelines, tasks, and notes.',
-    'version'     => '1.0.5-beta',
+    'version'     => '1.0.6-beta',
     'author'      => 'Mautomic',
 
     'routes' => [
@@ -93,6 +93,14 @@ return [
             'mautic_mautomic_crm_deal_field_action' => [
                 'path'       => '/mautomic-crm/settings/deal-fields/{objectAction}/{objectId}',
                 'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\DealFieldController::executeAction',
+            ],
+            'mautic_mautomic_crm_lost_reason_index' => [
+                'path'       => '/mautomic-crm/settings/lost-reasons/{page}',
+                'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\LostReasonController::indexAction',
+            ],
+            'mautic_mautomic_crm_lost_reason_action' => [
+                'path'       => '/mautomic-crm/settings/lost-reasons/{objectAction}/{objectId}',
+                'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\LostReasonController::executeAction',
             ],
         ],
         'api' => [

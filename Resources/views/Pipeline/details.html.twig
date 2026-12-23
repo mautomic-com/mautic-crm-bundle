@@ -80,7 +80,7 @@
                                               {% endif %}
                                           </div>
                                       </div>
-                                      <div class="board-drop-zone crm-board__cards" data-stage-id="{{ stageId }}">
+                                      <div class="board-drop-zone crm-board__cards" data-stage-id="{{ stageId }}" data-stage-type="{{ column.stage.type }}">
                                           {% if column.deals|length > 0 %}
                                               {% for deal in column.deals %}
                                                   <div class="board-deal-card crm-board__card" draggable="true" data-deal-id="{{ deal.id }}">
@@ -268,6 +268,10 @@
       }
   </style>
 
+  {% if lostForm is defined %}
+      {{ include('@MautomicCrm/Deal/_lost_dialog.html.twig') }}
+  {% endif %}
+
   <script>
       (function() {
           var board = document.getElementById('pipeline-board');
@@ -321,18 +325,45 @@
               zone.classList.remove('drag-over');
 
               var newStageId = zone.dataset.stageId;
-              var oldStageId = sourceZone ? sourceZone.dataset.stageId : null;
+              var source = sourceZone;
+              var card = draggedCard;
 
-              if (newStageId === oldStageId) return;
+              if (!source || newStageId === source.dataset.stageId) return;
 
-              var dealId = draggedCard.dataset.dealId;
-
+              var nextCard = card.nextElementSibling;
               var emptyMsg = zone.querySelector('.board-empty-message');
               if (emptyMsg) emptyMsg.remove();
 
-              zone.appendChild(draggedCard);
+              zone.appendChild(card);
 
-              var url = '{{ path("mautic_mautomic_crm_deal_stage_change", {"objectId": "__DEAL_ID__"}) }}'.replace('__DEAL_ID__', dealId);
+              var url = '{{ path("mautic_mautomic_crm_deal_stage_change", {"objectId": "__DEAL_ID__"}) }}'.replace('__DEAL_ID__', card.dataset.dealId);
+
+              function putBack() {
+                  source.insertBefore(card, nextCard && nextCard.parentNode === source ? nextCard : null);
+                  if (zone.querySelectorAll('.board-deal-card').length === 0) {
+                      var p = document.createElement('p');
+                      p.className = 'board-empty-message crm-board__empty';
+                      p.textContent = '{{ 'mautomic_crm.pipeline.board.no_deals'|trans|e('js') }}';
+                      zone.appendChild(p);
+                  }
+              }
+
+              function revertCard() {
+                  card.classList.add('drag-error');
+                  setTimeout(function() { card.classList.remove('drag-error'); }, 600);
+                  putBack();
+              }
+
+              if (zone.dataset.stageType === 'lost' && source.dataset.stageType !== 'lost') {
+                  mautomicCrmAskLostReason({
+                      url: url,
+                      stageId: newStageId,
+                      name: card.querySelector('.crm-board__card-title').textContent.trim(),
+                      onSaved: function() {},
+                      onCancel: putBack
+                  });
+                  return;
+              }
 
               var xhr = new XMLHttpRequest();
               xhr.open('POST', url, true);
@@ -353,28 +384,8 @@
                       revertCard();
                   }
               };
-              xhr.onerror = function() {
-                  revertCard();
-              };
+              xhr.onerror = revertCard;
               xhr.send('stageId=' + encodeURIComponent(newStageId));
-
-              var capturedCard = draggedCard;
-              var capturedSource = sourceZone;
-
-              function revertCard() {
-                  capturedCard.classList.add('drag-error');
-                  setTimeout(function() { capturedCard.classList.remove('drag-error'); }, 600);
-                  if (capturedSource) {
-                      capturedSource.appendChild(capturedCard);
-                  }
-                  if (zone.querySelectorAll('.board-deal-card').length === 0) {
-                      var p = document.createElement('p');
-                      p.className = 'text-muted text-center board-empty-message';
-                      p.style.margin = '20px 0';
-                      p.textContent = '{{ 'mautomic_crm.pipeline.board.no_deals'|trans }}';
-                      zone.appendChild(p);
-                  }
-              }
           });
       })();
   </script>

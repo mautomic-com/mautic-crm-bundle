@@ -1,0 +1,118 @@
+{# Asks why a deal was lost before it is moved to a lost stage. Needs lostForm (DealLostType).
+   Open it with mautomicCrmAskLostReason({url, stageId, name, onSaved, onCancel}). #}
+<dialog id="deal-lost-dialog" class="crm-lost-dialog" aria-labelledby="deal-lost-title"
+        data-title="{{ 'mautomic_crm.deal.lost.title'|trans({'%name%': '__NAME__'})|e('html_attr') }}"
+        data-error="{{ 'mautomic_crm.deal.lost.error'|trans|e('html_attr') }}">
+    {{ form_start(lostForm, {'attr': {'id': 'deal-lost-form', 'data-toggle': ''}}) }}
+        <h4 id="deal-lost-title" class="crm-lost-dialog__title"></h4>
+        <p class="crm-lost-dialog__error" role="alert"></p>
+        {{ form_row(lostForm.lostReason) }}
+        {{ form_row(lostForm.lostComment) }}
+        <div class="crm-lost-dialog__actions">
+            <button type="submit" class="btn btn-danger">{{ 'mautomic_crm.deal.lost.submit'|trans }}</button>
+            <button type="button" class="btn btn-ghost" data-lost-cancel>{{ 'mautic.core.form.cancel'|trans }}</button>
+        </div>
+    {{ form_end(lostForm) }}
+</dialog>
+<style>
+    .crm-lost-dialog {
+        width: min(480px, calc(100vw - 32px));
+        padding: 24px;
+        border: 1px solid var(--border-subtle-01, #e0e0e0);
+        border-radius: var(--border-radius-md, 6px);
+        background: var(--layer-01, #ffffff);
+        color: var(--text-primary, #161616);
+        box-shadow: 0 8px 32px var(--shadow, rgba(0, 0, 0, 0.3));
+    }
+    .crm-lost-dialog::backdrop {
+        background: var(--overlay, rgba(22, 22, 22, 0.5));
+    }
+    .crm-lost-dialog__title {
+        margin: 0 0 16px;
+        overflow-wrap: anywhere;
+    }
+    .crm-lost-dialog__error {
+        margin: 0 0 12px;
+        color: var(--text-error, #da1e28);
+    }
+    .crm-lost-dialog__error:empty {
+        display: none;
+    }
+    .crm-lost-dialog__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+</style>
+<script>
+    (function() {
+        var dialog = document.getElementById('deal-lost-dialog');
+        var form = document.getElementById('deal-lost-form');
+        var error = dialog.querySelector('.crm-lost-dialog__error');
+        var submit = form.querySelector('button[type="submit"]');
+        var request = null;
+
+        window.mautomicCrmAskLostReason = function(options) {
+            request = options;
+            form.reset();
+            error.textContent = '';
+            submit.disabled = false;
+            document.getElementById('deal-lost-title').textContent = dialog.dataset.title.split('__NAME__').join(options.name);
+            dialog.showModal();
+        };
+
+        function showError(message) {
+            submit.disabled = false;
+            error.textContent = message || dialog.dataset.error;
+        }
+
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            // Mautic submits forms on its own as well
+            e.stopImmediatePropagation();
+            if (submit.disabled) return;
+
+            var current = request;
+            var data = new FormData(form);
+            data.append('stageId', current.stageId);
+            submit.disabled = true;
+            error.textContent = '';
+
+            fetch(current.url, {
+                method: 'POST',
+                body: data,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-Token': typeof mauticAjaxCsrf !== 'undefined' ? mauticAjaxCsrf : ''
+                }
+            }).then(function(response) {
+                return response.json();
+            }).then(function(answer) {
+                if (!answer.success) {
+                    showError(answer.message);
+                    return;
+                }
+                request = null;
+                dialog.close();
+                current.onSaved();
+            }).catch(function() {
+                showError();
+            });
+        });
+
+        form.querySelector('[data-lost-cancel]').addEventListener('click', function() {
+            dialog.close();
+        });
+
+        // Esc must not hide the dialog while the answer is being saved
+        dialog.addEventListener('cancel', function(e) {
+            if (submit.disabled) e.preventDefault();
+        });
+
+        dialog.addEventListener('close', function() {
+            var current = request;
+            request = null;
+            if (current && current.onCancel) current.onCancel();
+        });
+    })();
+</script>

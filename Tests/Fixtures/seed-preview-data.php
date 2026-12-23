@@ -184,8 +184,9 @@ $dealData = [
     ['name' => 'Szymański Upgrade',       'amount' => '5500.00',  'pipeline' => $p2, 'stageIdx' => 4, 'contactIdx' => 6, 'companyIdx' => 0, 'closeDate' => '-10 days'],
 ];
 
-$deals = [];
-$conn  = $em->getConnection();
+$deals       = [];
+$conn        = $em->getConnection();
+$lostReasons = $em->getRepository(MauticPlugin\MautomicCrmBundle\Entity\LostReason::class)->findBy([], ['order' => 'ASC']);
 foreach ($dealData as $dd) {
     $stages = $dd['pipeline'] === $p1 ? $p1StageEntities : $p2StageEntities;
 
@@ -200,6 +201,9 @@ foreach ($dealData as $dd) {
     $deal->setOwner($adminUser);
     $deal->setCloseDate(new DateTime($dd['closeDate']));
     $deal->setIsPublished(true);
+    if ('lost' === $stages[$dd['stageIdx']]->getType() && [] !== $lostReasons) {
+        $deal->setLostReason($lostReasons[count($deals) % count($lostReasons)]);
+    }
     $dealModel->saveEntity($deal);
 
     // DealModel::saveEntity() resets stage to first-in-pipeline on new deals — fix via SQL

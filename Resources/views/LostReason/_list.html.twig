@@ -1,0 +1,69 @@
+{# LostReason inner list #}
+{% if items|length > 0 %}
+    <div class="table-responsive page-list">
+        <table class="table table-hover lost-reason-list" id="lostReasonTable">
+            <thead>
+            <tr>
+                {{ include('@MauticCore/Helper/tableheader.html.twig', {
+                    'checkall': 'true',
+                    'target': '#lostReasonTable',
+                }) }}
+
+                {{ include('@MauticCore/Helper/tableheader.html.twig', {
+                    'sessionVar': 'mautomic_crm_lost_reason',
+                    'orderBy': 'lr.name',
+                    'text': 'mautomic_crm.lost_reason.name',
+                }) }}
+
+                {{ include('@MauticCore/Helper/tableheader.html.twig', {
+                    'sessionVar': 'mautomic_crm_lost_reason',
+                    'orderBy': 'lr.order',
+                    'text': 'mautomic_crm.lost_reason.order',
+                    'default': true,
+                }) }}
+
+                {{ include('@MauticCore/Helper/tableheader.html.twig', {
+                    'sessionVar': 'mautomic_crm_lost_reason',
+                    'orderBy': 'lr.id',
+                    'text': 'mautic.core.id',
+                    'class': 'visible-md visible-lg',
+                }) }}
+            </tr>
+            </thead>
+            <tbody>
+            {% for item in items %}
+                <tr>
+                    <td>
+                        {{ include('@MauticCore/Helper/list_actions.html.twig', {
+                            'item': item,
+                            'templateButtons': {
+                                'edit': securityHasEntityAccess(permissions['mautomic_crm:deals:editown'], permissions['mautomic_crm:deals:editother'], item.createdBy),
+                                'delete': securityHasEntityAccess(permissions['mautomic_crm:deals:deleteown'], permissions['mautomic_crm:deals:deleteother'], item.createdBy),
+                            },
+                            'routeBase': 'mautic_mautomic_crm_lost_reason',
+                            'translationBase': 'mautomic_crm.lost_reason',
+                        }) }}
+                    </td>
+                    <td>
+                        {{ include('@MauticCore/Helper/publishstatus_icon.html.twig', {'item': item, 'model': 'mautomic_crm.lost_reason'}) }}
+                        <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_lost_reason_action', {'objectId': item.id, 'objectAction': 'edit'}) }}">{{ item.name }}</a>
+                    </td>
+                    <td>{{ item.order }}</td>
+                    <td class="visible-md visible-lg">{{ item.id }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="panel-footer">
+        {{ include('@MauticCore/Helper/pagination.html.twig', {
+            'totalItems': items|length,
+            'page': page,
+            'limit': limit,
+            'baseUrl': path('mautic_mautomic_crm_lost_reason_index'),
+            'sessionVar': 'mautomic_crm_lost_reason',
+        }) }}
+    </div>
+{% else %}
+    {{ include('@MauticCore/Helper/noresults.html.twig', {'tip': 'mautomic_crm.lost_reason.noresults.tip'}) }}
+{% endif %}

@@ -49,6 +49,7 @@ class DashboardController extends CommonController
         $atRiskDeals    = $this->forecastModel->getAtRiskDeals($pipelineId);
         $topDeals       = $this->forecastModel->getTopDeals($pipelineId);
         $recentActivity = $this->forecastModel->getRecentActivity($pipelineId);
+        $lostReasons    = $this->forecastModel->getLostReasons($pipelineId);
 
         return $this->delegateView([
             'viewParameters' => [
@@ -59,6 +60,7 @@ class DashboardController extends CommonController
                 'atRiskDeals'    => $atRiskDeals,
                 'topDeals'       => $topDeals,
                 'recentActivity' => $recentActivity,
+                'lostReasons'    => $lostReasons,
                 'pipelines'      => $pipelines,
                 'pipelineId'     => $pipelineId,
             ],

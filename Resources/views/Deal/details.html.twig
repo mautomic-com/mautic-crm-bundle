@@ -54,6 +54,24 @@
       </div>
   </div>
 
+  {% if lostForm is defined %}
+      {{ include('@MautomicCrm/Deal/_lost_dialog.html.twig') }}
+      <script>
+          document.querySelectorAll('#deal-stages form[data-ask-lost-reason]').forEach(function(form) {
+              form.addEventListener('submit', function(e) {
+                  e.preventDefault();
+                  e.stopImmediatePropagation();
+                  mautomicCrmAskLostReason({
+                      url: form.action,
+                      stageId: form.elements.stageId.value,
+                      name: {{ item.name|json_encode|raw }},
+                      onSaved: function() { window.location.reload(); }
+                  });
+              });
+          });
+      </script>
+  {% endif %}
+
   {# Mautic's design tokens, so the page follows the light and dark themes. #}
   <style>
       .crm-deal-summary {
@@ -78,6 +96,12 @@
           font-size: 18px;
           line-height: 1.2;
           font-variant-numeric: tabular-nums;
+      }
+      .crm-deal-summary__comment {
+          color: var(--text-secondary, #525252);
+          font-size: 12px;
+          font-weight: 400;
+          white-space: pre-line;
       }
       .crm-stages {
           display: flex;

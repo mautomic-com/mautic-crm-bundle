@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Controller;
 
 use Mautic\CoreBundle\Controller\AbstractStandardFormController;
+use Mautic\CoreBundle\Service\FlashBag;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldValueRepository;
+use MauticPlugin\MautomicCrmBundle\Form\Type\DealLostType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealNewPersonType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealPersonType;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use MauticPlugin\MautomicCrmBundle\Model\NoteModel;
 use MauticPlugin\MautomicCrmBundle\Model\TaskModel;
 use Symfony\Component\Form\Form;
+use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -81,6 +84,8 @@ class DealController extends AbstractStandardFormController
 
                 $canEdit = $this->security->hasEntityAccess('mautomic_crm:deals:editown', 'mautomic_crm:deals:editother', $entity->getCreatedBy());
                 if ($canEdit) {
+                    $args['viewParameters']['lostForm'] = $this->createForm(DealLostType::class)->createView();
+
                     $args['viewParameters']['personForm'] = $this->createForm(DealPersonType::class, null, [
                         'deal'   => $entity,
                         'action' => $this->generateUrl('mautic_mautomic_crm_deal_person_add', ['dealId' => $entity->getId()]),
@@ -114,7 +119,7 @@ class DealController extends AbstractStandardFormController
             $customFieldValues = $this->dealFieldValueRepository->getValuesForDeal($dealId);
         }
 
-        return ['custom_field_values' => $customFieldValues];
+        return ['custom_field_values' => $customFieldValues, 'ask_lost_reason' => true];
     }
 
     /**
@@ -249,6 +254,32 @@ class DealController extends AbstractStandardFormController
                 'objectAction' => 'view',
                 'objectId'     => $objectId,
             ]));
+        }
+
+        // Moving between two lost stages keeps the answer
+        if ('lost' === $validStage->getType() && 'lost' !== $deal->getStage()?->getType()) {
+            $form = $this->createForm(DealLostType::class);
+            $form->submit($request->request->all($form->getName()));
+
+            if (!$form->isValid()) {
+                $error   = $form->getErrors(true)->current();
+                $message = $error instanceof FormError ? $error->getMessage() : $this->translator->trans('mautomic_crm.deal.lost_reason.required', [], 'validators');
+
+                if ($isAjax) {
+                    return new JsonResponse(['success' => false, 'message' => $message], Response::HTTP_UNPROCESSABLE_ENTITY);
+                }
+
+                $this->addFlashMessage($message, [], FlashBag::LEVEL_ERROR, null);
+
+                return $this->redirect($this->generateUrl('mautic_mautomic_crm_deal_action', [
+                    'objectAction' => 'view',
+                    'objectId'     => $objectId,
+                ]));
+            }
+
+            $answer = $form->getData();
+            $deal->setLostReason($answer['lostReason']);
+            $deal->setLostComment($answer['lostComment']);
         }
 
         $deal->setStage($validStage);
