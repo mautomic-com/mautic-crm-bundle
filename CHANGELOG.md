@@ -3,7 +3,7 @@
 All notable changes to this plugin are documented here.
 Versions follow the git tags, which Packagist reads as releases.
 
-## [Unreleased] (planned as 1.0.5-beta)
+## [Unreleased] (planned as 1.0.6-beta)
 
 ### Added
 - Several people on a deal, each with a role: decision maker, champion, finance, user or other. One of them is the
@@ -11,6 +11,9 @@ Versions follow the git tags, which Packagist reads as releases.
   them. Existing deals keep their contact, now as the primary one. In the API, `contact` is the primary contact (#60).
 - **Add new** next to it: paste an email address to add someone without leaving the deal. A contact with that address
   is reused, otherwise a new one is created. It needs the permission to create contacts (#82).
+- Filters above the pipeline board: owner, company, expected close date and amount, and **Only mine** in one click. The
+  number of deals and the total of each column follow the filters. The filters are in the page address, so a copied link
+  opens the same view (#62).
 - Moving a deal to a lost stage asks for the reason, with an optional comment, on the board, on the deal page and in the
   deal form. The list of reasons is in CRM settings, **Lost Reasons**. The date when a deal was won or lost is saved
   automatically and cleared together with the reason when the deal is reopened. The dashboard shows the most common
@@ -38,6 +41,8 @@ Versions follow the git tags, which Packagist reads as releases.
 - Queue names with quotes or tags broke the "Add to Queue" confirmation.
 - Editing a deal, task or note cleared its contact when that contact was not among the first 200 on the list.
   The same went for a deal's company.
+- The number of deals and the total of a column on the pipeline board change as soon as a card is moved. They were
+  right only after a page reload.
 - The new note form ignored the "create notes" permission.
 - The CRM dashboard failed in a Mautic with a table prefix.
 - The CRM dashboard counted won and lost deals by the date of their last change. It now uses the date when they were

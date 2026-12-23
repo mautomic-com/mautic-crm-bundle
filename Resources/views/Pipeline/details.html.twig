@@ -68,7 +68,12 @@
                       {% endif %}
 
                       {% if boardData is defined and boardData|length > 0 %}
-                          <div id="pipeline-board" class="crm-board">
+                          {{ include('@MautomicCrm/Pipeline/_board_filters.html.twig', {
+                              'shown': boardData|reduce((sum, column) => sum + column.count, 0),
+                          }) }}
+                          <div id="pipeline-board" class="crm-board"
+                               data-count="{{ 'mautomic_crm.pipeline.board.deals_count'|trans({'%count%': '__COUNT__'})|e('html_attr') }}"
+                               data-total="{{ 'mautomic_crm.pipeline.board.total_amount'|trans({'%amount%': '__AMOUNT__'})|e('html_attr') }}">
                               {% for stageId, column in boardData %}
                                   <div class="board-column crm-board__column{% if column.stage.type in ['won', 'lost'] %} crm-board__column--{{ column.stage.type }}{% endif %}" data-stage-id="{{ stageId }}">
                                       <div class="crm-board__header">
@@ -81,37 +86,34 @@
                                           </div>
                                       </div>
                                       <div class="board-drop-zone crm-board__cards" data-stage-id="{{ stageId }}" data-stage-type="{{ column.stage.type }}">
-                                          {% if column.deals|length > 0 %}
-                                              {% for deal in column.deals %}
-                                                  <div class="board-deal-card crm-board__card" draggable="true" data-deal-id="{{ deal.id }}">
-                                                      <a class="crm-board__card-title" href="{{ path('mautic_mautomic_crm_deal_action', {'objectAction': 'view', 'objectId': deal.id}) }}">
-                                                          {{ deal.name }}
-                                                      </a>
-                                                      {% if deal.amount %}
-                                                          <div class="crm-board__card-amount">
-                                                              {{ deal.amount|number_format(2) }}{% if deal.currency %} {{ deal.currency }}{% endif %}
-                                                          </div>
-                                                      {% endif %}
-                                                      {% if deal.contact %}
-                                                          <div class="crm-board__card-meta">
-                                                              <i class="ri-user-line" aria-hidden="true"></i>
-                                                              {# "?:" also skips an empty name; the parentheses keep the ID in the last fallback only. #}
-                                                              {{ deal.contact.name ?: deal.contact.email ?: ('Contact #' ~ deal.contact.id) }}
-                                                          </div>
-                                                      {% endif %}
-                                                      {% if deal.owner %}
-                                                          <div class="crm-board__card-meta">
-                                                              <i class="ri-briefcase-line" aria-hidden="true"></i>
-                                                              {{ deal.owner.firstName[:1] ~ deal.owner.lastName[:1] }}
-                                                          </div>
-                                                      {% endif %}
-                                                  </div>
-                                              {% endfor %}
-                                          {% else %}
-                                              <p class="board-empty-message crm-board__empty">
-                                                  {{ 'mautomic_crm.pipeline.board.no_deals'|trans }}
-                                              </p>
-                                          {% endif %}
+                                          {% for deal in column.deals %}
+                                              <div class="board-deal-card crm-board__card" draggable="true" data-deal-id="{{ deal.id }}" data-amount="{{ deal.amount ?? 0 }}">
+                                                  <a class="crm-board__card-title" href="{{ path('mautic_mautomic_crm_deal_action', {'objectAction': 'view', 'objectId': deal.id}) }}">
+                                                      {{ deal.name }}
+                                                  </a>
+                                                  {% if deal.amount %}
+                                                      <div class="crm-board__card-amount">
+                                                          {{ deal.amount|number_format(2) }}{% if deal.currency %} {{ deal.currency }}{% endif %}
+                                                      </div>
+                                                  {% endif %}
+                                                  {% if deal.contact %}
+                                                      <div class="crm-board__card-meta">
+                                                          <i class="ri-user-line" aria-hidden="true"></i>
+                                                          {# "?:" also skips an empty name; the parentheses keep the ID in the last fallback only. #}
+                                                          {{ deal.contact.name ?: deal.contact.email ?: ('Contact #' ~ deal.contact.id) }}
+                                                      </div>
+                                                  {% endif %}
+                                                  {% if deal.owner %}
+                                                      <div class="crm-board__card-meta">
+                                                          <i class="ri-briefcase-line" aria-hidden="true"></i>
+                                                          {{ deal.owner.firstName[:1] ~ deal.owner.lastName[:1] }}
+                                                      </div>
+                                                  {% endif %}
+                                              </div>
+                                          {% endfor %}
+                                          <p class="board-empty-message crm-board__empty"{{ column.deals|length > 0 ? ' hidden' }}>
+                                              {{ (boardFilters.query is empty ? 'mautomic_crm.pipeline.board.no_deals' : 'mautomic_crm.pipeline.board.no_matching_deals')|trans }}
+                                          </p>
                                       </div>
                                   </div>
                               {% endfor %}
@@ -280,6 +282,20 @@
           var draggedCard = null;
           var sourceZone = null;
 
+          // The header of a column always describes the cards that are in it
+          function refresh(zone) {
+              var cards = zone.querySelectorAll('.board-deal-card');
+              var total = 0;
+              cards.forEach(function(card) { total += Number(card.dataset.amount); });
+              var text = board.dataset.count.replace('__COUNT__', cards.length);
+              if (total > 0) {
+                  var amount = total.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                  text += ' \u00b7 ' + board.dataset.total.replace('__AMOUNT__', amount);
+              }
+              zone.closest('.board-column').querySelector('.crm-board__meta').textContent = text;
+              zone.querySelector('.board-empty-message').hidden = cards.length > 0;
+          }
+
           board.addEventListener('dragstart', function(e) {
               var card = e.target.closest('.board-deal-card');
               if (!card) return;
@@ -331,21 +347,16 @@
               if (!source || newStageId === source.dataset.stageId) return;
 
               var nextCard = card.nextElementSibling;
-              var emptyMsg = zone.querySelector('.board-empty-message');
-              if (emptyMsg) emptyMsg.remove();
-
               zone.appendChild(card);
+              refresh(source);
+              refresh(zone);
 
               var url = '{{ path("mautic_mautomic_crm_deal_stage_change", {"objectId": "__DEAL_ID__"}) }}'.replace('__DEAL_ID__', card.dataset.dealId);
 
               function putBack() {
                   source.insertBefore(card, nextCard && nextCard.parentNode === source ? nextCard : null);
-                  if (zone.querySelectorAll('.board-deal-card').length === 0) {
-                      var p = document.createElement('p');
-                      p.className = 'board-empty-message crm-board__empty';
-                      p.textContent = '{{ 'mautomic_crm.pipeline.board.no_deals'|trans|e('js') }}';
-                      zone.appendChild(p);
-                  }
+                  refresh(source);
+                  refresh(zone);
               }
 
               function revertCard() {
