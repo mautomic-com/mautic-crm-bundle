@@ -38,18 +38,6 @@ class CampaignSegmentIntegrationTest extends MauticMysqlTestCase
         $this->assertArrayNotHasKey('deal.update_stage', $actions);
     }
 
-    public function testOldDecisionIsNoLongerRegistered(): void
-    {
-        $dispatcher = static::getContainer()->get(EventDispatcherInterface::class);
-        $translator = static::getContainer()->get(TranslatorInterface::class);
-
-        $event = new CampaignBuilderEvent($translator);
-        $dispatcher->dispatch($event, CampaignEvents::CAMPAIGN_ON_BUILD);
-
-        $decisions = $event->getDecisions();
-        $this->assertArrayNotHasKey('deal.stage_changed', $decisions);
-    }
-
     public function testDealSegmentFiltersAvailable(): void
     {
         $dispatcher = static::getContainer()->get(EventDispatcherInterface::class);

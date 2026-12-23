@@ -18,7 +18,7 @@ HubSpot-style CRM plugin for [Mautic](https://mautic.org/) 7 — deals, pipeline
 - **Timeline**: Notes, stage changes, and completed tasks of a deal in one list, with who and when
 - **Tasks**: Action items with due dates, priorities, and user assignment
 - **Notes**: Log calls, meetings, and general notes on deals and contacts
-- **Campaign Integration**: Create deals automatically from Mautic campaign workflows
+- **Campaign Integration**: Create deals automatically from Mautic campaign workflows, and react when a deal moves to a chosen stage
 - **Permissions**: Full role-based access control (view own, edit own, etc.)
 - **REST API**: Full CRUD API for deals, pipelines, tasks, and forecast data
 
@@ -84,6 +84,16 @@ php bin/console mautic:campaigns:execute
 ```
 
 In production, these commands should be scheduled via cron (typically every 1-5 minutes).
+
+## Campaign Integration: Deal Stage Changed
+
+The **Deal stage changed** decision continues a campaign when a deal moves to the stage you choose, for example to send
+an email three days after a deal reaches "Proposal".
+
+- **Moved to** is the stage, listed as "Pipeline > Stage". **From** is optional.
+- It applies to the primary contact of the deal. Turn on **All people on the deal** to include the others.
+- It reacts at once, wherever the deal is moved: on the board, in a form, through the API, or by a campaign.
+- The contact has to be in the campaign before the deal moves, for example through a segment with the "Deal pipeline" filter.
 
 ## Requirements
 

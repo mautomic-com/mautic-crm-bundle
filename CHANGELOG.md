@@ -14,6 +14,10 @@ Versions follow the git tags, which Packagist reads as releases.
 - Filters above the pipeline board: owner, company, expected close date and amount, and **Only mine** in one click. The
   number of deals and the total of each column follow the filters. The filters are in the page address, so a copied link
   opens the same view (#62).
+- Campaign decision **Deal stage changed**: choose the stage a deal moves to and, if you want, the stage it comes from.
+  The contact continues on the "yes" path at once, whether the deal was moved on the board, in a form, through the API or
+  by other code. It applies to the primary contact, or to all people on the deal. The contact has to be in the campaign
+  already, for example through a segment of contacts with a deal (#52).
 - **Timeline** on the deal page: notes, stage changes and completed tasks in one list, newest first, each with its author
   and date. It can be narrowed to one type. The task list next to it shows only open tasks. Stage changes are recorded
   from this version on, whether made on the board, in a form, through the API or in a campaign; earlier ones are not on

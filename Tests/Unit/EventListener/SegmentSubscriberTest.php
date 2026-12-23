@@ -10,6 +10,7 @@ use Mautic\LeadBundle\Provider\TypeOperatorProviderInterface;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\StageRepository;
 use MauticPlugin\MautomicCrmBundle\EventListener\SegmentSubscriber;
+use MauticPlugin\MautomicCrmBundle\Helper\BuilderChoices;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -42,6 +43,7 @@ class SegmentSubscriberTest extends TestCase
             $this->translator,
             $pipelineRepository,
             $stageRepository,
+            new BuilderChoices($this->translator),
         );
     }
 
