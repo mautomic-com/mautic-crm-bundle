@@ -11,6 +11,16 @@
 {% endblock %}
 
 {% block content %}
+  <style>
+      #stages-table > thead > tr > th, #stages-table > tbody > tr > td { padding: 8px 6px; vertical-align: top; }
+      #stages-table input.form-control { padding-left: 10px; padding-right: 6px; }
+      #stages-table .remove-stage { margin-top: 8px; }
+      .crm-stage-people { margin-top: 6px; }
+      @media (max-width: 767px) {
+          #pipeline-stages-container { overflow-x: auto; }
+          #stages-table { min-width: 720px; }
+      }
+  </style>
   {{ form_start(form) }}
     <div class="box-layout">
         <div class="col-md-9 height-auto bdr-r pa-md">
@@ -28,15 +38,17 @@
                 <h4>{{ 'mautomic_crm.pipeline.stages'|trans }}</h4>
                 <div id="pipeline-stages-container"
                      data-prototype="{{ form_widget(form.stages.vars.prototype)|e('html_attr') }}"
-                     data-index="{{ form.stages|length }}">
+                     {# After the highest one: the rows are numbered with the IDs of the stages, and a used number would overwrite that stage #}
+                     data-index="{{ form.stages|length ? max(form.stages|keys) + 1 : 0 }}">
                     <table class="table table-striped" id="stages-table">
                         <thead>
                             <tr>
-                                <th style="width: 30%">{{ 'mautomic_crm.stage.name'|trans }}</th>
-                                <th style="width: 15%">{{ 'mautomic_crm.stage.order'|trans }}</th>
-                                <th style="width: 15%">{{ 'mautomic_crm.stage.probability'|trans }}</th>
-                                <th style="width: 20%">{{ 'mautomic_crm.stage.type'|trans }}</th>
-                                <th style="width: 20%"></th>
+                                <th style="width: 28%">{{ 'mautomic_crm.stage.name'|trans }}</th>
+                                <th style="width: 10%">{{ 'mautomic_crm.stage.order'|trans }}</th>
+                                <th style="width: 13%">{{ 'mautomic_crm.stage.probability'|trans }}</th>
+                                <th style="width: 14%">{{ 'mautomic_crm.stage.type'|trans }}</th>
+                                <th style="width: 28%">{{ 'mautomic_crm.stage.campaign'|trans }}</th>
+                                <th style="width: 7%"></th>
                             </tr>
                         </thead>
                         <tbody id="stages-list">
@@ -47,6 +59,10 @@
                                     <td>{{ form_widget(stage.probability, {'attr': {'class': 'form-control'}}) }}</td>
                                     <td>{{ form_widget(stage.type, {'attr': {'class': 'form-control'}}) }}</td>
                                     <td>
+                                        {{ form_widget(stage.campaign, {'attr': {'class': 'form-control', 'aria-label': 'mautomic_crm.stage.campaign'|trans}}) }}{{ form_errors(stage.campaign) }}
+                                        <div class="crm-stage-people"{% if stage.campaign.vars.value is empty %} hidden{% endif %}>{{ form_widget(stage.allPeople, {'attr': {'class': 'form-control', 'aria-label': 'mautomic_crm.stage.campaign_people'|trans}}) }}</div>
+                                    </td>
+                                    <td>
                                         <a href="javascript:void(0);" class="btn btn-danger btn-xs remove-stage" onclick="MautomicCrm.removeStage(this);">
                                             <i class="ri-delete-bin-line"></i>
                                         </a>
@@ -55,7 +71,8 @@
                             {% endfor %}
                         </tbody>
                     </table>
-                    <a href="javascript:void(0);" class="btn btn-primary btn-sm" onclick="MautomicCrm.addStage();">
+                    <p class="text-muted">{{ 'mautomic_crm.stage.campaign.help'|trans }}</p>
+                    <a href="javascript:void(0);" class="btn btn-primary btn-sm btn-nospin" onclick="MautomicCrm.addStage();">
                         <i class="ri-add-line"></i> {{ 'mautomic_crm.pipeline.stage.add'|trans }}
                     </a>
                 </div>
@@ -85,11 +102,18 @@
               + '<td>' + MautomicCrm.extractField(newRow, 'order') + '</td>'
               + '<td>' + MautomicCrm.extractField(newRow, 'probability') + '</td>'
               + '<td>' + MautomicCrm.extractField(newRow, 'type') + '</td>'
+              + '<td>' + MautomicCrm.extractField(newRow, 'campaign')
+              + '<div class="crm-stage-people" hidden>' + MautomicCrm.extractField(newRow, 'allPeople') + '</div></td>'
               + '<td><a href="javascript:void(0);" class="btn btn-danger btn-xs remove-stage" onclick="MautomicCrm.removeStage(this);"><i class="ri-delete-bin-line"></i></a></td>';
           tbody.appendChild(tr);
 
           container.dataset.index = index + 1;
       };
+
+      // Who is added matters only when a campaign is chosen. Mautic's select boxes fire jQuery events only.
+      mQuery('#stages-list').on('change', 'select[name$="[campaign]"]', function() {
+          mQuery(this).closest('td').find('.crm-stage-people').prop('hidden', !this.value);
+      });
 
       MautomicCrm.removeStage = function(button) {
           var row = button.closest('tr');

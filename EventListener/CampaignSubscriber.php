@@ -112,7 +112,7 @@ class CampaignSubscriber implements EventSubscriberInterface
                 $deal->setCurrency($currency);
             }
 
-            $this->dealModel->saveEntity($deal);
+            $this->dealModel->saveByCampaign($deal, (string) $event->getEvent()->getCampaign()?->getName());
 
             $event->pass($pending->get($logId));
         }

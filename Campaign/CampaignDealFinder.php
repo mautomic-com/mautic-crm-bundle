@@ -6,12 +6,13 @@ namespace MauticPlugin\MautomicCrmBundle\Campaign;
 
 use Mautic\CampaignBundle\Entity\LeadEventLog;
 use Mautic\CampaignBundle\Entity\LeadEventLogRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\CampaignDealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\EventListener\CampaignStageDecisionSubscriber;
 
 /**
- * Which deal a campaign action is about: the one whose change of stage led to it, otherwise the contact's newest open deal.
+ * Which deal a campaign action is about: the one whose stage led to it, otherwise the contact's newest open deal.
  */
 class CampaignDealFinder
 {
@@ -20,6 +21,7 @@ class CampaignDealFinder
     public function __construct(
         private readonly DealRepository $dealRepository,
         private readonly LeadEventLogRepository $logRepository,
+        private readonly CampaignDealRepository $campaignDealRepository,
     ) {
     }
 
@@ -37,17 +39,26 @@ class CampaignDealFinder
      */
     public function find(LeadEventLog $action, ?int $pipelineId): ?Deal
     {
-        $dealId = $this->findRememberedId($action);
-        if (null === $dealId) {
-            return $this->dealRepository->findNewestOpenForContact((int) $action->getLead()->getId(), $pipelineId);
+        $contactId = (int) $action->getLead()->getId();
+        $dealId    = $this->findRememberedId($action);
+        if (null !== $dealId) {
+            $deal = $this->dealRepository->find($dealId);
+        } else {
+            $entry = $this->campaignDealRepository->findEntry((int) $action->getCampaign()->getId(), $contactId, (int) $action->getRotation());
+            if (null === $entry) {
+                return $this->dealRepository->findNewestOpenForContact($contactId, $pipelineId);
+            }
+            $deal = $entry->getDeal();
         }
 
         // Never another deal instead, even if this one has been deleted since
-        $deal = $this->dealRepository->find($dealId);
 
         return $deal instanceof Deal && $deal->isPublished() ? $deal : null;
     }
 
+    /**
+     * The deal of the nearest decision "Deal stage changed" above the action.
+     */
     private function findRememberedId(LeadEventLog $action): ?int
     {
         for ($event = $action->getEvent()->getParent(); null !== $event; $event = $event->getParent()) {

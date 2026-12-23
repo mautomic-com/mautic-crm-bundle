@@ -95,11 +95,24 @@ an email three days after a deal reaches "Proposal".
 - It reacts at once, wherever the deal is moved: on the board, in a form, through the API, or by a campaign.
 - The contact has to be in the campaign before the deal moves, for example through a segment with the "Deal pipeline" filter.
 
+## Campaign Integration: Start a Campaign from a Stage
+
+In the pipeline settings, choose **Add to campaign** for a stage. When a deal reaches that stage, its primary contact is
+added to the campaign at once, or everyone on the deal if you choose so. The first steps of the campaign run with the next
+`mautic:campaigns:trigger` cron job.
+
+- It works the same on the board, in a form, through the API and for a new deal that starts at the stage.
+- The contact stays in the campaign when the deal moves on.
+- Contacts who have already been in the campaign start over only if the campaign allows it, and only when a person moves the
+  deal. Campaigns don't restart each other. Someone you removed from the campaign by hand isn't added back.
+- Deals that are already at the stage when you choose the campaign are not affected.
+- Mautic asks for a contact source in every campaign. If only the stage should start it, choose an empty segment.
+
 ## Campaign Integration: Create Task and Move Deal
 
 Two more actions work with a deal of the contact:
 
-- After the decision **Deal stage changed**, it is the deal that changed its stage, also days later.
+- After the decision **Deal stage changed**, or in a campaign started from a stage, it is that deal, also days later.
 - Otherwise it is the contact's **newest open deal**.
 
 

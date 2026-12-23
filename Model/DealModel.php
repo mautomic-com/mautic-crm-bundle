@@ -17,6 +17,7 @@ use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use MauticPlugin\MautomicCrmBundle\Entity\StageRepository;
 use MauticPlugin\MautomicCrmBundle\Event\DealEvent;
 use MauticPlugin\MautomicCrmBundle\Event\DealStageChangedEvent;
+use MauticPlugin\MautomicCrmBundle\Event\DealStageEnteredEvent;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealType;
 use MauticPlugin\MautomicCrmBundle\MautomicCrmEvents;
 use Symfony\Component\Form\FormFactoryInterface;
@@ -37,7 +38,7 @@ class DealModel extends FormModel
 
     private DealStageChangeRepository $stageChangeRepository;
 
-    /** Set while a campaign moves a deal */
+    /** Set while a campaign saves a deal */
     private ?string $campaignName = null;
 
     #[Required]
@@ -110,7 +111,9 @@ class DealModel extends FormModel
      */
     public function saveEntity($entity, $unlock = true): void
     {
-        $stageChange = null;
+        $stageChange  = null;
+        $isNew        = null === $entity->getId();
+        $isByCampaign = null !== $this->campaignName;
         if ($entity instanceof Deal) {
             $changes  = $entity->getChanges();
             $pipeline = $entity->getPipeline();
@@ -139,6 +142,12 @@ class DealModel extends FormModel
         }
 
         parent::saveEntity($entity, $unlock);
+
+        $stage = $entity->getStage();
+        if (null !== $stage && ($isNew || null !== $stageChange)) {
+            // First, so a campaign that starts here can already react to this change
+            $this->dispatcher->dispatch(new DealStageEnteredEvent($entity, $stage, $isByCampaign), MautomicCrmEvents::DEAL_STAGE_ENTERED);
+        }
 
         if (null !== $stageChange) {
             $this->dispatcher->dispatch(new DealStageChangedEvent($stageChange), MautomicCrmEvents::DEAL_STAGE_CHANGED);
@@ -180,14 +189,22 @@ class DealModel extends FormModel
         }
 
         $deal->setStage($stage);
+        $this->saveByCampaign($deal, $campaignName);
+
+        return true;
+    }
+
+    /**
+     * Save a deal that a campaign has created or changed.
+     */
+    public function saveByCampaign(Deal $deal, string $campaignName): void
+    {
         $this->campaignName = $campaignName;
         try {
             $this->saveEntity($deal);
         } finally {
             $this->campaignName = null;
         }
-
-        return true;
     }
 
     /**

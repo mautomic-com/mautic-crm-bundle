@@ -6,6 +6,7 @@ namespace MauticPlugin\MautomicCrmBundle\Entity;
 
 use Doctrine\ORM\Mapping as ORM;
 use Mautic\ApiBundle\Serializer\Driver\ApiMetadataDriver;
+use Mautic\CampaignBundle\Entity\Campaign;
 use Mautic\CoreBundle\Doctrine\Mapping\ClassMetadataBuilder;
 use Mautic\CoreBundle\Entity\FormEntity;
 use Symfony\Component\Validator\Constraints\NotBlank;
@@ -25,6 +26,12 @@ class Stage extends FormEntity
     private int $probability = 0;
 
     private string $type = 'open';
+
+    /** Contacts of a deal that reaches this stage are added to this campaign */
+    private ?Campaign $campaign = null;
+
+    /** Everyone on the deal, not only the primary contact */
+    private bool $allPeople = false;
 
     public function __clone()
     {
@@ -58,6 +65,15 @@ class Stage extends FormEntity
 
         $builder->createField('type', 'string')
             ->columnName('stage_type')
+            ->build();
+
+        $builder->createManyToOne('campaign', Campaign::class)
+            ->addJoinColumn('campaign_id', 'id', true, false, 'SET NULL')
+            ->build();
+
+        $builder->createField('allPeople', 'boolean')
+            ->columnName('all_people')
+            ->option('default', false)
             ->build();
     }
 
@@ -149,6 +165,30 @@ class Stage extends FormEntity
     {
         $this->isChanged('type', $type);
         $this->type = $type;
+
+        return $this;
+    }
+
+    public function getCampaign(): ?Campaign
+    {
+        return $this->campaign;
+    }
+
+    public function setCampaign(?Campaign $campaign): self
+    {
+        $this->campaign = $campaign;
+
+        return $this;
+    }
+
+    public function isAllPeople(): bool
+    {
+        return $this->allPeople;
+    }
+
+    public function setAllPeople(bool $allPeople): self
+    {
+        $this->allPeople = $allPeople;
 
         return $this;
     }
