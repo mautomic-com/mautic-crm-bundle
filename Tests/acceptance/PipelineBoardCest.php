@@ -103,6 +103,58 @@ class PipelineBoardCest
         $I->see(date('Y'), '#deal-closed-at');
     }
 
+    public function filterBoard(AcceptanceTester $I, PipelineStep $pipelines, DealStep $deals): void
+    {
+        $I->wantTo('Filter the board and move a card while a filter is on');
+
+        $pipeline = $I->uniqueName('FilterPipeline');
+        $from     = $I->uniqueName('From');
+        $to       = $I->uniqueName('To');
+        $pipelines->createPipeline($pipeline, '', [
+            ['name' => $from, 'order' => 1, 'probability' => 10],
+            ['name' => $to, 'order' => 2, 'probability' => 50],
+        ]);
+        $I->waitForElement('#pipeline-board', 15);
+        $pipelineId = $I->grabFromCurrentUrl('~/view/(\d+)~');
+
+        $small = $I->uniqueName('SmallDeal');
+        $big   = $I->uniqueName('BigDeal');
+        foreach ([$small => '100', $big => '5000'] as $deal => $amount) {
+            $deals->createDeal($deal, $pipeline, $from, (string) $amount);
+            $I->waitForText($deal, 15, 'h1.page-header-title');
+        }
+
+        $I->amOnPage(PipelinePage::viewURL((int) $pipelineId));
+        $I->waitForText('Total: 5,100.00', 15, $this->column($from));
+        $I->hideDebugToolbar();
+        $I->click('#board-filter-toggle');
+        $I->waitForElementVisible('#board-filter-min', 10);
+        $I->fillField('#board-filter-min', '1000');
+        $I->click('Show deals', '#board-filter-form');
+
+        $I->waitForElement('#board-filter-summary', 15);
+        $I->see('1 of 2 deals', '#board-filter-summary');
+        $I->seeInCurrentUrl('?min=1000');
+        $I->see('Total: 5,000.00', $this->column($from));
+        $I->dontSee($small);
+
+        $I->hideDebugToolbar();
+        $this->drag(
+            $I,
+            $this->column($from)."//*[contains(@class, 'board-deal-card')]",
+            $this->column($to)."//*[contains(@class, 'board-drop-zone')]"
+        );
+        $I->waitForText('Total: 5,000.00', 10, $this->column($to));
+        $I->see('No matching deals', $this->column($from));
+        $I->seeInCurrentUrl('?min=1000');
+        $I->takeNamedScreenshot('board_filtered');
+        $I->wait(1); // the board saves with a plain XMLHttpRequest
+
+        $I->click('Clear filters');
+        $I->waitForText($small, 15, $this->column($from));
+        $I->see($big, $this->column($to));
+    }
+
     /**
      * One continuous mouse gesture: Chrome doesn't start an HTML5 drag from the separate moves of dragAndDrop().
      */

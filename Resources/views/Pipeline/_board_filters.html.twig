@@ -1,0 +1,197 @@
+{# Filters above the board. Needs item (the pipeline), boardFilters and shown (the number of deals on the board).
+   They are part of the address, so a copied link opens the same view. #}
+{% set query = boardFilters.query %}
+{% set view = {'objectAction': 'view', 'objectId': item.id} %}
+{% set unknown = 'mautomic_crm.pipeline.board.filter.unknown'|trans %}
+{% set closeLabel = 'mautomic_crm.deal.close_date'|trans %}
+
+{% set chips = [] %}
+{% if query.owner is defined %}
+    {% set chips = chips|merge([{'keys': ['owner'], 'label': 'mautomic_crm.deal.owner'|trans, 'value': boardFilters.owners[query.owner] ?? unknown}]) %}
+{% endif %}
+{% if query.company is defined %}
+    {% set chips = chips|merge([{'keys': ['company'], 'label': 'mautomic_crm.deal.company'|trans, 'value': boardFilters.companies[query.company] ?? unknown}]) %}
+{% endif %}
+{% if query.close is defined %}
+    {% set chips = chips|merge([{'keys': ['close'], 'label': closeLabel, 'value': ('mautomic_crm.pipeline.board.filter.' ~ query.close)|trans}]) %}
+{% elseif query.from is defined or query.to is defined %}
+    {% set chips = chips|merge([{'keys': ['from', 'to'], 'label': closeLabel, 'value': (query.from ?? '…') ~ ' – ' ~ (query.to ?? '…')}]) %}
+{% endif %}
+{% if query.min is defined or query.max is defined %}
+    {% set chips = chips|merge([{
+        'keys': ['min', 'max'],
+        'label': 'mautomic_crm.deal.amount'|trans,
+        'value': (query.min is defined ? query.min|number_format(2) : '…') ~ ' – ' ~ (query.max is defined ? query.max|number_format(2) : '…'),
+    }]) %}
+{% endif %}
+
+<div id="board-filters" class="crm-filters">
+    <div class="crm-filters__bar">
+        {% for chip in chips %}
+            <span class="crm-filters__chip">
+                {{ chip.label }}: {{ chip.value }}
+                <a href="{{ path('mautic_mautomic_crm_pipeline_action', view|merge(query|filter((value, key) => key not in chip.keys))) }}"
+                   aria-label="{{ 'mautomic_crm.pipeline.board.filter.remove'|trans({'%name%': chip.label}) }}"><i class="ri-close-line" aria-hidden="true"></i></a>
+            </span>
+        {% endfor %}
+        <button type="button" class="btn btn-tertiary btn-sm btn-nospin" id="board-filter-toggle" aria-expanded="false" aria-controls="board-filter-form">
+            <i class="ri-add-line" aria-hidden="true"></i> {{ 'mautomic_crm.pipeline.board.filter'|trans }}
+        </button>
+        {% set isMine = query.owner is defined and query.owner == boardFilters.userId %}
+        <a class="btn btn-tertiary btn-sm{% if isMine %} crm-filters__mine--on{% endif %}" id="board-filter-mine"{% if isMine %} aria-current="true"{% endif %}
+           href="{{ path('mautic_mautomic_crm_pipeline_action', view|merge(isMine ? query|filter((value, key) => key != 'owner') : query|merge({'owner': boardFilters.userId}))) }}">
+            {{ 'mautomic_crm.pipeline.board.filter.mine'|trans }}
+        </a>
+    </div>
+
+    <form id="board-filter-form" class="crm-filters__form" method="get" action="{{ path('mautic_mautomic_crm_pipeline_action', view) }}" hidden>
+        <div>
+            <label class="control-label" for="board-filter-owner">{{ 'mautomic_crm.deal.owner'|trans }}</label>
+            <select id="board-filter-owner" name="owner" class="form-control">
+                <option value="">{{ 'mautomic_crm.pipeline.board.filter.any'|trans }}</option>
+                {% for id, name in boardFilters.owners %}
+                    <option value="{{ id }}"{{ id == (query.owner ?? null) ? ' selected' }}>{{ name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="control-label" for="board-filter-company">{{ 'mautomic_crm.deal.company'|trans }}</label>
+            <select id="board-filter-company" name="company" class="form-control">
+                <option value="">{{ 'mautomic_crm.pipeline.board.filter.any'|trans }}</option>
+                {% for id, name in boardFilters.companies %}
+                    <option value="{{ id }}"{{ id == (query.company ?? null) ? ' selected' }}>{{ name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% set isCustom = query.from is defined or query.to is defined %}
+        <div>
+            <label class="control-label" for="board-filter-close">{{ closeLabel }}</label>
+            <select id="board-filter-close" name="close" class="form-control">
+                <option value="">{{ 'mautomic_crm.pipeline.board.filter.any'|trans }}</option>
+                {% for period in boardFilters.periods %}
+                    <option value="{{ period }}"{{ period == (query.close ?? null) ? ' selected' }}>{{ ('mautomic_crm.pipeline.board.filter.' ~ period)|trans }}</option>
+                {% endfor %}
+                <option value="custom"{{ isCustom ? ' selected' }}>{{ 'mautomic_crm.pipeline.board.filter.custom'|trans }}</option>
+            </select>
+        </div>
+        <div class="crm-filters__range" id="board-filter-dates"{{ isCustom ? '' : ' hidden' }}>
+            <div>
+                <label class="control-label" for="board-filter-from">{{ 'mautomic_crm.pipeline.board.filter.from'|trans }}</label>
+                <input type="date" id="board-filter-from" name="from" class="form-control" value="{{ query.from ?? '' }}">
+            </div>
+            <div>
+                <label class="control-label" for="board-filter-to">{{ 'mautomic_crm.pipeline.board.filter.to'|trans }}</label>
+                <input type="date" id="board-filter-to" name="to" class="form-control" value="{{ query.to ?? '' }}">
+            </div>
+        </div>
+        <div class="crm-filters__range">
+            <div>
+                <label class="control-label" for="board-filter-min">{{ 'mautomic_crm.pipeline.board.filter.min'|trans }}</label>
+                <input type="number" id="board-filter-min" name="min" class="form-control" min="0" step="0.01" value="{{ query.min ?? '' }}">
+            </div>
+            <div>
+                <label class="control-label" for="board-filter-max">{{ 'mautomic_crm.pipeline.board.filter.max'|trans }}</label>
+                <input type="number" id="board-filter-max" name="max" class="form-control" min="0" step="0.01" value="{{ query.max ?? '' }}">
+            </div>
+        </div>
+        <div class="crm-filters__actions">
+            <button type="submit" class="btn btn-primary btn-sm">{{ 'mautomic_crm.pipeline.board.filter.apply'|trans }}</button>
+        </div>
+    </form>
+
+    {% if query is not empty %}
+        <p class="crm-filters__summary" id="board-filter-summary">
+            {{ 'mautomic_crm.pipeline.board.filter.summary'|trans({'%shown%': shown, '%total%': boardFilters.total}) }}
+            <a href="{{ path('mautic_mautomic_crm_pipeline_action', view) }}">{{ 'mautomic_crm.pipeline.board.filter.clear'|trans }}</a>
+        </p>
+    {% endif %}
+</div>
+<style>
+    .crm-filters {
+        margin-bottom: 16px;
+    }
+    .crm-filters [hidden] {
+        display: none;
+    }
+    .crm-filters__bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+    .crm-filters__chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        max-width: 100%;
+        padding: 4px 8px;
+        border: 1px solid var(--border-subtle-01, #e0e0e0);
+        border-radius: var(--border-radius-md, 6px);
+        background: var(--layer-01, #f4f4f4);
+        color: var(--text-primary, #161616);
+        font-size: 13px;
+        overflow-wrap: anywhere;
+    }
+    .crm-filters__chip a {
+        color: var(--text-secondary, #525252);
+    }
+    .crm-filters .crm-filters__mine--on:not(:hover) {
+        background: var(--layer-selected-01, rgba(141, 141, 141, 0.3));
+        box-shadow: inset 0 0 0 1px currentColor;
+    }
+    .crm-filters__form {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+        gap: 12px 16px;
+        margin-top: 12px;
+        padding: 16px;
+        border: 1px solid var(--border-subtle-01, #e0e0e0);
+        border-radius: var(--border-radius-lg, 8px);
+    }
+    .crm-filters__range {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .crm-filters__range .form-control {
+        min-width: 0;
+        padding-inline: 12px;
+    }
+    .crm-filters__actions {
+        grid-column: 1 / -1;
+    }
+    .crm-filters__summary {
+        margin: 8px 0 0;
+        color: var(--text-secondary, #525252);
+        font-size: 13px;
+    }
+</style>
+<script>
+    (function() {
+        var form = document.getElementById('board-filter-form');
+        var toggle = document.getElementById('board-filter-toggle');
+        var dates = document.getElementById('board-filter-dates');
+
+        toggle.addEventListener('click', function() {
+            form.hidden = !form.hidden;
+            toggle.setAttribute('aria-expanded', String(!form.hidden));
+        });
+
+        // Mautic replaces the select with its own, which fires jQuery events only
+        mQuery('#board-filter-close').on('change', function() {
+            dates.hidden = this.value !== 'custom';
+        });
+
+        // Keep the address short: only the filters that are set
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            var params = new URLSearchParams();
+            new FormData(form).forEach(function(value, name) {
+                if (!value || 'custom' === value || (dates.hidden && ('from' === name || 'to' === name))) return;
+                params.append(name, value);
+            });
+            var query = params.toString();
+            window.location.href = form.getAttribute('action') + (query ? '?' + query : '');
+        });
+    })();
+</script>
