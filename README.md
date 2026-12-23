@@ -95,6 +95,23 @@ an email three days after a deal reaches "Proposal".
 - It reacts at once, wherever the deal is moved: on the board, in a form, through the API, or by a campaign.
 - The contact has to be in the campaign before the deal moves, for example through a segment with the "Deal pipeline" filter.
 
+## Campaign Integration: Create Task and Move Deal
+
+Two more actions work with a deal of the contact:
+
+- After the decision **Deal stage changed**, it is the deal that changed its stage, also days later.
+- Otherwise it is the contact's **newest open deal**.
+
+
+- **Create task** adds a task to the deal, for example "Call {contactfield=firstname} about the proposal". It is due at the
+  end of the day, the chosen number of days after this step. It goes to the owner of the deal unless you choose someone.
+  If there is no deal, the task is still created, assigned to the owner of the contact.
+- **Move deal** moves the deal to the chosen stage. The deal must be open and in the pipeline of that stage. If there is
+  none, the campaign continues and its log says why nothing was moved.
+
+Together with **Deal stage changed**, a deal can go through several stages on its own. Campaigns make the same move of a deal
+(for example from "Proposal" to "Negotiation") only once until a person moves the deal, so they can't move it in circles.
+
 ## Requirements
 
 - Mautic 7.2+ (tested on 7.3); the **Deals** tab on the company page needs 7.3

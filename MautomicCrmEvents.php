@@ -26,6 +26,10 @@ final class MautomicCrmEvents
 
     public const ON_CAMPAIGN_CREATE_DEAL_ACTION = 'mautomic_crm.on_campaign_create_deal_action';
 
+    public const ON_CAMPAIGN_CREATE_TASK_ACTION = 'mautomic_crm.on_campaign_create_task_action';
+
+    public const ON_CAMPAIGN_MOVE_DEAL_ACTION = 'mautomic_crm.on_campaign_move_deal_action';
+
     public const ON_CAMPAIGN_DEAL_STAGE_CHANGED = 'mautomic_crm.on_campaign_deal_stage_changed';
 
     public const TASK_PRE_SAVE = 'mautomic_crm.task_pre_save';

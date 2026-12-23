@@ -312,6 +312,28 @@ class DealRepository extends CommonRepository
     }
 
     /**
+     * The deal that campaigns work with.
+     *
+     * @param int|null $pipelineId only deals in this pipeline, or null for all
+     */
+    public function findNewestOpenForContact(int $contactId, ?int $pipelineId = null): ?Deal
+    {
+        $qb = $this->createLinkedQueryBuilder('contact', $contactId, null)
+            ->andWhere('st.type = :open')
+            ->setParameter('open', 'open')
+            ->orderBy('d.dateAdded', 'DESC')
+            ->addOrderBy('d.id', 'DESC')
+            ->setMaxResults(1);
+
+        if (null !== $pipelineId) {
+            $qb->andWhere('d.pipeline = :pipelineId')
+                ->setParameter('pipelineId', $pipelineId);
+        }
+
+        return $qb->getQuery()->getOneOrNullResult();
+    }
+
+    /**
      * @param 'contact'|'company' $link
      *
      * @return Deal[]

@@ -376,7 +376,8 @@ class DealController extends AbstractStandardFormController
         $this->dealModel->saveEntity($deal);
 
         if ($isAjax) {
-            return new JsonResponse(['success' => true, 'dealId' => $deal->getId(), 'stageId' => $validStage->getId()]);
+            // A campaign may have moved the deal on already
+            return new JsonResponse(['success' => true, 'dealId' => $deal->getId(), 'stageId' => $deal->getStage()?->getId()]);
         }
 
         $this->addFlashMessage('mautomic_crm.deal.stage.change.success');

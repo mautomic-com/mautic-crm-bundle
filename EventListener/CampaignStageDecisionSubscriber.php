@@ -9,6 +9,7 @@ use Mautic\CampaignBundle\Event\CampaignBuilderEvent;
 use Mautic\CampaignBundle\Event\DecisionEvent;
 use Mautic\CampaignBundle\Executioner\RealTimeExecutioner;
 use Mautic\LeadBundle\Entity\Lead;
+use MauticPlugin\MautomicCrmBundle\Campaign\CampaignDealFinder;
 use MauticPlugin\MautomicCrmBundle\Campaign\DealContactTracker;
 use MauticPlugin\MautomicCrmBundle\Entity\DealStageChange;
 use MauticPlugin\MautomicCrmBundle\Event\DealStageChangedEvent;
@@ -34,6 +35,7 @@ class CampaignStageDecisionSubscriber implements EventSubscriberInterface
         #[Autowire(service: 'mautomic_crm.campaign.real_time_executioner')]
         private readonly RealTimeExecutioner $executioner,
         private readonly DealContactTracker $contactTracker,
+        private readonly CampaignDealFinder $dealFinder,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -113,6 +115,7 @@ class CampaignStageDecisionSubscriber implements EventSubscriberInterface
             && \in_array($fromStage, [0, $change->getFromStage()?->getId()], true)
             && ($isPrimary || !empty($config['all_people']))
         ) {
+            $this->dealFinder->remember($event->getLog(), $change->getDeal());
             $event->setAsApplicable();
         }
     }

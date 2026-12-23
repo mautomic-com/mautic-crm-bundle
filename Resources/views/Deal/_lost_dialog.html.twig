@@ -94,7 +94,7 @@
                 }
                 request = null;
                 dialog.close();
-                current.onSaved();
+                current.onSaved(answer);
             }).catch(function() {
                 showError();
             });

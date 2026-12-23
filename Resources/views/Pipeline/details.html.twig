@@ -360,6 +360,15 @@
                   refresh(zone);
               }
 
+              // A campaign can move the deal on as soon as it is dropped
+              function follow(answer) {
+                  var target = board.querySelector('.board-drop-zone[data-stage-id="' + Number(answer.stageId) + '"]');
+                  if (!target || target === zone) return;
+                  target.appendChild(card);
+                  refresh(zone);
+                  refresh(target);
+              }
+
               function revertCard() {
                   card.classList.add('drag-error');
                   setTimeout(function() { card.classList.remove('drag-error'); }, 600);
@@ -371,7 +380,7 @@
                       url: url,
                       stageId: newStageId,
                       name: card.querySelector('.crm-board__card-title').textContent.trim(),
-                      onSaved: function() {},
+                      onSaved: follow,
                       onCancel: putBack
                   });
                   return;
@@ -386,7 +395,9 @@
                   if (xhr.status >= 200 && xhr.status < 300) {
                       try {
                           var data = JSON.parse(xhr.responseText);
-                          if (!data.success) {
+                          if (data.success) {
+                              follow(data);
+                          } else {
                               revertCard();
                           }
                       } catch (err) {

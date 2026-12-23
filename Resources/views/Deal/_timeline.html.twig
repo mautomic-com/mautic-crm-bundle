@@ -54,7 +54,7 @@
             {% endif %}
             <div class="crm-timeline__who">
                 {%- if entry.type == 'stage' -%}
-                    {{ 'mautomic_crm.deal.timeline.from'|trans({'%stage%': record.fromName}) }} &middot; {{ entry.user ?? 'mautomic_crm.deal.timeline.nobody'|trans }}
+                    {{ 'mautomic_crm.deal.timeline.from'|trans({'%stage%': record.fromName}) }} &middot; {{ record.isByCampaign ? 'mautomic_crm.deal.timeline.campaign'|trans({'%name%': entry.user}) : entry.user ?? 'mautomic_crm.deal.timeline.nobody'|trans }}
                 {%- else -%}
                     {{ entry.user }}
                 {%- endif -%}
