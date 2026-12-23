@@ -131,7 +131,9 @@ class TaskControllerTest extends MauticMysqlTestCase
 
         $crawler = $this->client->request(Request::METHOD_GET, '/s/mautomic/deals/view/'.$deal->getId());
         $this->assertSame(Response::HTTP_OK, $this->client->getResponse()->getStatusCode());
-        $this->assertGreaterThan(0, $crawler->filter('tr.text-danger')->count(), 'Overdue task row should have text-danger class');
+        $this->assertCount(0, $crawler->filter('#deal-tasks tr.text-danger'), 'The whole row is not red');
+        $this->assertSame($task->getDueDate()->format('Y-m-d H:i'), trim($crawler->filter('#deal-tasks td .text-danger')->text()));
+        $this->assertCount(1, $crawler->filter('#deal-tasks .label-danger'));
     }
 
     private function createPipelineWithStage(): Pipeline

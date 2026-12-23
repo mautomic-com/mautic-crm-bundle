@@ -78,8 +78,8 @@ class NoteManagementCest
         $I->openDeal('E2E Seed Deal');
         $I->waitForText($noteText, 15);
 
-        // Find the specific note panel and click its delete button via XPath
-        $I->click("//div[contains(@class, 'panel-body')][contains(., '{$noteText}')]//a[contains(@class, 'btn-danger')]");
+        // Find the specific note and click its delete icon via XPath
+        $I->click("//article[contains(., '{$noteText}')]//a[@aria-label='Delete Note']");
         $I->confirmDeletion();
         $I->wait(3); // Wait for AJAX delete to complete
 

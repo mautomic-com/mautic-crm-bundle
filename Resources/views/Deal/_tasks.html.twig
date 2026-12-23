@@ -1,0 +1,41 @@
+{# Tasks of a deal. Needs item (the deal) and tasks. #}
+<section class="crm-section" id="deal-tasks">
+    <div class="crm-section__header">
+        <h4>{{ 'mautomic_crm.deal.tasks'|trans }}</h4>
+        <a class="btn btn-tertiary btn-sm" href="{{ path('mautic_mautomic_crm_task_action', {'objectAction': 'new', 'dealId': item.id}) }}">
+            <i class="ri-add-line"></i> {{ 'mautomic_crm.task.add'|trans }}
+        </a>
+    </div>
+    {% if tasks|default([]) is empty %}
+        <p class="text-muted">{{ 'mautomic_crm.deal.tasks.empty'|trans }}</p>
+    {% else %}
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 crm-tasks">
+                <thead>
+                    <tr>
+                        <th>{{ 'mautomic_crm.task.title'|trans }}</th>
+                        <th>{{ 'mautomic_crm.task.due_date'|trans }}</th>
+                        <th>{{ 'mautomic_crm.task.status'|trans }}</th>
+                        <th>{{ 'mautomic_crm.task.priority'|trans }}</th>
+                        <th>{{ 'mautomic_crm.task.owner'|trans }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for task in tasks %}
+                        {% set isOverdue = task.dueDate is not null and task.dueDate < date() and task.status != 'completed' %}
+                        <tr>
+                            <td>
+                                <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_action', {'objectAction': 'view', 'objectId': task.id}) }}">{{ task.title }}</a>
+                                {% if isOverdue %} <span class="label label-danger">{{ 'mautomic_crm.task.overdue'|trans }}</span>{% endif %}
+                            </td>
+                            <td><span{% if isOverdue %} class="text-danger"{% endif %}>{{ task.dueDate ? task.dueDate|date('Y-m-d H:i') : '-' }}</span></td>
+                            <td>{{ ('mautomic_crm.task.status.' ~ task.status)|trans }}</td>
+                            <td>{{ ('mautomic_crm.task.priority.' ~ task.priority)|trans }}</td>
+                            <td>{{ task.owner ? task.owner.name : '-' }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+</section>

@@ -44,7 +44,7 @@ class CampaignAndSegmentCest
 
         // The deal exists, with the contact's name, at the stage chosen in the campaign
         $I->openDeal("Demo - {$contact}");
-        $I->waitForText('Demo booked', 15, "//span[contains(@class, 'btn-primary')]");
+        $I->waitForText('Demo booked', 15, '#deal-stages [aria-current="step"]');
         $I->takeNamedScreenshot('campaign_deal');
 
         // Contacts with a deal in that pipeline

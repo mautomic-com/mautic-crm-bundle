@@ -1,0 +1,52 @@
+{# Everything about a deal that the summary leaves out; fields without a value are not listed.
+   Needs item (the deal), customFields and customFieldValues. The details.* hooks let other plugins add rows. #}
+{% set hookContext = _context|merge({'entity': item}) %}
+<section class="crm-section" id="deal-about">
+    <div class="crm-section__header">
+        <h4>{{ 'mautomic_crm.deal.about'|trans }}</h4>
+    </div>
+    {% if item.description is not empty %}
+        <div class="crm-about__description">{{ item.description|purify|raw }}</div>
+    {% endif %}
+    <table class="table mb-0 crm-about__facts">
+        <tbody>
+            {{ customContent('details.top', hookContext) }}
+            <tr>
+                <th scope="row">{{ 'mautomic_crm.deal.pipeline'|trans }}</th>
+                <td>{{ item.pipeline.name }}</td>
+            </tr>
+            {% for field in customFields|default([]) %}
+                {% set value = customFieldValues[field.alias] ?? '' %}
+                {% if value is not same as('') %}
+                    <tr>
+                        <th scope="row">{{ field.label }}</th>
+                        <td>{{ value }}</td>
+                    </tr>
+                {% endif %}
+            {% endfor %}
+            {% if item.category %}
+                <tr>
+                    <th scope="row">{{ 'mautic.core.category'|trans }}</th>
+                    <td>{{ item.category.title }}</td>
+                </tr>
+            {% endif %}
+            {% if item.dateAdded %}
+                <tr>
+                    <th scope="row">{{ 'mautic.core.created'|trans }}</th>
+                    <td>{{ dateToFull(item.dateAdded) }}{% if item.createdByUser|trim %}<br>{{ item.createdByUser }}{% endif %}</td>
+                </tr>
+            {% endif %}
+            {% if item.modifiedByUser|trim and item.dateModified %}
+                <tr>
+                    <th scope="row">{{ 'mautic.core.modified'|trans }}</th>
+                    <td>{{ dateToFull(item.dateModified) }}<br>{{ item.modifiedByUser }}</td>
+                </tr>
+            {% endif %}
+            <tr>
+                <th scope="row">{{ 'mautic.core.id'|trans }}</th>
+                <td>{{ item.id }}</td>
+            </tr>
+            {{ customContent('details.bottom', hookContext) }}
+        </tbody>
+    </table>
+</section>

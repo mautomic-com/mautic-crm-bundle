@@ -75,6 +75,7 @@ class DealManagementCest
         // Click the "Meeting" stage button via XPath (form submit button containing text)
         $I->click("//form[contains(@action, '/stage')]//button[contains(., 'Meeting')]");
         $I->waitForText('Deal stage updated successfully.', 15);
+        $I->see('Meeting', '#deal-stages [aria-current="step"]');
 
         $I->takeNamedScreenshot('deal_after_stage_change');
     }

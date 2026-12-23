@@ -1,0 +1,12 @@
+{# One stage in the stage bar: a button that moves the deal there, or plain text when that's not possible.
+   Needs item (the deal), stage, isCurrent, canEdit and modifier (CSS modifier of the step). #}
+{% if canEdit and not isCurrent %}
+    <form method="post" action="{{ path('mautic_mautomic_crm_deal_stage_change', {'objectId': item.id}) }}">
+        <input type="hidden" name="stageId" value="{{ stage.id }}">
+        <button type="submit" class="crm-stages__step crm-stages__step--{{ modifier }}">{{ stage.name }}</button>
+    </form>
+{% else %}
+    <span class="crm-stages__step crm-stages__step--{{ modifier }}"{% if isCurrent %} aria-current="step" title="{{ 'mautomic_crm.deal.stage.current'|trans }}"{% endif %}>
+        {%- if isCurrent %}<i class="ri-check-line" aria-hidden="true"></i> {% endif %}{{ stage.name -}}
+    </span>
+{% endif %}

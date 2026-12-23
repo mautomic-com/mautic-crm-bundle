@@ -14,6 +14,12 @@ Versions follow the git tags, which Packagist reads as releases.
 - **Deals** tab on the company page with the totals of open and won deals per currency, the list of deals, and a
   button that starts a new deal for that company. It needs Mautic 7.3 (#59).
 
+### Changed
+- Clearer deal page: amount, close date, owner, contact and company are always visible at the top, the stages are
+  one progress bar with won and lost next to it, and people, description, custom fields and activity are in the
+  right column. The "Details" toggle is gone, empty custom fields are not listed, and red is kept for overdue
+  tasks (#79).
+
 ### Fixed
 - New deals keep the stage chosen in the campaign action **Create Deal** or in the deal form. They always
   landed in the pipeline's first stage. A stage of another pipeline still falls back to the first one.

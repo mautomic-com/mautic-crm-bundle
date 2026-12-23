@@ -1,0 +1,26 @@
+{# The stages of the deal's pipeline: open ones as a progress bar, won and lost next to it.
+   Needs item (the deal), pipelineStages and canEdit. #}
+{% set openStages = pipelineStages|filter(stage => stage.type not in ['won', 'lost']) %}
+{% set closedStages = pipelineStages|filter(stage => stage.type in ['won', 'lost']) %}
+{% set currentId = item.stage ? item.stage.id : null %}
+{# Every stage before the current one is done; a won deal went through all of them, for a lost one we can't tell. #}
+{% set isDone = currentId is not null and item.stage.type != 'lost' %}
+<div class="crm-stages" id="deal-stages">
+    <ol class="crm-stages__open" aria-label="{{ 'mautomic_crm.deal.stage'|trans }}">
+        {% for stage in openStages %}
+            {% set isCurrent = stage.id == currentId %}
+            {% if isCurrent %}{% set isDone = false %}{% endif %}
+            <li>
+                {{ include('@MautomicCrm/Deal/_stage_step.html.twig', {'modifier': isCurrent ? 'current' : (isDone ? 'done' : 'next')}) }}
+            </li>
+        {% endfor %}
+    </ol>
+    {% if closedStages is not empty %}
+        <div class="crm-stages__closed">
+            {% for stage in closedStages %}
+                {% set isCurrent = stage.id == currentId %}
+                {{ include('@MautomicCrm/Deal/_stage_step.html.twig', {'modifier': isCurrent ? stage.type : 'closed'}) }}
+            {% endfor %}
+        </div>
+    {% endif %}
+</div>
