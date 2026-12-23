@@ -6,6 +6,9 @@ Versions follow the git tags, which Packagist reads as releases.
 ## [Unreleased] (planned as 1.0.9-beta)
 
 ### Added
+- **Today** and **Overdue**: two task queues that are always up to date with your open tasks, in your time zone. **Start**
+  takes you through them one by one. **Task Queues** has its own item in the CRM menu (#66).
+- **My tasks** widget for Mautic's main dashboard: overdue tasks, today's tasks and the next 7 days (#66).
 - Several people on a deal, each with a role: decision maker, champion, finance, user or other. One of them is the
   primary contact. The deal is on the contact page of each of these people, and the segment filters include all of
   them. Existing deals keep their contact, now as the primary one. In the API, `contact` is the primary contact (#60).
@@ -53,6 +56,7 @@ Versions follow the git tags, which Packagist reads as releases.
   tasks (#79).
 
 ### Fixed
+- Focus mode asks for permission to view tasks, and **Done** and **Skip** for permission to edit them. It checked neither.
 - **Add Stage** in the pipeline settings could overwrite an existing stage, and with it the stage of its deals.
 - New deals keep the stage chosen in the campaign action **Create Deal** or in the deal form. They always
   landed in the pipeline's first stage. A stage of another pipeline still falls back to the first one.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MautomicCrmBundle\Entity;
 
+use Doctrine\ORM\QueryBuilder;
 use Mautic\CoreBundle\Entity\CommonRepository;
 
 /**
@@ -27,7 +28,7 @@ class TaskRepository extends CommonRepository
     }
 
     /**
-     * @param \Doctrine\ORM\QueryBuilder|\Doctrine\DBAL\Query\QueryBuilder $q
+     * @param QueryBuilder|\Doctrine\DBAL\Query\QueryBuilder $q
      *
      * @return array{string, array<mixed>}
      */
@@ -37,7 +38,7 @@ class TaskRepository extends CommonRepository
     }
 
     /**
-     * @param \Doctrine\ORM\QueryBuilder|\Doctrine\DBAL\Query\QueryBuilder $q
+     * @param QueryBuilder|\Doctrine\DBAL\Query\QueryBuilder $q
      *
      * @return array{string, array<mixed>}
      */
@@ -86,48 +87,50 @@ class TaskRepository extends CommonRepository
     }
 
     /**
+     * Open tasks assigned to the user and due in the period, the earliest first.
+     *
+     * @param \DateTime|null $from  included; null for no limit
+     * @param \DateTime      $until not included
+     *
      * @return Task[]
      */
-    public function findOverdueTasks(?int $ownerId = null): array
+    public function findOpenDue(int $ownerId, ?\DateTime $from, \DateTime $until, ?int $limit = null): array
     {
-        $qb = $this->createQueryBuilder('t')
-            ->where('t.dueDate < :now')
-            ->andWhere('t.status = :open')
-            ->setParameter('now', new \DateTime())
-            ->setParameter('open', 'open')
-            ->orderBy('t.dueDate', 'ASC');
-
-        if (null !== $ownerId) {
-            $qb->andWhere('t.owner = :ownerId')
-                ->setParameter('ownerId', $ownerId);
-        }
-
-        return $qb->getQuery()->getResult();
+        return $this->createOpenDueQuery($ownerId, $from, $until)
+            ->addSelect('d', 'c')
+            ->leftJoin('t.deal', 'd')
+            ->leftJoin('t.contact', 'c')
+            ->orderBy('t.dueDate', 'ASC')
+            ->addOrderBy('t.id', 'ASC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
     }
 
-    /**
-     * @return Task[]
-     */
-    public function findDueTodayTasks(?int $ownerId = null): array
+    public function countOpenDue(int $ownerId, ?\DateTime $from, \DateTime $until): int
     {
-        $start = new \DateTime('today');
-        $end   = new \DateTime('tomorrow');
+        return (int) $this->createOpenDueQuery($ownerId, $from, $until)
+            ->select('COUNT(t.id)')
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
 
+    private function createOpenDueQuery(int $ownerId, ?\DateTime $from, \DateTime $until): QueryBuilder
+    {
         $qb = $this->createQueryBuilder('t')
-            ->where('t.dueDate >= :start')
-            ->andWhere('t.dueDate < :end')
+            ->where('t.owner = :ownerId')
             ->andWhere('t.status = :open')
-            ->setParameter('start', $start)
-            ->setParameter('end', $end)
+            ->andWhere('t.dueDate < :until')
+            ->setParameter('ownerId', $ownerId)
             ->setParameter('open', 'open')
-            ->orderBy('t.dueDate', 'ASC');
+            ->setParameter('until', $until);
 
-        if (null !== $ownerId) {
-            $qb->andWhere('t.owner = :ownerId')
-                ->setParameter('ownerId', $ownerId);
+        if (null !== $from) {
+            $qb->andWhere('t.dueDate >= :from')
+                ->setParameter('from', $from);
         }
 
-        return $qb->getQuery()->getResult();
+        return $qb;
     }
 
     /**

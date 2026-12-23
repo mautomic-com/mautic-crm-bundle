@@ -29,6 +29,22 @@ final class RecordVisibility
         );
     }
 
+    public function canEdit(string $group): bool
+    {
+        return (bool) $this->security->isGranted(
+            ["mautomic_crm:{$group}:editown", "mautomic_crm:{$group}:editother"],
+            'MATCH_ONE'
+        );
+    }
+
+    /**
+     * Whether the user may open the page of this record.
+     */
+    public function canOpen(string $group, ?int $createdBy): bool
+    {
+        return $this->security->hasEntityAccess("mautomic_crm:{$group}:viewown", "mautomic_crm:{$group}:viewother", (int) $createdBy);
+    }
+
     public function canCreate(string $group): bool
     {
         return (bool) $this->security->isGranted("mautomic_crm:{$group}:create");
