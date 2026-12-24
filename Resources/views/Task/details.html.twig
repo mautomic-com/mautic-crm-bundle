@@ -49,6 +49,7 @@
                   <td><span class="fw-b">{{ 'mautomic_crm.task.reminder_date'|trans }}</span></td>
                   <td>
                       {% if item.reminderDate %}
+                          {% if item.hasRelativeReminder %}{{ ('mautomic_crm.task.reminder.' ~ item.reminderType)|trans }} &middot; {% endif %}
                           {{ item.reminderDate|date('Y-m-d H:i') }}
                           {% if item.reminderSent %}
                               <span class="label label-success">{{ 'mautomic_crm.task.reminder_sent'|trans }}</span>

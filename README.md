@@ -104,6 +104,25 @@ where you are in **Assigned To**, and days follow the time zone in your Mautic a
 To see your tasks when you open Mautic, add the **My tasks** widget to the main dashboard: **Add widget**, then **CRM Widgets >
 My tasks**.
 
+## Snooze and Reminders
+
+**Snooze** in focus mode moves the due date of a task: in 1 hour, tomorrow at 9:00, next Monday at 9:00, or a date you choose.
+The task leaves the queue and comes back at that time.
+
+**Reminder** on a task can be **When due**, **1 hour before**, **1 day before** or a date you pick. The first three follow the due
+date when it changes. If the time has already passed when you set the reminder, it comes when the task is due.
+
+The person in **Assigned To** gets a notification in Mautic. To get an email too, tick **Also send me an email with each task
+reminder** in **CRM > Task Queues**. It is a personal setting, and it is off at first.
+
+A cron job sends the reminders. A reminder is as punctual as the job is frequent, so run it every 5 minutes or more often:
+
+```
+*/5 * * * * php /path/to/mautic/bin/console mautomic:tasks:send-reminders
+```
+
+The links in emails use **Site URL** from Mautic's configuration.
+
 ## Campaign Integration: Start a Campaign from a Stage
 
 In the pipeline settings, choose **Add to campaign** for a stage. When a deal reaches that stage, its primary contact is

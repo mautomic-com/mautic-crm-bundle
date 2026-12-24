@@ -1,0 +1,10 @@
+{# Email to the person the task is assigned to. Needs task, due, link, settingsLink and locale. #}
+<div style="font-family: Arial, sans-serif; font-size: 15px; line-height: 1.5; color: #222; max-width: 560px;">
+    <h2 style="font-size: 20px; margin: 0 0 8px;">{{ task.title }}</h2>
+    <p style="margin: 0 0 16px;">{{ due }}</p>
+    {% if task.description %}<p style="margin: 0 0 16px;">{{ task.description|nl2br }}</p>{% endif %}
+    {% if task.deal %}<p style="margin: 0;">{{ 'mautomic_crm.task.deal'|trans({}, 'messages', locale) }}: {{ task.deal.name }}</p>{% endif %}
+    {% if task.contact %}<p style="margin: 0;">{{ 'mautomic_crm.task.contact'|trans({}, 'messages', locale) }}: {{ task.contact.name ?: task.contact.email }}</p>{% endif %}
+    <p style="margin: 24px 0;"><a href="{{ link }}" style="background: #4e5e9e; color: #fff; padding: 10px 18px; border-radius: 4px; text-decoration: none;">{{ 'mautomic_crm.task.reminder.open'|trans({}, 'messages', locale) }}</a></p>
+    <p style="font-size: 12px; color: #666;">{{ 'mautomic_crm.task.reminder.email.why'|trans({}, 'messages', locale) }} <a href="{{ settingsLink }}" style="color: #666;">{{ 'mautomic_crm.task_queues'|trans({}, 'messages', locale) }}</a>.</p>
+</div>

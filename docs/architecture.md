@@ -72,7 +72,7 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Audit log | Deal create/update entries | `EventListener/DealSubscriber.php` |
 | Task list | "Add to queue" batch button | `EventListener/TaskButtonSubscriber.php` |
 | Main dashboard | "My tasks" widget | `EventListener/DashboardSubscriber.php` |
-| Notifications | Task reminders, sent by `mautomic:tasks:send-reminders` (cron) | `Command/SendTaskRemindersCommand.php` |
+| Notifications and email | Task reminders, sent by `mautomic:tasks:send-reminders` (cron) | `Command/SendTaskRemindersCommand.php`, `Helper/TaskReminder.php` |
 | Plugin install and update | The list of lost reasons to start with | `EventListener/DefaultLostReasonsSubscriber.php` |
 | Own events | Pre/post save and delete for each entity, `DEAL_STAGE_CHANGED` with the `DealStageChange`, and `DEAL_STAGE_ENTERED`, also for a new deal | `MautomicCrmEvents.php` |
 
@@ -91,6 +91,11 @@ has been in it, so campaigns can't keep starting each other.
 Campaigns move deals with `DealModel::moveByCampaign()`. It records the campaign instead of the user in `DealStageChange`, and
 refuses a move that a campaign has already made since a person last moved the deal. That is what ends a circle of campaigns,
 also when cron runs them hours apart.
+
+`Task` works out `reminderDate` from `reminderType` whenever one of them or the due date changes, so forms, the API and campaigns
+follow the same rules. The cron job marks a reminder as sent before it sends it (`TaskRepository::claimReminder()`): with two jobs
+at the same time nobody gets it twice. Whether a user wants emails is one of Mautic's user preferences. A snoozed task has a
+later due date and `snoozedUntil`, which hides it from the queues also when both times are on the same day.
 
 Templates style themselves with Mautic's CSS custom properties (`--layer-01`, `--text-primary`, …) with fallbacks,
 so they follow whatever admin theme is active. The plugin ships no CSS for other plugins and expects none.

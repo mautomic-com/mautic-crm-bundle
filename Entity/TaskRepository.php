@@ -74,6 +74,10 @@ class TaskRepository extends CommonRepository
     public function findTasksNeedingReminder(\DateTimeInterface $now): array
     {
         return $this->createQueryBuilder('t')
+            ->addSelect('o', 'd', 'c')
+            ->leftJoin('t.owner', 'o')
+            ->leftJoin('t.deal', 'd')
+            ->leftJoin('t.contact', 'c')
             ->where('t.reminderDate IS NOT NULL')
             ->andWhere('t.reminderDate <= :now')
             ->andWhere('t.reminderSent = :notSent')
@@ -87,16 +91,36 @@ class TaskRepository extends CommonRepository
     }
 
     /**
+     * Marks the reminder as sent, before it is sent: two cron jobs at the same time must not send it twice.
+     *
+     * @return bool false when another process has done it
+     */
+    public function claimReminder(Task $task): bool
+    {
+        return 1 === $this->getEntityManager()->createQueryBuilder()
+            ->update(Task::class, 't')
+            ->set('t.reminderSent', ':sent')
+            ->where('t.id = :id')
+            ->andWhere('t.reminderSent = :notSent')
+            ->setParameter('sent', true)
+            ->setParameter('notSent', false)
+            ->setParameter('id', $task->getId())
+            ->getQuery()
+            ->execute();
+    }
+
+    /**
      * Open tasks assigned to the user and due in the period, the earliest first.
      *
-     * @param \DateTime|null $from  included; null for no limit
-     * @param \DateTime      $until not included
+     * @param \DateTime|null $from    included; null for no limit
+     * @param \DateTime      $until   not included
+     * @param \DateTime|null $awakeAt without tasks snoozed until later than this; null for all
      *
      * @return Task[]
      */
-    public function findOpenDue(int $ownerId, ?\DateTime $from, \DateTime $until, ?int $limit = null): array
+    public function findOpenDue(int $ownerId, ?\DateTime $from, \DateTime $until, ?int $limit = null, ?\DateTime $awakeAt = null): array
     {
-        return $this->createOpenDueQuery($ownerId, $from, $until)
+        return $this->createOpenDueQuery($ownerId, $from, $until, $awakeAt)
             ->addSelect('d', 'c')
             ->leftJoin('t.deal', 'd')
             ->leftJoin('t.contact', 'c')
@@ -107,15 +131,15 @@ class TaskRepository extends CommonRepository
             ->getResult();
     }
 
-    public function countOpenDue(int $ownerId, ?\DateTime $from, \DateTime $until): int
+    public function countOpenDue(int $ownerId, ?\DateTime $from, \DateTime $until, ?\DateTime $awakeAt = null): int
     {
-        return (int) $this->createOpenDueQuery($ownerId, $from, $until)
+        return (int) $this->createOpenDueQuery($ownerId, $from, $until, $awakeAt)
             ->select('COUNT(t.id)')
             ->getQuery()
             ->getSingleScalarResult();
     }
 
-    private function createOpenDueQuery(int $ownerId, ?\DateTime $from, \DateTime $until): QueryBuilder
+    private function createOpenDueQuery(int $ownerId, ?\DateTime $from, \DateTime $until, ?\DateTime $awakeAt): QueryBuilder
     {
         $qb = $this->createQueryBuilder('t')
             ->where('t.owner = :ownerId')
@@ -128,6 +152,11 @@ class TaskRepository extends CommonRepository
         if (null !== $from) {
             $qb->andWhere('t.dueDate >= :from')
                 ->setParameter('from', $from);
+        }
+
+        if (null !== $awakeAt) {
+            $qb->andWhere('t.snoozedUntil IS NULL OR t.snoozedUntil <= :awakeAt')
+                ->setParameter('awakeAt', $awakeAt);
         }
 
         return $qb;

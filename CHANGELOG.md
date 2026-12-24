@@ -3,9 +3,15 @@
 All notable changes to this plugin are documented here.
 Versions follow the git tags, which Packagist reads as releases.
 
-## [Unreleased] (planned as 1.0.9-beta)
+## [Unreleased] (planned as 1.0.10-beta)
 
 ### Added
+- **Snooze** in focus mode: in 1 hour, tomorrow at 9:00, next Monday at 9:00 or a chosen date. The due date moves and the
+  task leaves the queue until then (#67).
+- Task reminders **when due**, **1 hour before** or **1 day before**. They move with the due date. A date chosen by hand
+  still works, and it stays when the due date moves (#67).
+- Task reminders by email, with a link to the task. Everyone turns them on for themselves in **Task Queues**; they are off
+  at first (#67).
 - **Today** and **Overdue**: two task queues that are always up to date with your open tasks, in your time zone. **Start**
   takes you through them one by one. **Task Queues** has its own item in the CRM menu (#66).
 - **My tasks** widget for Mautic's main dashboard: overdue tasks, today's tasks and the next 7 days (#66).
@@ -56,6 +62,9 @@ Versions follow the git tags, which Packagist reads as releases.
   tasks (#79).
 
 ### Fixed
+- `mautomic:tasks:send-reminders` sends each reminder once. It sent the same notification again on every run.
+- A reminder moved to a new date after it was sent comes again, and so does the reminder of a copied task.
+- The due date in a reminder is in the time zone of the person who gets it.
 - Focus mode asks for permission to view tasks, and **Done** and **Skip** for permission to edit them. It checked neither.
 - **Add Stage** in the pipeline settings could overwrite an existing stage, and with it the stage of its deals.
 - New deals keep the stage chosen in the campaign action **Create Deal** or in the deal form. They always

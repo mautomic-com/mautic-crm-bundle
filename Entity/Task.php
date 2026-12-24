@@ -15,6 +15,15 @@ use Symfony\Component\Validator\Mapping\ClassMetadata;
 
 class Task extends FormEntity
 {
+    public const REMINDER_CUSTOM = 'custom';
+
+    /** Reminders that follow the due date, with the time to the due date. */
+    public const REMINDER_OFFSETS = [
+        'due'         => '-0 minutes',
+        'hour_before' => '-1 hour',
+        'day_before'  => '-1 day',
+    ];
+
     private ?int $id = null;
 
     private ?string $title = null;
@@ -33,9 +42,15 @@ class Task extends FormEntity
 
     private ?User $owner = null;
 
+    /** A key of REMINDER_OFFSETS, REMINDER_CUSTOM, or null for no reminder. */
+    private ?string $reminderType = null;
+
     private ?\DateTimeInterface $reminderDate = null;
 
     private bool $reminderSent = false;
+
+    /** Until then the task is in no queue. */
+    private ?\DateTimeInterface $snoozedUntil = null;
 
     private ?\DateTimeInterface $completedAt = null;
 
@@ -49,6 +64,8 @@ class Task extends FormEntity
         $this->completedAt     = null;
         $this->completedBy     = null;
         $this->completedByUser = null;
+        $this->reminderSent    = false;
+        $this->snoozedUntil    = null;
 
         parent::__clone();
     }
@@ -78,6 +95,12 @@ class Task extends FormEntity
 
         $builder->addField('priority', 'string');
 
+        $builder->createField('reminderType', 'string')
+            ->columnName('reminder_type')
+            ->length(20)
+            ->nullable()
+            ->build();
+
         $builder->createField('reminderDate', 'datetime')
             ->columnName('reminder_date')
             ->nullable()
@@ -87,6 +110,7 @@ class Task extends FormEntity
             ->columnName('reminder_sent')
             ->build();
 
+        $builder->addNamedField('snoozedUntil', 'datetime', 'snoozed_until', true);
         $builder->addNamedField('completedAt', 'datetime', 'completed_at', true);
         $builder->addNamedField('completedBy', 'integer', 'completed_by', true);
         $builder->addNamedField('completedByUser', 'string', 'completed_by_user', true);
@@ -115,7 +139,7 @@ class Task extends FormEntity
     {
         $metadata->setGroupPrefix('task')
             ->addListProperties(['id', 'title', 'dueDate', 'status', 'priority'])
-            ->addProperties(['description', 'deal', 'contact', 'owner', 'reminderDate', 'reminderSent', 'completedAt', 'completedByUser'])
+            ->addProperties(['description', 'deal', 'contact', 'owner', 'reminderType', 'reminderDate', 'reminderSent', 'snoozedUntil', 'completedAt', 'completedByUser'])
             ->build();
     }
 
@@ -162,10 +186,33 @@ class Task extends FormEntity
 
     public function setDueDate(?\DateTimeInterface $dueDate): self
     {
+        if ($this->dueDate == $dueDate) {
+            return $this;
+        }
+
         $this->isChanged('dueDate', $dueDate);
-        $this->dueDate = $dueDate;
+        $this->dueDate      = $dueDate;
+        $this->snoozedUntil = null;
+        $this->moveReminder();
 
         return $this;
+    }
+
+    /**
+     * Moves the due date and hides the task from the queues until then.
+     */
+    public function snooze(\DateTime $until): self
+    {
+        $this->setDueDate($until);
+        $this->isChanged('snoozedUntil', $until);
+        $this->snoozedUntil = $until;
+
+        return $this;
+    }
+
+    public function getSnoozedUntil(): ?\DateTimeInterface
+    {
+        return $this->snoozedUntil;
     }
 
     public function getStatus(): string
@@ -278,12 +325,85 @@ class Task extends FormEntity
         return $this->reminderDate;
     }
 
+    /**
+     * Sets a date chosen by hand, which stays when the due date moves.
+     */
     public function setReminderDate(?\DateTimeInterface $reminderDate): self
     {
-        $this->isChanged('reminderDate', $reminderDate);
-        $this->reminderDate = $reminderDate;
+        $type = null === $reminderDate ? null : self::REMINDER_CUSTOM;
+        $this->isChanged('reminderType', $type);
+        $this->reminderType = $type;
+        $this->changeReminderDate($reminderDate);
 
         return $this;
+    }
+
+    public function getReminderType(): ?string
+    {
+        return $this->reminderType;
+    }
+
+    /**
+     * @param string|null $reminderType a key of REMINDER_OFFSETS, REMINDER_CUSTOM (then set the date too), or null for no reminder
+     */
+    public function setReminderType(?string $reminderType): self
+    {
+        if ($this->reminderType === $reminderType) {
+            return $this;
+        }
+
+        $this->isChanged('reminderType', $reminderType);
+        $this->reminderType = $reminderType;
+
+        if (null === $reminderType) {
+            $this->changeReminderDate(null);
+        } else {
+            $this->moveReminder();
+        }
+
+        return $this;
+    }
+
+    /**
+     * Whether the reminder follows the due date.
+     */
+    public function hasRelativeReminder(): bool
+    {
+        return isset(self::REMINDER_OFFSETS[(string) $this->reminderType]);
+    }
+
+    private function moveReminder(): void
+    {
+        if (!$this->hasRelativeReminder()) {
+            return;
+        }
+
+        if (null === $this->dueDate) {
+            $this->changeReminderDate(null);
+
+            return;
+        }
+
+        $now      = new \DateTime();
+        $reminder = \DateTime::createFromInterface($this->dueDate)->modify(self::REMINDER_OFFSETS[$this->reminderType]);
+
+        // "1 day before" for a task due in an hour: too late for that, so remind when it is due
+        if ($reminder < $now && $this->dueDate > $now) {
+            $reminder = \DateTime::createFromInterface($this->dueDate);
+        }
+
+        $this->changeReminderDate($reminder);
+    }
+
+    private function changeReminderDate(?\DateTimeInterface $reminderDate): void
+    {
+        if ($this->reminderDate == $reminderDate) {
+            return;
+        }
+
+        $this->isChanged('reminderDate', $reminderDate);
+        $this->reminderDate = $reminderDate;
+        $this->setReminderSent(false);
     }
 
     public function isReminderSent(): bool

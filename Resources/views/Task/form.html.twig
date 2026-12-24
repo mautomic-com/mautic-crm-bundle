@@ -28,7 +28,10 @@
                 <div class="col-md-3">{{ form_row(form.dueDate) }}</div>
                 <div class="col-md-3">{{ form_row(form.priority) }}</div>
                 <div class="col-md-3">{{ form_row(form.status) }}</div>
-                <div class="col-md-3">{{ form_row(form.reminderDate) }}</div>
+                <div class="col-md-3">{{ form_row(form.reminderType, {'attr': form.reminderType.vars.attr|merge({'onchange': "document.getElementById('task-reminder-date').classList.toggle('hide', this.value !== 'custom');"})}) }}</div>
+            </div>
+            <div class="row{{ form.reminderType.vars.value == 'custom' ? '' : ' hide' }}" id="task-reminder-date">
+                <div class="col-md-3 col-md-offset-9">{{ form_row(form.reminderDate) }}</div>
             </div>
         </div>
         <div class="col-md-3 height-auto">

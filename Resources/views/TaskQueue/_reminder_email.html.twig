@@ -1,0 +1,10 @@
+{# Emails with reminders, for the current user and all of their tasks. Needs wantsEmail; queueId when shown in focus mode. #}
+<form method="post" class="reminder-email" action="{{ path('mautic_mautomic_crm_task_queue_action', {'objectAction': 'reminderEmail'}) }}">
+    <input type="hidden" name="queueId" value="{{ queueId|default('') }}">
+    <div class="checkbox mt-sm mb-0">
+        <label>
+            <input type="checkbox" name="wantsEmail" value="1" onchange="this.form.submit();"{{ wantsEmail ? ' checked' : '' }}>
+            {{ 'mautomic_crm.task.reminder.email'|trans }}
+        </label>
+    </div>
+</form>
