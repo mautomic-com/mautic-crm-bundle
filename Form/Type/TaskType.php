@@ -23,7 +23,11 @@ use Symfony\Component\Form\Extension\Core\Type\DateTimeType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormEvent;
+use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @extends AbstractType<Task>
@@ -32,6 +36,7 @@ class TaskType extends AbstractType
 {
     public function __construct(
         private EntityManagerInterface $entityManager,
+        private TranslatorInterface $translator,
     ) {
     }
 
@@ -108,13 +113,30 @@ class TaskType extends AbstractType
             ],
         ]);
 
+        $builder->add('reminderType', ChoiceType::class, [
+            'label'       => 'mautomic_crm.task.reminder_date',
+            'label_attr'  => ['class' => 'control-label'],
+            'attr'        => ['class' => 'form-control', 'tooltip' => 'mautomic_crm.task.reminder.help'],
+            'required'    => false,
+            'placeholder' => 'mautomic_crm.task.reminder.none',
+            'choices'     => self::getReminderChoices(),
+        ]);
+
+        // After reminderType, which says whether this date counts
         $builder->add('reminderDate', DateTimeType::class, [
-            'label'      => 'mautomic_crm.task.reminder_date',
+            'label'      => 'mautomic_crm.task.reminder.date',
             'label_attr' => ['class' => 'control-label'],
             'attr'       => ['class' => 'form-control'],
             'widget'     => 'single_text',
             'required'   => false,
+            'setter'     => static function (Task $task, ?\DateTime $date): void {
+                if (Task::REMINDER_CUSTOM === $task->getReminderType()) {
+                    $task->setReminderDate($date);
+                }
+            },
         ]);
+
+        $builder->addEventListener(FormEvents::POST_SUBMIT, $this->checkReminder(...));
 
         $builder->add(
             $builder->create(
@@ -136,6 +158,31 @@ class TaskType extends AbstractType
         }
 
         $builder->add('buttons', FormButtonsType::class);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function getReminderChoices(): array
+    {
+        $choices = [];
+        foreach ([...array_keys(Task::REMINDER_OFFSETS), Task::REMINDER_CUSTOM] as $type) {
+            $choices['mautomic_crm.task.reminder.'.$type] = $type;
+        }
+
+        return $choices;
+    }
+
+    private function checkReminder(FormEvent $event): void
+    {
+        $form = $event->getForm();
+        $type = $form->get('reminderType')->getData();
+
+        if (Task::REMINDER_CUSTOM === $type && null === $form->get('reminderDate')->getData()) {
+            $form->get('reminderDate')->addError(new FormError($this->translator->trans('mautomic_crm.task.reminder.date.required', [], 'validators')));
+        } elseif (isset(Task::REMINDER_OFFSETS[(string) $type]) && null === $form->get('dueDate')->getData()) {
+            $form->get('reminderType')->addError(new FormError($this->translator->trans('mautomic_crm.task.reminder.due_date.required', [], 'validators')));
+        }
     }
 
     public function configureOptions(OptionsResolver $resolver): void

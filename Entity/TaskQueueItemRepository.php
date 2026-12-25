@@ -45,18 +45,41 @@ class TaskQueueItemRepository extends CommonRepository
         return $qb->getQuery()->getResult();
     }
 
+    /**
+     * The next task to do, without those snoozed until later.
+     */
     public function getNextPendingItem(int $queueId): ?TaskQueueItem
     {
         return $this->createQueryBuilder('tqi')
             ->join('tqi.task', 't')
             ->where('tqi.queue = :queueId')
             ->andWhere('tqi.status = :status')
+            ->andWhere('t.snoozedUntil IS NULL OR t.snoozedUntil <= :now')
             ->setParameter('queueId', $queueId)
             ->setParameter('status', 'pending')
+            ->setParameter('now', new \DateTime())
             ->orderBy('tqi.itemOrder', 'ASC')
             ->setMaxResults(1)
             ->getQuery()
             ->getOneOrNullResult();
+    }
+
+    /**
+     * How many pending tasks are snoozed until later.
+     */
+    public function countSnoozed(int $queueId): int
+    {
+        return (int) $this->createQueryBuilder('tqi')
+            ->select('COUNT(tqi.id)')
+            ->join('tqi.task', 't')
+            ->where('tqi.queue = :queueId')
+            ->andWhere('tqi.status = :status')
+            ->andWhere('t.snoozedUntil > :now')
+            ->setParameter('queueId', $queueId)
+            ->setParameter('status', 'pending')
+            ->setParameter('now', new \DateTime())
+            ->getQuery()
+            ->getSingleScalarResult();
     }
 
     /**

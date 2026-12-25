@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Controller;
 
 use Mautic\CoreBundle\Controller\AbstractStandardFormController;
+use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
 use MauticPlugin\MautomicCrmBundle\Entity\TaskQueueItem;
+use MauticPlugin\MautomicCrmBundle\Form\Type\TaskType;
 use MauticPlugin\MautomicCrmBundle\Helper\MyTasks;
 use MauticPlugin\MautomicCrmBundle\Helper\RecordVisibility;
+use MauticPlugin\MautomicCrmBundle\Helper\TaskReminder;
 use MauticPlugin\MautomicCrmBundle\Model\TaskModel;
 use MauticPlugin\MautomicCrmBundle\Model\TaskQueueModel;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -19,6 +22,8 @@ use Symfony\Contracts\Service\Attribute\Required;
 
 class TaskQueueController extends AbstractStandardFormController
 {
+    private const NO_PROGRESS = ['completed' => [], 'skipped' => [], 'snoozed' => []];
+
     private TaskQueueModel $taskQueueModel;
 
     private TaskModel $taskModel;
@@ -27,17 +32,21 @@ class TaskQueueController extends AbstractStandardFormController
 
     private RecordVisibility $visibility;
 
+    private TaskReminder $taskReminder;
+
     #[Required]
     public function autowireTaskQueueController(
         TaskQueueModel $taskQueueModel,
         TaskModel $taskModel,
         MyTasks $myTasks,
         RecordVisibility $visibility,
+        TaskReminder $taskReminder,
     ): void {
         $this->taskQueueModel = $taskQueueModel;
         $this->taskModel = $taskModel;
         $this->myTasks = $myTasks;
         $this->visibility = $visibility;
+        $this->taskReminder = $taskReminder;
     }
 
     /**
@@ -49,7 +58,8 @@ class TaskQueueController extends AbstractStandardFormController
     protected function getViewArguments(array $args, $action): array
     {
         if ('index' === $action) {
-            $args['viewParameters']['myTasks'] = $this->myTasks->count();
+            $args['viewParameters']['myTasks']    = $this->myTasks->count();
+            $args['viewParameters']['wantsEmail'] = $this->taskReminder->wantsEmail($this->getCurrentUser());
         }
 
         return $args;
@@ -136,17 +146,18 @@ class TaskQueueController extends AbstractStandardFormController
         $itemRepo    = $this->taskQueueModel->getItemRepository();
         $currentItem = $itemRepo->getNextPendingItem((int) $queue->getId());
         $stats       = $itemRepo->getQueueStats((int) $queue->getId());
+        $snoozed     = $itemRepo->countSnoozed((int) $queue->getId());
 
         return $this->showFocus((int) $queue->getId(), [
             'queueName' => $queue->getName(),
             'itemId'    => $currentItem?->getId(),
             'task'      => $currentItem?->getTask(),
-            'stats'     => $stats,
+            'stats'     => ['snoozed' => $snoozed, 'pending' => $stats['pending'] - $snoozed] + $stats,
         ]);
     }
 
     /**
-     * Save "Done" or "Skip" from the focus card, then show the next task.
+     * Save what was chosen on the focus card, then show the next task, or the same one after a change of its reminder.
      */
     public function focusUpdateAction(Request $request, int|string $objectId): Response
     {
@@ -180,9 +191,29 @@ class TaskQueueController extends AbstractStandardFormController
             }
         } elseif ('skipped' === $action) {
             $this->taskQueueModel->updateItemStatus($item, 'skipped');
+        } elseif (null !== $item->getTask()) {
+            $this->snoozeOrRemind($request, $item->getTask());
         }
 
         return $this->redirectToFocus((int) $queue->getId());
+    }
+
+    /**
+     * Turns emails with reminders on or off for the current user.
+     */
+    public function reminderEmailAction(Request $request): Response
+    {
+        if (!$this->visibility->canView('tasks')) {
+            $this->throwAccessDenied();
+        }
+
+        if ($request->isMethod(Request::METHOD_POST)) {
+            $this->taskReminder->setWantsEmail($this->getCurrentUser(), $request->request->getBoolean('wantsEmail'));
+        }
+
+        $queueId = (string) $request->request->get('queueId', '');
+
+        return '' === $queueId ? $this->redirectToRoute($this->getIndexRoute()) : $this->redirectToFocus($queueId);
     }
 
     public function addTasksAction(Request $request, int|string $objectId): JsonResponse
@@ -224,7 +255,7 @@ class TaskQueueController extends AbstractStandardFormController
     private function focusMyQueue(Request $request, string $name): Response
     {
         if ($request->query->getBoolean('start')) {
-            $this->saveProgress($request, $name, ['completed' => [], 'skipped' => []]);
+            $this->saveProgress($request, $name, self::NO_PROGRESS);
 
             // Without "start" in the address, so that reloading the page doesn't start again
             return $this->redirectToFocus($name);
@@ -236,15 +267,18 @@ class TaskQueueController extends AbstractStandardFormController
 
         $completed = \count($progress['completed']);
         $skipped   = \count($tasks) - \count($pending);
+        // Without those that have already come back
+        $snoozed   = \count(array_diff($progress['snoozed'], array_map(static fn (Task $task): ?int => $task->getId(), $tasks)));
 
         return $this->showFocus($name, [
             'queueName' => $this->translator->trans('mautomic_crm.my_tasks.'.$name),
             'itemId'    => ($pending[0] ?? null)?->getId(),
             'task'      => $pending[0] ?? null,
             'stats'     => [
-                'total'     => $completed + \count($tasks),
+                'total'     => $completed + $snoozed + \count($tasks),
                 'completed' => $completed,
                 'skipped'   => $skipped,
+                'snoozed'   => $snoozed,
                 'pending'   => \count($pending),
             ],
         ]);
@@ -270,6 +304,9 @@ class TaskQueueController extends AbstractStandardFormController
             } elseif ('skipped' === $action) {
                 $progress['skipped'][] = $taskId;
                 $this->saveProgress($request, $name, $progress);
+            } elseif ($this->snoozeOrRemind($request, $task)) {
+                $progress['snoozed'] = array_unique([...$progress['snoozed'], $taskId]);
+                $this->saveProgress($request, $name, $progress);
             }
         }
 
@@ -279,19 +316,76 @@ class TaskQueueController extends AbstractStandardFormController
     /**
      * What the user has done in one of their own queues since they started it. "Skip" doesn't change the task itself.
      *
-     * @return array{completed: int[], skipped: int[]}
+     * @return array{completed: int[], skipped: int[], snoozed: int[]}
      */
     private function getProgress(Request $request, string $name): array
     {
-        return $request->getSession()->get('mautic.mautomic_crm_task_queue.my.'.$name, ['completed' => [], 'skipped' => []]);
+        return $request->getSession()->get('mautic.mautomic_crm_task_queue.my.'.$name, []) + self::NO_PROGRESS;
     }
 
     /**
-     * @param array{completed: int[], skipped: int[]} $progress
+     * @param array{completed: int[], skipped: int[], snoozed: int[]} $progress
      */
     private function saveProgress(Request $request, string $name, array $progress): void
     {
         $request->getSession()->set('mautic.mautomic_crm_task_queue.my.'.$name, $progress);
+    }
+
+    /**
+     * @return bool whether the task was snoozed
+     */
+    private function snoozeOrRemind(Request $request, Task $task): bool
+    {
+        if ('reminder' === $request->request->get('action')) {
+            $this->saveReminder($request, $task);
+        }
+
+        $choice = (string) $request->request->get('snooze', '');
+        if ('' === $choice) {
+            return false;
+        }
+
+        $until  = $this->myTasks->getSnoozeTimes()[$choice] ?? $this->myTasks->parseDate((string) $request->request->get('snoozeDate', ''));
+
+        if (null === $until || $until <= new \DateTime()) {
+            $this->addFlashMessage('mautomic_crm.task.snooze.invalid', [], 'error');
+
+            return false;
+        }
+
+        $task->snooze($until);
+        $this->taskModel->saveEntity($task);
+        $this->addFlashMessage('mautomic_crm.task.snooze.done', ['%date%' => $until->format('Y-m-d H:i')]);
+
+        return true;
+    }
+
+    private function saveReminder(Request $request, Task $task): void
+    {
+        $type = (string) $request->request->get('reminderType', '');
+
+        if (Task::REMINDER_CUSTOM === $type) {
+            $date = $this->myTasks->parseDate((string) $request->request->get('reminderDate', ''));
+            if (null === $date) {
+                $this->addFlashMessage('mautomic_crm.task.reminder.invalid', [], 'error');
+
+                return;
+            }
+            $task->setReminderDate($date);
+        } else {
+            $task->setReminderType(isset(Task::REMINDER_OFFSETS[$type]) ? $type : null);
+        }
+
+        $this->taskModel->saveEntity($task);
+        $this->addFlashMessage('mautomic_crm.task.reminder.saved');
+    }
+
+    private function getCurrentUser(): User
+    {
+        $user = $this->user;
+        \assert($user instanceof User);
+
+        return $user;
     }
 
     private function complete(Task $task): void
@@ -307,7 +401,14 @@ class TaskQueueController extends AbstractStandardFormController
     private function showFocus(int|string $queueId, array $parameters): Response
     {
         return $this->delegateView([
-            'viewParameters'  => ['queueId' => $queueId, 'canEdit' => $this->visibility->canEdit('tasks')] + $parameters,
+            'viewParameters'  => [
+                'queueId'         => $queueId,
+                'canEdit'         => $this->visibility->canEdit('tasks'),
+                'snoozeTimes'     => $this->myTasks->getSnoozeTimes(),
+                'reminderChoices' => TaskType::getReminderChoices(),
+                'isMine'          => ($parameters['task'] ?? null)?->getOwner()?->getId() === $this->getCurrentUser()->getId(),
+                'wantsEmail'      => $this->taskReminder->wantsEmail($this->getCurrentUser()),
+            ] + $parameters,
             'contentTemplate' => '@MautomicCrm/TaskQueue/focus.html.twig',
             'passthroughVars' => [
                 'mauticContent' => 'mautomic_crm_task_queue',

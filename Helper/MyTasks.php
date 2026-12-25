@@ -44,7 +44,7 @@ final class MyTasks
     {
         [$from, $until] = $this->getPeriod($name);
 
-        return $this->taskRepository->findOpenDue($this->getUserId(), $from, $until, $limit);
+        return $this->taskRepository->findOpenDue($this->getUserId(), $from, $until, $limit, $this->getAwakeAt($name));
     }
 
     /**
@@ -55,7 +55,7 @@ final class MyTasks
         $counts = [self::OVERDUE => 0, self::TODAY => 0, self::UPCOMING => 0];
         foreach (array_keys($counts) as $name) {
             [$from, $until] = $this->getPeriod($name);
-            $counts[$name]  = $this->taskRepository->countOpenDue($this->getUserId(), $from, $until);
+            $counts[$name]  = $this->taskRepository->countOpenDue($this->getUserId(), $from, $until, $this->getAwakeAt($name));
         }
 
         return $counts;
@@ -67,9 +67,36 @@ final class MyTasks
     public function getDay(int $daysFromToday = 0): \DateTime
     {
         // Not DateTimeImmutable: Mautic converts only DateTime to UTC for the database
-        $timezone = $this->userHelper->getUser()?->getTimezone() ?: date_default_timezone_get();
+        return (new \DateTime('today', $this->getTimezone()))->modify("+{$daysFromToday} days");
+    }
 
-        return (new \DateTime('today', new \DateTimeZone($timezone)))->modify("+{$daysFromToday} days");
+    /**
+     * When a snoozed task can come back.
+     *
+     * @return array{hour: \DateTime, tomorrow: \DateTime, week: \DateTime}
+     */
+    public function getSnoozeTimes(): array
+    {
+        $now = new \DateTime('now', $this->getTimezone());
+
+        return [
+            'hour'     => $now->setTime((int) $now->format('H'), (int) $now->format('i'))->modify('+1 hour'),
+            'tomorrow' => $this->getDay(1)->setTime(9, 0),
+            'week'     => $this->getDay()->modify('monday next week')->setTime(9, 0),
+        ];
+    }
+
+    /**
+     * A date typed in by the user, in that user's time zone; null when it isn't a date.
+     */
+    public function parseDate(string $date): ?\DateTime
+    {
+        return \DateTime::createFromFormat('!Y-m-d\TH:i', $date, $this->getTimezone()) ?: null;
+    }
+
+    public function getTimezone(): \DateTimeZone
+    {
+        return new \DateTimeZone($this->userHelper->getUser()?->getTimezone() ?: date_default_timezone_get());
     }
 
     /**
@@ -83,6 +110,14 @@ final class MyTasks
             self::UPCOMING => [$this->getDay(1), $this->getDay(8)],
             default        => throw new \InvalidArgumentException("Unknown task queue: {$name}"),
         };
+    }
+
+    /**
+     * A snoozed task leaves the queues; among the tasks of the next days it is where it should be.
+     */
+    private function getAwakeAt(string $name): ?\DateTime
+    {
+        return self::isQueue($name) ? new \DateTime() : null;
     }
 
     private function getUserId(): int

@@ -83,6 +83,12 @@ class TaskApiController extends CommonApiController
 
         unset($parameters['owner']);
 
+        // A client can send only reminderDate, as before there were types
+        $sent = $this->entityRequestParameters;
+        if (\array_key_exists('reminderDate', $sent) && !\array_key_exists('reminderType', $sent)) {
+            $parameters['reminderType'] = empty($sent['reminderDate']) ? '' : Task::REMINDER_CUSTOM;
+        }
+
         return $parameters;
     }
 

@@ -7,17 +7,18 @@
 {% block content %}
 <div class="pa-md">
     {# Progress bar #}
-    {% set progressPercent = stats.total > 0 ? ((stats.completed + stats.skipped) / stats.total * 100)|round : 0 %}
+    {% set progressPercent = stats.total > 0 ? ((stats.completed + stats.skipped + stats.snoozed) / stats.total * 100)|round : 0 %}
     <div class="mb-lg">
         <div class="progress" style="height: 24px;">
             <div class="progress-bar progress-bar-success" role="progressbar" style="width: {{ progressPercent }}%; min-width: 2em;" id="focusProgressBar">
-                {{ stats.completed + stats.skipped }}/{{ stats.total }}
+                {{ stats.completed + stats.skipped + stats.snoozed }}/{{ stats.total }}
             </div>
         </div>
         <div class="text-center text-muted mt-xs">
             <small>
                 {{ 'mautomic_crm.task_queue.focus.completed'|trans({'%count%': stats.completed}) }} &middot;
                 {{ 'mautomic_crm.task_queue.focus.skipped'|trans({'%count%': stats.skipped}) }} &middot;
+                {% if stats.snoozed %}{{ 'mautomic_crm.task_queue.focus.snoozed'|trans({'%count%': stats.snoozed}) }} &middot;{% endif %}
                 {{ 'mautomic_crm.task_queue.focus.pending'|trans({'%count%': stats.pending}) }}
             </small>
         </div>
@@ -76,16 +77,58 @@
                 </div>
             </div>
             {% if canEdit %}
-            <div class="panel-footer text-center">
-                <form method="post" action="{{ path('mautic_mautomic_crm_task_queue_action', {'objectAction': 'focusUpdate', 'objectId': queueId}) }}">
+            <div class="panel-footer">
+                <form class="text-center" method="post" action="{{ path('mautic_mautomic_crm_task_queue_action', {'objectAction': 'focusUpdate', 'objectId': queueId}) }}">
                     <input type="hidden" name="itemId" value="{{ itemId }}">
                     <button type="submit" name="action" value="completed" class="btn btn-success btn-lg mr-sm">
                         <i class="ri-check-line"></i> {{ 'mautomic_crm.task_queue.focus.done'|trans }}
                     </button>
-                    <button type="submit" name="action" value="skipped" class="btn btn-warning btn-lg">
+                    <button type="submit" name="action" value="skipped" class="btn btn-warning btn-lg mr-sm">
                         <i class="ri-skip-forward-line"></i> {{ 'mautomic_crm.task_queue.focus.skip'|trans }}
                     </button>
+                    <span class="btn-group" id="snooze">
+                        <button type="button" class="btn btn-default btn-lg btn-nospin dropdown-toggle" data-toggle="dropdown" data-bs-display="static" aria-haspopup="true" aria-expanded="false">
+                            <i class="ri-time-line"></i> {{ 'mautomic_crm.task_queue.focus.snooze'|trans }} <span class="caret"></span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-right" style="top: 100%; right: 0; left: auto; margin-top: 4px;">
+                            {% for choice, time in snoozeTimes %}
+                                <li>
+                                    <button type="submit" name="snooze" value="{{ choice }}" class="btn btn-ghost btn-block" style="justify-content: flex-start;">
+                                        {{ ('mautomic_crm.task.snooze.' ~ choice)|trans }} <small class="text-muted">{{ time|date('Y-m-d H:i', false) }}</small>
+                                    </button>
+                                </li>
+                            {% endfor %}
+                            <li>
+                                <button type="button" class="btn btn-ghost btn-block btn-nospin" style="justify-content: flex-start;" onclick="document.getElementById('snooze-date').classList.remove('hide'); document.querySelector('#snooze-date input').focus();">
+                                    {{ 'mautomic_crm.task.snooze.custom'|trans }}
+                                </button>
+                            </li>
+                        </ul>
+                    </span>
                 </form>
+                <form method="post" id="snooze-date" class="form-inline text-center mt-md hide" action="{{ path('mautic_mautomic_crm_task_queue_action', {'objectAction': 'focusUpdate', 'objectId': queueId}) }}">
+                    <input type="hidden" name="itemId" value="{{ itemId }}">
+                    <input type="datetime-local" name="snoozeDate" class="form-control" required aria-label="{{ 'mautomic_crm.task.snooze.date'|trans }}">
+                    <button type="submit" name="snooze" value="custom" class="btn btn-default">{{ 'mautomic_crm.task_queue.focus.snooze'|trans }}</button>
+                </form>
+            </div>
+            <div class="panel-body">
+                <form method="post" id="focus-reminder" class="form-inline" action="{{ path('mautic_mautomic_crm_task_queue_action', {'objectAction': 'focusUpdate', 'objectId': queueId}) }}">
+                    <input type="hidden" name="itemId" value="{{ itemId }}">
+                    <input type="hidden" name="action" value="reminder">
+                    <label for="focus-reminder-type" class="mr-sm">{{ (isMine ? 'mautomic_crm.task.reminder.me' : 'mautomic_crm.task.reminder_date')|trans }}</label>
+                    <select id="focus-reminder-type" name="reminderType" class="form-control not-chosen" onchange="var custom = this.value === 'custom'; document.getElementById('focus-reminder-date').classList.toggle('hide', !custom); if (!custom) { this.form.submit(); }">
+                        <option value="">{{ 'mautomic_crm.task.reminder.none'|trans }}</option>
+                        {% for label, type in reminderChoices %}
+                            <option value="{{ type }}"{{ type == task.reminderType ? ' selected' : '' }}{{ type not in ['custom'] and not task.dueDate ? ' disabled' : '' }}>{{ label|trans }}</option>
+                        {% endfor %}
+                    </select>
+                    <span id="focus-reminder-date" class="{{ task.reminderType == 'custom' ? '' : 'hide' }}">
+                        <input type="datetime-local" name="reminderDate" class="form-control" value="{{ task.reminderDate ? task.reminderDate|date('Y-m-d\\TH:i') }}" aria-label="{{ 'mautomic_crm.task.reminder.date'|trans }}">
+                        <button type="submit" class="btn btn-default">{{ 'mautic.core.form.save'|trans }}</button>
+                    </span>
+                </form>
+                {% if isMine %}{{ include('@MautomicCrm/TaskQueue/_reminder_email.html.twig') }}{% endif %}
             </div>
             {% endif %}
         </div>
@@ -96,6 +139,7 @@
             <h3>{{ 'mautomic_crm.task_queue.focus.all_done'|trans }}</h3>
             <p class="text-muted">
                 {{ 'mautomic_crm.task_queue.focus.summary'|trans({'%completed%': stats.completed, '%skipped%': stats.skipped, '%total%': stats.total}) }}
+                {% if stats.snoozed %}{{ 'mautomic_crm.task_queue.focus.summary_snoozed'|trans({'%count%': stats.snoozed}) }}{% endif %}
             </p>
             <a class="btn btn-default mt-md" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_queue_action', {'objectAction': 'view', 'objectId': queueId}) }}">
                 {{ 'mautomic_crm.task_queue.back_to_queue'|trans }}

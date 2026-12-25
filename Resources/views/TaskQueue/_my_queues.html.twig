@@ -1,4 +1,4 @@
-{# The two queues that are always up to date. Needs myTasks: how many tasks each of them has. #}
+{# The two queues that are always up to date. Needs myTasks: how many tasks each of them has, and wantsEmail. #}
 <div class="row" id="my-task-queues">
     {% for name in ['today', 'overdue'] %}
         <div class="col-sm-6">
@@ -23,3 +23,4 @@
         </div>
     {% endfor %}
 </div>
+<div class="mb-md">{{ include('@MautomicCrm/TaskQueue/_reminder_email.html.twig') }}</div>
