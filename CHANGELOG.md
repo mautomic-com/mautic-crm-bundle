@@ -6,6 +6,12 @@ Versions follow the git tags, which Packagist reads as releases.
 ## [Unreleased] (planned as 1.0.11-beta)
 
 ### Added
+- **Import** on the deal list: a CSV file from HubSpot, Excel or another CRM. The columns of HubSpot are recognised, others
+  can be chosen. Before anything is saved, a preview shows how many deals are new, how many will be updated and which rows
+  have errors; stages and people that aren't in Mautic can be matched there. People are found by email address and companies
+  by name, or created. The ID from the other system is remembered, so importing a newer file updates the deals instead of
+  creating them again. A large file is imported in parts with a progress bar, also in the background with the command
+  `mautomic:import`, and the skipped rows can be downloaded with the reason (#71).
 - **Export** on the deal list: a CSV file with exactly the deals that are on the list, with the chosen columns: also custom
   fields, people, source and lost reason. It opens correctly in Excel, also where the decimal separator is a comma, and no
   value is run as a formula. Users need the new permission **Export of deals**; administrators have it (#70).

@@ -1,0 +1,76 @@
+{# Progress of an import, and what it did when it is done. Needs import, options and hasSkippedFile. #}
+{% extends '@MauticCore/Default/content.html.twig' %}
+
+{% block mauticContent %}mautomic_crm_import{% endblock %}
+
+{% block headerTitle %}{{ import.name }}{% endblock %}
+
+{% block content %}
+  {% set isDone = import.status == 'done' %}
+  {% set token = csrf_token(constant('MauticPlugin\\MautomicCrmBundle\\Controller\\ImportController::CSRF_TOKEN_ID')) %}
+  <div class="crm-import" id="import-result" data-status="{{ import.status }}">
+      {% if isDone %}
+          <dl class="crm-import__counts">
+              <div id="import-created"><dt>{{ 'mautomic_crm.import.created'|trans }}</dt><dd>{{ import.created|number_format }}</dd></div>
+              <div id="import-updated"><dt>{{ 'mautomic_crm.import.updated'|trans }}</dt><dd>{{ import.updated|number_format }}</dd></div>
+              <div id="import-left-out"><dt>{{ 'mautomic_crm.import.skipped'|trans }}</dt><dd{% if import.skipped %} class="is-error"{% endif %}>{{ import.skipped|number_format }}</dd></div>
+          </dl>
+          {% if import.skipped %}
+              <p>{{ (hasSkippedFile ? 'mautomic_crm.import.skipped.help' : 'mautomic_crm.import.skipped.gone')|trans }}</p>
+          {% endif %}
+          <div class="crm-import__actions">
+              {% if options.isHubSpot %}
+                  <a class="btn btn-primary" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_hubspot') }}">{{ 'mautomic_crm.import.next_step'|trans }}</a>
+              {% else %}
+                  <a class="btn btn-primary" data-toggle="ajax" href="{{ path(import.type == 'tasks' ? 'mautic_mautomic_crm_task_index' : 'mautic_mautomic_crm_deal_index') }}">{{ ('mautomic_crm.import.go_to.' ~ (import.type == 'tasks' ? 'tasks' : 'deals'))|trans }}</a>
+              {% endif %}
+              {% if hasSkippedFile %}
+                  <a class="btn btn-tertiary btn-nospin" id="import-skipped" href="{{ path('mautic_mautomic_crm_import_skipped', {'importId': import.id}) }}">{{ 'mautomic_crm.import.download_skipped'|trans({'%count%': import.skipped}) }}</a>
+              {% endif %}
+          </div>
+      {% else %}
+          <p id="import-progress-text" role="status">{{ 'mautomic_crm.import.progress'|trans({'%processed%': import.processed|number_format, '%total%': import.total|number_format}) }}</p>
+          <div class="crm-import__progress"><span id="import-progress" style="width: {{ (import.processed / import.total * 100)|round(1) }}%"></span></div>
+          <p class="crm-import__help">{{ 'mautomic_crm.import.progress.help'|trans }}</p>
+          <div class="alert alert-danger mt-md" id="import-problem" role="alert" hidden></div>
+          <script>
+              (function() {
+                  var box = document.getElementById('import-result');
+                  var problem = document.getElementById('import-problem');
+                  var failures = 0;
+                  function next() {
+                      // The person has gone to another page of Mautic
+                      if (!document.body.contains(box)) return;
+                      mQuery.ajax({
+                          url: {{ path('mautic_mautomic_crm_import_run', {'importId': import.id})|json_encode|raw }},
+                          type: 'POST',
+                          data: {_token: {{ token|json_encode|raw }}},
+                          dataType: 'json',
+                          global: false,
+                          headers: {'X-CSRF-Token': mauticAjaxCsrf}
+                      }).done(function(answer) {
+                          failures = 0;
+                          problem.hidden = true;
+                          document.getElementById('import-progress').style.width = (100 * answer.processed / answer.total) + '%';
+                          document.getElementById('import-progress-text').textContent = {{ 'mautomic_crm.import.progress'|trans|json_encode|raw }}
+                              .replace('%processed%', answer.processed.toLocaleString('en'))
+                              .replace('%total%', answer.total.toLocaleString('en'));
+                          if (answer.done) {
+                              window.location.reload();
+                          } else {
+                              window.setTimeout(next, 200);
+                          }
+                      }).fail(function(xhr) {
+                          var message = xhr.responseJSON && xhr.responseJSON.error;
+                          problem.textContent = message || {{ 'mautomic_crm.import.interrupted'|trans|json_encode|raw }};
+                          problem.hidden = false;
+                          if (!message && ++failures < 5) window.setTimeout(next, 3000);
+                      });
+                  }
+                  next();
+              })();
+          </script>
+      {% endif %}
+  </div>
+  {{ include('@MautomicCrm/Import/_style.html.twig') }}
+{% endblock %}

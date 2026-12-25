@@ -8,13 +8,23 @@ use Doctrine\DBAL\Schema\Schema;
 use Mautic\IntegrationsBundle\Migration\AbstractMigration;
 
 /**
- * Adds CRM settings, files of deals and the source of a deal.
+ * Adds CRM settings, files of deals, the source of a deal, and imports.
  *
  * MySQL can't roll back an ALTER TABLE, so every step is safe to run again after a failure in between.
  */
 class Version_1_0_11 extends AbstractMigration
 {
-    private bool $hasSource = false;
+    /** @var string[] columns that are already there, as table.column */
+    private array $columns = [];
+
+    private const NEW_COLUMNS = [
+        'mautomic_deals' => [
+            'source'      => 'VARCHAR(191) DEFAULT NULL',
+            'external_id' => 'VARCHAR(191) DEFAULT NULL, ADD INDEX %prefix%mautomic_deal_external (external_id)',
+        ],
+        'mautomic_tasks' => ['external_id' => 'VARCHAR(191) DEFAULT NULL, ADD INDEX %prefix%mautomic_task_external (external_id)'],
+        'mautomic_notes' => ['external_id' => 'VARCHAR(191) DEFAULT NULL, ADD INDEX %prefix%mautomic_note_external (external_id)'],
+    ];
 
     private const TABLE_OPTIONS = 'DEFAULT CHARACTER SET utf8mb4 COLLATE `utf8mb4_unicode_ci` ENGINE = InnoDB ROW_FORMAT = DYNAMIC';
 
@@ -25,7 +35,13 @@ class Version_1_0_11 extends AbstractMigration
             return false;
         }
 
-        $this->hasSource = $schema->getTable($deals)->hasColumn('source');
+        foreach (self::NEW_COLUMNS as $table => $columns) {
+            foreach (array_keys($columns) as $column) {
+                if ($schema->getTable($this->concatPrefix($table))->hasColumn($column)) {
+                    $this->columns[] = "{$table}.{$column}";
+                }
+            }
+        }
 
         return true;
     }
@@ -53,8 +69,34 @@ class Version_1_0_11 extends AbstractMigration
             {$this->foreignKey('mautomic_deal_files', 'deal_id', 'mautomic_deals', 'CASCADE')}
         ) ".self::TABLE_OPTIONS);
 
-        if (!$this->hasSource) {
-            $this->addSql("ALTER TABLE {$this->concatPrefix('mautomic_deals')} ADD source VARCHAR(191) DEFAULT NULL");
+        $this->addSql("CREATE TABLE IF NOT EXISTS {$this->concatPrefix('mautomic_imports')} (
+            id INT UNSIGNED AUTO_INCREMENT NOT NULL,
+            type VARCHAR(191) NOT NULL,
+            name VARCHAR(191) NOT NULL,
+            stored VARCHAR(191) NOT NULL,
+            status VARCHAR(191) NOT NULL,
+            options JSON NOT NULL,
+            total_rows INT NOT NULL,
+            last_row INT NOT NULL,
+            file_offset INT NOT NULL,
+            created_records INT NOT NULL,
+            updated_records INT NOT NULL,
+            skipped_rows INT NOT NULL,
+            locked_until DATETIME DEFAULT NULL,
+            finished_at DATETIME DEFAULT NULL,
+            added_at DATETIME NOT NULL,
+            added_by INT NOT NULL,
+            added_by_user VARCHAR(191) DEFAULT NULL,
+            INDEX {$this->concatPrefix('mautomic_import_status')} (status),
+            PRIMARY KEY (id)
+        ) ".self::TABLE_OPTIONS);
+
+        foreach (self::NEW_COLUMNS as $table => $columns) {
+            foreach ($columns as $column => $definition) {
+                if (!in_array("{$table}.{$column}", $this->columns, true)) {
+                    $this->addSql("ALTER TABLE {$this->concatPrefix($table)} ADD {$column} ".str_replace('%prefix%', $this->concatPrefix(''), $definition));
+                }
+            }
         }
     }
 

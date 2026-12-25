@@ -46,7 +46,7 @@ class DealExportTest extends MauticMysqlTestCase
         $rows = $this->export([], ['id', 'name', 'stage', 'amount', 'close_date', 'company', 'people', 'source', 'description', 'cf_discount', 'cf_region', 'wrong']);
 
         $this->assertSame([
-            ['Deal ID', 'Deal Name', 'Stage', 'Amount', 'Currency', 'Expected Close Date', 'Company', 'Primary contact', 'Primary contact email', 'Other people', 'Source', 'Description', 'Discount', 'Region'],
+            ['Mautic deal ID', 'Deal Name', 'Stage', 'Amount', 'Currency', 'Expected Close Date', 'Company', 'Primary contact', 'Primary contact email', 'Other people', 'Source', 'Description', 'Discount', 'Region'],
             [(string) $deal->getId(), "'=1+1", 'Proposal', '1200.5', 'EUR', '2027-01-31', 'Żółw, "Ślimak" & Co', 'Marta', 'marta@example.com', 'Tom <tom@example.com>', 'google / cpc', "Two\u{a0}options", '-5', "'-North"],
         ], $rows);
 

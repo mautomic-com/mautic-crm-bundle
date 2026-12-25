@@ -7,6 +7,7 @@ namespace MauticPlugin\MautomicCrmBundle\Entity;
 use Doctrine\ORM\QueryBuilder;
 use Mautic\CoreBundle\Entity\CommonRepository;
 use MauticPlugin\MautomicCrmBundle\Helper\DealFilters;
+use MauticPlugin\MautomicCrmBundle\Helper\ImportedRecordsTrait;
 use MauticPlugin\MautomicCrmBundle\Helper\OwnRecordsTrait;
 
 /**
@@ -14,6 +15,7 @@ use MauticPlugin\MautomicCrmBundle\Helper\OwnRecordsTrait;
  */
 class DealRepository extends CommonRepository
 {
+    use ImportedRecordsTrait;
     use OwnRecordsTrait;
 
     public function getTableAlias(): string

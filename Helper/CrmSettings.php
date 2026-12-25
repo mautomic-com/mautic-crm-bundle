@@ -16,9 +16,15 @@ final class CrmSettings implements ResetInterface
     public const FILE_TYPES    = 'file_types';
     public const FILE_MAX_SIZE = 'file_max_size';
 
+    /** What people chose in imports for names that aren't in Mautic: name in small letters => ID, 0 is nobody */
+    public const IMPORT_USERS  = 'import_users';
+    public const IMPORT_STAGES = 'import_stages';
+
     private const DEFAULTS = [
         self::FILE_TYPES    => ['pdf', 'doc', 'docx', 'odt', 'xls', 'xlsx', 'ods', 'csv', 'ppt', 'pptx', 'odp', 'txt', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'zip', 'eml', 'msg'],
         self::FILE_MAX_SIZE => 10,
+        self::IMPORT_USERS  => [],
+        self::IMPORT_STAGES => [],
     ];
 
     /** @var array<string, mixed>|null */
@@ -44,6 +50,22 @@ final class CrmSettings implements ResetInterface
     {
         $this->repository->saveValues(array_intersect_key($values, self::DEFAULTS));
         $this->values = null;
+    }
+
+    /**
+     * @return array<array-key, int>
+     */
+    public function getImportUsers(): array
+    {
+        return array_map(intval(...), (array) $this->all()[self::IMPORT_USERS]);
+    }
+
+    /**
+     * @return array<array-key, int>
+     */
+    public function getImportStages(): array
+    {
+        return array_map(intval(...), (array) $this->all()[self::IMPORT_STAGES]);
     }
 
     /**

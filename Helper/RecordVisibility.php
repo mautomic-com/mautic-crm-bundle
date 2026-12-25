@@ -61,11 +61,16 @@ final class RecordVisibility
 
     private function hasAccess(string $action, string $group, Deal|Note|Task|TaskQueue $record): bool
     {
-        return $this->security->hasEntityAccess(
-            "mautomic_crm:{$group}:{$action}own",
-            "mautomic_crm:{$group}:{$action}other",
-            (int) ($record instanceof Note ? $record->getCreatedBy() : $record->getPermissionUser())
-        );
+        return $this->isAllowed($action, $group, (int) ($record instanceof Note ? $record->getCreatedBy() : $record->getPermissionUser()));
+    }
+
+    /**
+     * @param string $action view, edit or delete
+     * @param int    $userId whose record it is, see getPermissionUser() of the entity
+     */
+    public function isAllowed(string $action, string $group, int $userId): bool
+    {
+        return $this->security->hasEntityAccess("mautomic_crm:{$group}:{$action}own", "mautomic_crm:{$group}:{$action}other", $userId);
     }
 
     public function canCreate(string $group): bool

@@ -61,9 +61,12 @@ class Task extends FormEntity
 
     private ?string $completedByUser = null;
 
+    private ?string $externalId = null;
+
     public function __clone()
     {
         $this->id              = null;
+        $this->externalId      = null;
         $this->completedAt     = null;
         $this->completedBy     = null;
         $this->completedByUser = null;
@@ -79,6 +82,7 @@ class Task extends FormEntity
 
         $builder->setTable('mautomic_tasks')
             ->setCustomRepositoryClass(TaskRepository::class)
+            ->addIndex(['external_id'], 'mautomic_task_external')
             ->addIndex(['status'], 'mautomic_task_status')
             ->addIndex(['due_date'], 'mautomic_task_due_date')
             ->addIndex(['owner_id'], 'mautomic_task_owner');
@@ -117,6 +121,7 @@ class Task extends FormEntity
         $builder->addNamedField('completedAt', 'datetime', 'completed_at', true);
         $builder->addNamedField('completedBy', 'integer', 'completed_by', true);
         $builder->addNamedField('completedByUser', 'string', 'completed_by_user', true);
+        $builder->addNamedField('externalId', 'string', 'external_id', true);
 
         $builder->createManyToOne('deal', Deal::class)
             ->addJoinColumn('deal_id', 'id', true, false, 'SET NULL')
@@ -149,6 +154,22 @@ class Task extends FormEntity
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    /**
+     * ID of this record in the system it was imported from.
+     */
+    public function getExternalId(): ?string
+    {
+        return $this->externalId;
+    }
+
+    public function setExternalId(?string $externalId): self
+    {
+        $this->isChanged('externalId', $externalId);
+        $this->externalId = $externalId;
+
+        return $this;
     }
 
     public function getTitle(): ?string
@@ -273,6 +294,17 @@ class Task extends FormEntity
         $this->completedByUser = null === $this->completedBy ? null : $user->getName();
 
         return $this;
+    }
+
+    /**
+     * For a task that was completed in another system.
+     */
+    public function completeAt(\DateTimeInterface $date, ?User $user): self
+    {
+        $this->setStatus('completed');
+        $this->completedAt = null;
+
+        return $this->updateCompletion($date, $user);
     }
 
     public function getPriority(): string

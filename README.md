@@ -17,6 +17,7 @@ HubSpot-style CRM plugin for [Mautic](https://mautic.org/) 7 — deals, pipeline
 - **Deals**: Track revenue opportunities linked to a company, a pipeline stage, and several contacts, each with a role, and why they were lost; the list has filters, also by custom fields, and saves them as views, private or shared with the team
 - **Timeline**: Notes, stage changes, and completed tasks of a deal in one list, with who and when
 - **Source**: Every new deal knows the campaign or the UTM tags it came from, and the dashboard shows which sources bring won deals
+- **Import**: Deals from a CSV file of HubSpot, Excel or another CRM, with a preview before anything is saved
 - **Export**: The deal list, a filtered one or a saved view, as a CSV file for Excel
 - **Files**: Quotes and contracts attached to a deal, visible only to people who may view it
 - **Tasks**: Action items with due dates, priorities, and user assignment
@@ -166,6 +167,30 @@ an update, as in a container without a volume there, choose another one in `conf
 
 ```php
 'mautomic_crm_files_dir' => '/srv/crm-files',
+```
+
+## Import of Deals
+
+**CRM > Deals > Import** takes a CSV file. Its first row has the names of the columns; the names HubSpot uses are recognised,
+and for others you choose what they are. Then you see a preview:
+
+- **New**, **To update** and **Errors**, with the reason for every row that can't be imported.
+- **Match stages** and **Match users**: for names that don't exist in Mautic. The choices are remembered for the next files.
+- **Update preview** after a change. Nothing is saved until you click **Import**.
+
+Good to know:
+
+- Map the ID of the deals ("Record ID" in HubSpot). With it, importing the file again updates the deals; without it, they
+  are created again. A file from **Export** has the "Mautomic deal ID", so you can change deals in Excel and import them back.
+- An empty cell never deletes a value.
+- People are matched by email address and companies by name. Missing ones are created if you may create contacts.
+- A won or lost deal is closed on "Closed on", or on its close date, not today. Campaigns don't start for imported deals.
+- Rows with errors are skipped and can be downloaded with the reason, corrected and imported.
+
+The import runs while its page is open. To finish imports whose page was closed, add a cron job:
+
+```bash
+*/5 * * * * php /path/to/mautic/bin/console mautomic:import
 ```
 
 ## Requirements

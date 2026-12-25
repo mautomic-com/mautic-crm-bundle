@@ -35,6 +35,8 @@ class Deal extends FormEntity
 
     private ?string $source = null;
 
+    private ?string $externalId = null;
+
     /**
      * When the deal is planned to close.
      */
@@ -81,8 +83,9 @@ class Deal extends FormEntity
 
     public function __clone()
     {
-        $this->id       = null;
-        $this->closedAt = null;
+        $this->id         = null;
+        $this->externalId = null;
+        $this->closedAt   = null;
 
         $people       = $this->people;
         $this->people = new ArrayCollection();
@@ -99,6 +102,7 @@ class Deal extends FormEntity
 
         $builder->setTable('mautomic_deals')
             ->setCustomRepositoryClass(DealRepository::class)
+            ->addIndex(['external_id'], 'mautomic_deal_external')
             ->addIndex(['name'], 'mautomic_deal_name')
             ->addIndex(['pipeline_id', 'stage_id'], 'mautomic_deal_pipeline_stage');
 
@@ -114,6 +118,7 @@ class Deal extends FormEntity
 
         $builder->addNullableField('currency', 'string');
         $builder->addNullableField('source', 'string');
+        $builder->addNamedField('externalId', 'string', 'external_id', true);
 
         $builder->createField('closeDate', 'date')
             ->columnName('close_date')
@@ -174,6 +179,7 @@ class Deal extends FormEntity
                 'description',
                 'currency',
                 'source',
+                'externalId',
                 'closeDate',
                 'closedAt',
                 'lostReason',
@@ -191,6 +197,22 @@ class Deal extends FormEntity
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    /**
+     * ID of this record in the system it was imported from.
+     */
+    public function getExternalId(): ?string
+    {
+        return $this->externalId;
+    }
+
+    public function setExternalId(?string $externalId): self
+    {
+        $this->isChanged('externalId', $externalId);
+        $this->externalId = $externalId;
+
+        return $this;
     }
 
     public function getName(): ?string

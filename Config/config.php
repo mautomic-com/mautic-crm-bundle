@@ -78,6 +78,34 @@ return [
                 'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\DealExportController::downloadAction',
                 'method'     => 'POST',
             ],
+            'mautic_mautomic_crm_import_file' => [
+                'path'         => '/mautomic/imports/file/{importId}',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\ImportController::viewAction',
+                'requirements' => ['importId' => '\d+'],
+            ],
+            'mautic_mautomic_crm_import_run' => [
+                'path'         => '/mautomic/imports/file/{importId}/run',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\ImportController::runAction',
+                'method'       => 'POST',
+                'requirements' => ['importId' => '\d+'],
+            ],
+            'mautic_mautomic_crm_import_skipped' => [
+                'path'         => '/mautomic/imports/file/{importId}/skipped',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\ImportController::skippedAction',
+                'method'       => 'GET',
+                'requirements' => ['importId' => '\d+'],
+            ],
+            'mautic_mautomic_crm_import_delete' => [
+                'path'         => '/mautomic/imports/file/{importId}/delete',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\ImportController::deleteAction',
+                'method'       => 'POST',
+                'requirements' => ['importId' => '\d+'],
+            ],
+            'mautic_mautomic_crm_import_index' => [
+                'path'         => '/mautomic/imports/{type}',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\ImportController::indexAction',
+                'requirements' => ['type' => 'deals|tasks|notes'],
+            ],
             'mautic_mautomic_crm_deal_view_save' => [
                 'path'       => '/mautomic/deals/views',
                 'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\DealViewController::saveAction',

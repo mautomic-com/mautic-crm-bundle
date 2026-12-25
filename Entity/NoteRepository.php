@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Entity;
 
 use Mautic\CoreBundle\Entity\CommonRepository;
+use MauticPlugin\MautomicCrmBundle\Helper\ImportedRecordsTrait;
 
 /**
  * @extends CommonRepository<Note>
  */
 class NoteRepository extends CommonRepository
 {
+    use ImportedRecordsTrait;
+
     public function getTableAlias(): string
     {
         return 'n';

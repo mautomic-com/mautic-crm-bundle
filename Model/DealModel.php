@@ -44,6 +44,9 @@ class DealModel extends FormModel
 
     private DealSource $dealSource;
 
+    /** An import copies what has already happened, so nothing starts because of it */
+    private bool $isImport = false;
+
     /** Set while a campaign saves a deal */
     private ?string $campaignName = null;
 
@@ -146,7 +149,7 @@ class DealModel extends FormModel
                 $this->takeOffDeal($entity, $clearedPrimary);
             }
 
-            if ($isNew && null === $entity->getSource()) {
+            if ($isNew && !$this->isImport && null === $entity->getSource()) {
                 $entity->setSource($this->dealSource->detect($entity->getContact(), $this->campaignName));
             }
 
@@ -157,6 +160,10 @@ class DealModel extends FormModel
 
         parent::saveEntity($entity, $unlock);
 
+        if ($this->isImport) {
+            return;
+        }
+
         $stage = $entity->getStage();
         if (null !== $stage && ($isNew || null !== $stageChange)) {
             // First, so a campaign that starts here can already react to this change
@@ -165,6 +172,19 @@ class DealModel extends FormModel
 
         if (null !== $stageChange) {
             $this->dispatcher->dispatch(new DealStageChangedEvent($stageChange), MautomicCrmEvents::DEAL_STAGE_CHANGED);
+        }
+    }
+
+    /**
+     * Saves a deal from a file: no campaign starts, and its source stays unknown when the file doesn't say.
+     */
+    public function saveImported(Deal $deal): void
+    {
+        $this->isImport = true;
+        try {
+            $this->saveEntity($deal);
+        } finally {
+            $this->isImport = false;
         }
     }
 
