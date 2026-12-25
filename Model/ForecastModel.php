@@ -200,6 +200,52 @@ class ForecastModel
     }
 
     /**
+     * What everybody won in a period, see getPermissionUser() of the deal for whose deal it is.
+     *
+     * @return array<int, array<string, float>> person => currency => value
+     */
+    public function getWonByPerson(\DateTimeInterface $from, \DateTimeInterface $until): array
+    {
+        return $this->sumByPerson($this->deals(null, null, Stage::TYPE_WON)
+            ->select('SUM(d.amount) AS total')
+            ->andWhere('d.closedAt >= :from')
+            ->andWhere('d.closedAt < :until')
+            ->setParameter('from', \DateTime::createFromInterface($from))
+            ->setParameter('until', \DateTime::createFromInterface($until)));
+    }
+
+    /**
+     * Open deals planned to close before this day, weighted by the probability of their stage.
+     *
+     * @return array<int, array<string, float>> person => currency => value
+     */
+    public function getWeightedByPerson(\DateTimeInterface $until): array
+    {
+        return $this->sumByPerson($this->deals(null, null, Stage::TYPE_OPEN)
+            ->select('SUM(d.amount * st.probability / 100) AS total')
+            ->andWhere('d.closeDate < :until')
+            ->setParameter('until', $until->format('Y-m-d')));
+    }
+
+    /**
+     * @return array<int, array<string, float>>
+     */
+    private function sumByPerson(QueryBuilder $qb): array
+    {
+        $rows = $qb->addSelect('COALESCE(IDENTITY(d.owner), d.createdBy) AS person', "UPPER(COALESCE(d.currency, '')) AS code")
+            ->groupBy('person', 'code')
+            ->getQuery()
+            ->getArrayResult();
+
+        $sums = [];
+        foreach ($rows as $row) {
+            $sums[(int) $row['person']][(string) $row['code']] = (float) $row['total'];
+        }
+
+        return $sums;
+    }
+
+    /**
      * The last 12 months, this one included.
      */
     private static function getYearStart(): \DateTimeImmutable

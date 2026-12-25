@@ -78,6 +78,10 @@ return [
                 'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\DealExportController::downloadAction',
                 'method'     => 'POST',
             ],
+            'mautic_mautomic_crm_goal_index' => [
+                'path'       => '/mautomic/goals',
+                'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\GoalController::indexAction',
+            ],
             'mautic_mautomic_crm_import_file' => [
                 'path'         => '/mautomic/imports/file/{importId}',
                 'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\ImportController::viewAction',

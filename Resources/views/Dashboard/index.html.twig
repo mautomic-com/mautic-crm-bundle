@@ -1,11 +1,6 @@
 {% extends '@MauticCore/Default/content.html.twig' %}
 
-{% import _self as ui %}
-
-{# Amounts on tiles and bars are rounded: cents only make them harder to read. #}
-{% macro money(amount, currency) %}{{ amount|number_format(0) }}{% if currency %} {{ currency }}{% endif %}{% endmacro %}
-
-{% macro deal(item) %}<a href="{{ path('mautic_mautomic_crm_deal_action', {objectAction: 'view', objectId: item.id}) }}" data-toggle="ajax">{{ item.name }}</a>{% endmacro %}
+{% import '@MautomicCrm/Dashboard/_macros.html.twig' as ui %}
 
 {% block headerTitle %}{{ 'mautomic_crm.dashboard.title'|trans }}{% endblock %}
 
@@ -91,6 +86,8 @@
             </div>
         {% endfor %}
     </div>
+
+    {% if goals is not empty or canEditGoals or goalsView != 'month' %}{{ include('@MautomicCrm/Dashboard/_goals.html.twig') }}{% endif %}
 
     <div class="crm-dashboard__grid">
         <section class="crm-card" id="open-pipeline">

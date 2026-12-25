@@ -1,0 +1,55 @@
+{# Goals and what has been won. Needs goals: progress by currency, goalsView and canEditGoals. #}
+{% import '@MautomicCrm/Dashboard/_macros.html.twig' as ui %}
+{% macro row(name, item, currency, isPast, isTeam) %}
+    {% import '@MautomicCrm/Dashboard/_macros.html.twig' as ui %}
+    {% set percent = item.won / item.goal * 100 %}
+    <div class="crm-goal{{ isTeam ? ' crm-goal--team' }}">
+        <div class="crm-goal__line">
+            <span class="crm-goal__name">{{ name }}</span>
+            <span>{{ 'mautomic_crm.goal.of'|trans({'%won%': item.won|number_format(0), '%goal%': ui.money(item.goal, currency)}) }}</span>
+        </div>
+        <div class="crm-goal__bar" role="progressbar" aria-label="{{ name }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ min(percent, 100)|round }}"><span style="width: {{ min(percent, 100)|round(1) }}%"></span></div>
+        <div class="crm-goal__more">
+            {{- percent|round(0, 'floor') }}% ·
+            {{ item.won >= item.goal ? 'mautomic_crm.goal.reached'|trans : (isPast ? 'mautomic_crm.goal.missed' : 'mautomic_crm.goal.to_go')|trans({'%value%': ui.money(item.goal - item.won, currency)}) }}
+            {%- if not isPast %} · {{ 'mautomic_crm.goal.expected'|trans({'%value%': ui.money(item.expected, currency)}) }}{% endif %}
+            {%- for code, value in item.others|default([]) %} · {{ 'mautomic_crm.goal.not_counted'|trans({'%value%': ui.money(value, code ?: 'mautomic_crm.dashboard.no_currency'|trans)}) }}{% endfor -%}
+        </div>
+    </div>
+{% endmacro %}
+<section class="crm-card crm-goals" id="crm-goals">
+    <header>
+        <h3>{{ 'mautomic_crm.goal.title'|trans }}</h3>
+        <form method="get" action="{{ path('mautic_mautomic_crm_dashboard_index') }}">
+            {% if pipelineId %}<input type="hidden" name="pipeline" value="{{ pipelineId }}">{% endif %}
+            {% if app.request.query.get('currency') %}<input type="hidden" name="currency" value="{{ app.request.query.get('currency') }}">{% endif %}
+            <select name="goals" id="goals-period" class="form-control not-chosen" aria-label="{{ 'mautomic_crm.goal.period'|trans }}" onchange="this.form.submit()">
+                {% for view in constant('MauticPlugin\\MautomicCrmBundle\\Helper\\SalesGoals::VIEWS') %}
+                    <option value="{{ view }}"{{ view == goalsView ? ' selected' }}>{{ ('mautomic_crm.goal.view.' ~ view)|trans }}</option>
+                {% endfor %}
+            </select>
+        </form>
+        {% if canEditGoals %}<a class="btn btn-tertiary" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_goal_index') }}">{{ (goals is empty ? 'mautomic_crm.goal.set' : 'mautomic_crm.goal.edit')|trans }}</a>{% endif %}
+    </header>
+    {% set isPast = goalsView starts with 'last_' %}
+    {% for currency, group in goals %}
+        {% if group.people|length > 1 %}{{ _self.row('mautomic_crm.goal.team'|trans, group, currency, isPast, true) }}{% endif %}
+        {% for person in group.people %}{{ _self.row(person.name, person, currency, isPast, false) }}{% endfor %}
+    {% else %}
+        <p class="text-muted">{{ 'mautomic_crm.goal.none'|trans }}</p>
+    {% endfor %}
+    {% if goals is not empty and pipelineId %}<p class="crm-goal__more">{{ 'mautomic_crm.goal.all_pipelines'|trans }}</p>{% endif %}
+</section>
+<style>
+    .crm-goals { margin-bottom: 16px; }
+    .crm-goals header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .crm-goals header h3 { flex: 1; margin: 0; }
+    .crm-goals header form { margin: 0; }
+    .crm-goals header select { width: auto; }
+    .crm-goal { margin-top: 14px; }
+    .crm-goal--team .crm-goal__name { font-weight: 600; }
+    .crm-goal__line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+    .crm-goal__bar { height: 10px; margin: 4px 0; overflow: hidden; border-radius: 4px; background: var(--layer-accent-01, #e0e0e0); }
+    .crm-goal__bar span { display: block; height: 100%; background: var(--crm-chart, #2a78d6); }
+    .crm-goal__more { color: var(--text-secondary, #525252); font-size: 12px; }
+</style>

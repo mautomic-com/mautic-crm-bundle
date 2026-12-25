@@ -17,6 +17,7 @@ HubSpot-style CRM plugin for [Mautic](https://mautic.org/) 7 — deals, pipeline
 - **Deals**: Track revenue opportunities linked to a company, a pipeline stage, and several contacts, each with a role, and why they were lost; the list has filters, also by custom fields, and saves them as views, private or shared with the team
 - **Timeline**: Notes, stage changes, and completed tasks of a deal in one list, with who and when
 - **Source**: Every new deal knows the campaign or the UTM tags it came from, and the dashboard shows which sources bring won deals
+- **Goals**: What each person should win in a month, quarter or year, and how much is missing
 - **Import**: Deals from a CSV file of HubSpot, Excel or another CRM, with a preview before anything is saved
 - **Move from HubSpot**: Deals, tasks and notes with their authors and dates; see the [guide](docs/hubspot.md)
 - **Export**: The deal list, a filtered one or a saved view, as a CSV file for Excel
@@ -169,6 +170,21 @@ an update, as in a container without a volume there, choose another one in `conf
 ```php
 'mautomic_crm_files_dir' => '/srv/crm-files',
 ```
+
+## Sales Goals
+
+**CRM > Dashboard > Set goals** (the permission **Setting sales goals**) has one goal for each person: an amount for every month,
+quarter or year. A new goal starts in the current month, and earlier months keep the goal they had. The first goal of a person
+also counts for the months before it, so that a quarter or a year is complete.
+
+The dashboard compares it with the deals won in the chosen period, by the day they were won:
+
+- A deal counts for its owner, or for its creator when nobody owns it.
+- **Expected from open deals** is the value of open deals with a close date before the end of the period, including late ones,
+  each weighted by the probability of its stage.
+- A quarter has three monthly goals, and a month a third of a quarterly one.
+- Deals in another currency than the goal are mentioned, but not added.
+- Whoever may view only their own deals sees only their own goal.
 
 ## Import of Deals
 

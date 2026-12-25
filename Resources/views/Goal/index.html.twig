@@ -1,0 +1,54 @@
+{# Goals of the team. Needs people and values: amount, currency and period, by user, errors: users with wrong values, and periods. #}
+{% extends '@MauticCore/Default/content.html.twig' %}
+
+{% block mauticContent %}mautomic_crm_goals{% endblock %}
+
+{% block headerTitle %}{{ 'mautomic_crm.goal.title'|trans }}{% endblock %}
+
+{% block content %}
+  <div class="crm-goals-form">
+      <p>{{ 'mautomic_crm.goal.help'|trans }}</p>
+      {% if errors is not empty %}<div class="alert alert-danger" role="alert">{{ 'mautomic_crm.goal.invalid'|trans }}</div>{% endif %}
+      <form id="crm-goals" method="post" action="{{ path('mautic_mautomic_crm_goal_index') }}">
+          <input type="hidden" name="_token" value="{{ csrf_token(constant('MauticPlugin\\MautomicCrmBundle\\Controller\\GoalController::CSRF_TOKEN_ID')) }}">
+          <div class="crm-goals-form__scroll">
+              <table class="table">
+                  <thead>
+                      <tr>
+                          <th scope="col">{{ 'mautomic_crm.goal.person'|trans }}</th>
+                          <th scope="col">{{ 'mautomic_crm.goal.amount'|trans }}</th>
+                          <th scope="col">{{ 'mautomic_crm.deal.currency'|trans }}</th>
+                          <th scope="col">{{ 'mautomic_crm.goal.period'|trans }}</th>
+                      </tr>
+                  </thead>
+                  <tbody>
+                  {% for id, user in people %}
+                      {% set value = values[id] %}
+                      <tr{{ id in errors ? ' class="has-error"' }}>
+                          <td><label for="goal-{{ id }}">{{ user.name }}</label></td>
+                          <td><input type="text" inputmode="decimal" id="goal-{{ id }}" name="goals[{{ id }}][amount]" value="{{ value.amount }}" class="form-control"{{ id in errors ? ' aria-invalid="true"' }}></td>
+                          <td><input type="text" name="goals[{{ id }}][currency]" value="{{ value.currency }}" maxlength="3" class="form-control" aria-label="{{ 'mautomic_crm.deal.currency'|trans }}: {{ user.name }}"></td>
+                          <td>
+                              <select name="goals[{{ id }}][period]" class="form-control not-chosen" aria-label="{{ 'mautomic_crm.goal.period'|trans }}: {{ user.name }}">
+                                  {% for period in periods %}
+                                      <option value="{{ period }}"{{ period == value.period ? ' selected' }}>{{ ('mautomic_crm.goal.every.' ~ period)|trans }}</option>
+                                  {% endfor %}
+                              </select>
+                          </td>
+                      </tr>
+                  {% endfor %}
+                  </tbody>
+              </table>
+          </div>
+          <button type="submit" class="btn btn-primary btn-nospin">{{ 'mautic.core.form.save'|trans }}</button>
+          <a class="btn btn-tertiary" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_dashboard_index') }}">{{ 'mautic.core.form.cancel'|trans }}</a>
+      </form>
+  </div>
+  <style>
+      .crm-goals-form { max-width: 760px; padding: 8px 0 24px; }
+      .crm-goals-form__scroll { overflow-x: auto; margin-bottom: 16px; }
+      .crm-goals-form .table td { vertical-align: middle; }
+      .crm-goals-form .table input { min-width: 80px; }
+      .crm-goals-form .table select { min-width: 150px; }
+  </style>
+{% endblock %}

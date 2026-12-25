@@ -6,6 +6,10 @@ Versions follow the git tags, which Packagist reads as releases.
 ## [Unreleased] (planned as 1.0.11-beta)
 
 ### Added
+- **Goals**: how much each person should win every month, quarter or year. The CRM dashboard shows what they and the whole
+  team have won, how much is missing, and what the open deals planned for the period should still bring. It has this and the
+  last month, quarter and year. A salesperson sees only their own goal. Deals in another currency than the goal are
+  mentioned, but not added. Changing goals needs the new permission **Setting sales goals**; administrators have it (#73).
 - **Move from HubSpot** in CRM settings: deals, people, tasks and notes, one step after another. HubSpot users are matched
   to users of Mautic, notes keep their author and date, completed tasks their completion date. Every step has a report with
   what was skipped and why, for example notes of deals that weren't imported. Doing a step again creates nothing twice. The

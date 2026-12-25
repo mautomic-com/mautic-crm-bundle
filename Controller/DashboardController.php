@@ -8,6 +8,7 @@ use Mautic\CoreBundle\Controller\CommonController;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use MauticPlugin\MautomicCrmBundle\Helper\RecordVisibility;
+use MauticPlugin\MautomicCrmBundle\Helper\SalesGoals;
 use MauticPlugin\MautomicCrmBundle\Model\ForecastModel;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -21,15 +22,19 @@ class DashboardController extends CommonController
 
     private RecordVisibility $visibility;
 
+    private SalesGoals $goals;
+
     #[Required]
     public function autowireDashboardController(
         ForecastModel $forecastModel,
         PipelineRepository $pipelineRepository,
         RecordVisibility $visibility,
+        SalesGoals $goals,
     ): void {
-        $this->forecastModel = $forecastModel;
+        $this->forecastModel      = $forecastModel;
         $this->pipelineRepository = $pipelineRepository;
-        $this->visibility = $visibility;
+        $this->visibility         = $visibility;
+        $this->goals              = $goals;
     }
 
     public function indexAction(Request $request): Response
@@ -42,8 +47,14 @@ class DashboardController extends CommonController
         $currencies = $this->forecastModel->getCurrencies($pipelineId);
         $currency   = $this->forecastModel->chooseCurrency($currencies, $request->query->get('currency'));
 
+        $goalsView  = $request->query->getString('goals');
+        $goalsView  = in_array($goalsView, SalesGoals::VIEWS, true) ? $goalsView : 'month';
+
         return $this->delegateView([
             'viewParameters' => [
+                'goals'          => $this->goals->getProgress($goalsView),
+                'goalsView'      => $goalsView,
+                'canEditGoals'   => $this->security->isGranted('mautomic_crm:goals:enable'),
                 'kpis'           => $this->forecastModel->getKpis($pipelineId, $currency),
                 'openStages'     => $this->getOpenStages($pipelineId, $currency),
                 'revenue'        => $this->forecastModel->getRevenueOverTime($pipelineId, $currency),

@@ -8,7 +8,7 @@ use Doctrine\DBAL\Schema\Schema;
 use Mautic\IntegrationsBundle\Migration\AbstractMigration;
 
 /**
- * Adds CRM settings, files of deals, the source of a deal, and imports.
+ * Adds CRM settings, files of deals, the source of a deal, imports and goals.
  *
  * MySQL can't roll back an ALTER TABLE, so every step is safe to run again after a failure in between.
  */
@@ -89,6 +89,18 @@ class Version_1_0_11 extends AbstractMigration
             added_by_user VARCHAR(191) DEFAULT NULL,
             INDEX {$this->concatPrefix('mautomic_import_status')} (status),
             PRIMARY KEY (id)
+        ) ".self::TABLE_OPTIONS);
+
+        $this->addSql("CREATE TABLE IF NOT EXISTS {$this->concatPrefix('mautomic_goals')} (
+            id INT UNSIGNED AUTO_INCREMENT NOT NULL,
+            user_id INT UNSIGNED NOT NULL,
+            since DATE NOT NULL,
+            amount NUMERIC(15, 2) NOT NULL,
+            currency VARCHAR(191) NOT NULL,
+            period VARCHAR(191) NOT NULL,
+            UNIQUE INDEX mautomic_goal_uniq (user_id, since),
+            PRIMARY KEY (id)
+            {$this->foreignKey('mautomic_goals', 'user_id', 'users', 'CASCADE')}
         ) ".self::TABLE_OPTIONS);
 
         foreach (self::NEW_COLUMNS as $table => $columns) {
