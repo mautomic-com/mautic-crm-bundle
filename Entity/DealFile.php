@@ -51,7 +51,7 @@ class DealFile
             ->build();
 
         $builder->addNamedField('name', 'string', 'name');
-        $builder->addNamedField('stored', 'string', 'stored');
+        $builder->addNamedField('stored', 'string', 'stored_name');
         $builder->addNamedField('size', 'integer', 'size');
         $builder->addNamedField('addedAt', 'datetime', 'added_at');
         $builder->addNamedField('addedBy', 'integer', 'added_by', true);

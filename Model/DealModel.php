@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Model;
 
 use Mautic\CoreBundle\Model\FormModel;
+use Mautic\CoreBundle\Model\GlobalSearchInterface;
 use Mautic\LeadBundle\Entity\Lead;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealContact;
@@ -30,7 +31,7 @@ use Symfony\Contracts\Service\Attribute\Required;
 /**
  * @extends FormModel<Deal>
  */
-class DealModel extends FormModel
+class DealModel extends FormModel implements GlobalSearchInterface
 {
     private DealRepository $dealRepository;
 
@@ -88,30 +89,27 @@ class DealModel extends FormModel
             $deal = new Deal();
 
             $deal->setOwner($this->userHelper->getUser());
-            $deal->setCloseDate(new \DateTime('today'));
-
-            $defaultPipeline = $this->pipelineRepository
-                ->createQueryBuilder('p')
-                ->where('p.isPublished = :published')
-                ->setParameter('published', true)
-                ->orderBy('p.name', 'ASC')
-                ->setMaxResults(1)
-                ->getQuery()
-                ->getOneOrNullResult();
-
-            if ($defaultPipeline instanceof Pipeline) {
-                $deal->setPipeline($defaultPipeline);
-
-                $firstStage = $defaultPipeline->getStages()->first();
-                if ($firstStage instanceof Stage) {
-                    $deal->setStage($firstStage);
-                }
-            }
+            $deal->setCurrency($this->dealRepository->getUsualCurrency());
+            $this->startIn($deal, $this->pipelineRepository->getDefaultPipeline());
 
             return $deal;
         }
 
         return parent::getEntity($id);
+    }
+
+    /**
+     * Puts a new deal in the first stage of the pipeline.
+     */
+    public function startIn(Deal $deal, ?Pipeline $pipeline): void
+    {
+        if (null === $pipeline) {
+            return;
+        }
+
+        $firstStage = $pipeline->getStages()->first();
+        $deal->setPipeline($pipeline);
+        $deal->setStage($firstStage instanceof Stage ? $firstStage : null);
     }
 
     public function getStageRepository(): StageRepository
@@ -135,6 +133,10 @@ class DealModel extends FormModel
             if (isset($changes['pipeline']) && null !== $pipeline && $entity->getStage()?->getPipeline()?->getId() !== $pipeline->getId()) {
                 $stages = $this->getStageRepository()->getStagesByPipeline((int) $pipeline->getId());
                 $entity->setStage(!empty($stages) ? $stages[0] : null);
+            } elseif (isset($changes['stage']) && null !== $entity->getStage()?->getPipeline()) {
+                // Only the stage was chosen, and it belongs to one pipeline
+                $entity->setPipeline($entity->getStage()->getPipeline());
+                $pipeline = $entity->getPipeline();
             }
 
             if (null === $entity->getStage() && null !== $pipeline) {

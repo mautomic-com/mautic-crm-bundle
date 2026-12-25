@@ -15,12 +15,15 @@ use Mautic\CoreBundle\Translation\Translator;
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldValueRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\StageRepository;
+use MauticPlugin\MautomicCrmBundle\Form\CustomFieldValues;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\RouterInterface;
 
 /**
@@ -31,7 +34,7 @@ class DealApiController extends CommonApiController
     private DealFieldValueRepository $dealFieldValueRepository;
 
     /**
-     * @var array<string, string|null>
+     * @var array<string, string>
      */
     private array $pendingCustomFields = [];
 
@@ -48,6 +51,7 @@ class DealApiController extends CommonApiController
         EventDispatcherInterface $dispatcher,
         CoreParametersHelper $coreParametersHelper,
         DealFieldValueRepository $dealFieldValueRepository,
+        private readonly StageRepository $stageRepository,
     ) {
         $dealModel = $modelFactory->getModel('mautomic_crm.deal');
         \assert($dealModel instanceof DealModel);
@@ -84,11 +88,18 @@ class DealApiController extends CommonApiController
     protected function prepareParametersForBinding(Request $request, $parameters, $entity, $action): array
     {
         if (!array_key_exists('pipeline', $parameters) && $entity->getPipeline()) {
-            $parameters['pipeline'] = $entity->getPipeline()->getId();
+            $stage                  = empty($parameters['stage']) ? null : $this->stageRepository->find((int) $parameters['stage']);
+            $parameters['pipeline'] = ($stage?->getPipeline() ?? $entity->getPipeline())->getId();
         }
 
         if (!array_key_exists('stage', $parameters) && $entity->getStage()) {
             $parameters['stage'] = $entity->getStage()->getId();
+        }
+
+        // The form checks them, too
+        $customFields = $this->entityRequestParameters['customFields'] ?? [];
+        foreach (\is_array($customFields) ? $customFields : [] as $alias => $value) {
+            $parameters[CustomFieldValues::PREFIX.$alias] = \is_bool($value) ? (string) (int) $value : $value;
         }
 
         unset($parameters['owner'], $parameters['customFields']);
@@ -102,19 +113,25 @@ class DealApiController extends CommonApiController
      * @param array<string, mixed> $parameters
      * @param string               $action
      */
-    protected function preSaveEntity(&$entity, $form, $parameters, $action = 'edit'): void
+    protected function preSaveEntity(&$entity, $form, $parameters, $action = 'edit'): mixed
     {
         if (!empty($this->entityRequestParameters['owner'])) {
             $ownerId = (int) $this->entityRequestParameters['owner'];
             $em      = $this->doctrine->getManager();
             \assert($em instanceof \Doctrine\ORM\EntityManagerInterface);
-            $owner = $em->getReference(User::class, $ownerId);
+            $owner = $em->find(User::class, $ownerId);
+            if (null === $owner) {
+                return $this->returnError($this->translator->trans('mautomic_crm.owner.unknown', ['%id%' => $ownerId], 'validators'), Response::HTTP_BAD_REQUEST);
+            }
             $entity->setOwner($owner);
         }
 
-        if (!empty($this->entityRequestParameters['customFields']) && \is_array($this->entityRequestParameters['customFields'])) {
-            $this->pendingCustomFields = $this->entityRequestParameters['customFields'];
+        $customFields = $this->entityRequestParameters['customFields'] ?? [];
+        if (\is_array($customFields)) {
+            $this->pendingCustomFields = CustomFieldValues::fromForm($form, array_map(strval(...), array_keys($customFields)));
         }
+
+        return null;
     }
 
     /**

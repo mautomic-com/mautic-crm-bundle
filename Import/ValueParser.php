@@ -14,13 +14,28 @@ final class ValueParser
 {
     /**
      * Understands 1200.50, 1,200.50, 1.200,50, "1 200,50 zł" and $1,200.
-     *
-     * A single separator with exactly three digits behind it separates thousands: amounts have two decimals.
      */
     public static function amount(string $text): ?string
     {
+        $number = self::number($text);
+
+        return null === $number ? null : number_format((float) $number, 2, '.', '');
+    }
+
+    /**
+     * A single separator with exactly three digits behind it separates thousands: amounts have two decimals.
+     *
+     * @param bool $isDotDecimal whether 1.125 is a bit more than one, as in other numbers than amounts
+     */
+    public static function number(string $text, bool $isDotDecimal = false): ?string
+    {
         if ('' === $text) {
             return null;
+        }
+
+        // Spreadsheets write large numbers as 1.2E+06
+        if (1 === preg_match('/^-?\d+(?:[.,]\d+)?E[+-]?\d{1,2}$/i', $text)) {
+            $text = rtrim(rtrim(number_format((float) str_replace(',', '.', $text), 6, '.', ''), '0'), '.');
         }
 
         $number = preg_replace('/[^\d.,\-]/', '', $text);
@@ -35,7 +50,7 @@ final class ValueParser
             : ($dot > $comma ? '.' : ',');
         $parts   = explode($decimal, $number);
         $hasBoth = false !== $dot && false !== $comma;
-        if (count($parts) > 2 || (!$hasBoth && 2 === count($parts) && 3 === strlen($parts[1]) && '0' !== ltrim($parts[0], '-'))) {
+        if (count($parts) > 2 || (!$hasBoth && 2 === count($parts) && 3 === strlen($parts[1]) && '0' !== ltrim($parts[0], '-') && !($isDotDecimal && '.' === $decimal))) {
             $parts = [implode('', $parts)];
         }
 
@@ -45,7 +60,7 @@ final class ValueParser
             throw new ImportException('mautomic_crm.import.error.amount', ['%value%' => $text]);
         }
 
-        return number_format((float) $result, 2, '.', '');
+        return $result;
     }
 
     /**
@@ -59,7 +74,7 @@ final class ValueParser
 
         // Milliseconds since 1970, as HubSpot's API has it
         if (1 === preg_match('/^\d{12,13}$/', $text)) {
-            return new \DateTime('@'.intdiv((int) $text, 1000))->setTimezone(new \DateTimeZone(date_default_timezone_get()));
+            return (new \DateTime('@'.intdiv((int) $text, 1000)))->setTimezone(new \DateTimeZone(date_default_timezone_get()));
         }
 
         $time = '(?:[T ,]+(\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?\s*([ap]m)?\s*(Z|UTC|[+-]\d{2}:?\d{2})?)?$/i';

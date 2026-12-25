@@ -10,6 +10,8 @@ use Mautic\UserBundle\Entity\User;
 use Mautic\UserBundle\Entity\UserRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Goal;
 use MauticPlugin\MautomicCrmBundle\Helper\SalesGoals;
+use MauticPlugin\MautomicCrmBundle\Import\ImportException;
+use MauticPlugin\MautomicCrmBundle\Import\ValueParser;
 use MauticPlugin\MautomicCrmBundle\Model\ForecastModel;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -71,8 +73,12 @@ class GoalController extends CommonController
                     'currency' => strtoupper(trim((string) ($goal['currency'] ?? ''))),
                     'period'   => (string) ($goal['period'] ?? ''),
                 ];
-                // "40 000" and "40,000"
-                $amount = str_replace([' ', "\u{a0}", ','], '', $values[$id]['amount']);
+                // "40 000", "40,000" and "40000,50"
+                try {
+                    $amount = 1 === preg_match('/^[\d.,\s]*$/u', $values[$id]['amount']) ? str_replace('.00', '', (string) ValueParser::amount($values[$id]['amount'])) : 'text';
+                } catch (ImportException) {
+                    $amount = 'text';
+                }
                 if (self::isValid(['amount' => $amount] + $values[$id])) {
                     $values[$id]['amount'] = $amount;
                 } else {

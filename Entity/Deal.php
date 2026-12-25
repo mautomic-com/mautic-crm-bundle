@@ -285,6 +285,7 @@ class Deal extends FormEntity
 
     public function setCurrency(?string $currency): self
     {
+        $currency = strtoupper(trim((string) $currency)) ?: null;
         $this->isChanged('currency', $currency);
         $this->currency = $currency;
 

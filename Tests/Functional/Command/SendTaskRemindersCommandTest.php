@@ -103,4 +103,21 @@ final class SendTaskRemindersCommandTest extends MauticMysqlTestCase
 
         return $task;
     }
+
+    public function testATaskAssignedLaterStillHasItsReminder(): void
+    {
+        $task = $this->createTask('Call Marta', '2026-03-15 10:00');
+        $task->setOwner(null);
+        $this->em->persist($task);
+        $this->em->flush();
+        $this->testSymfonyCommand(self::COMMAND);
+        $this->assertCount(0, $this->getNotifications());
+
+        $task = $this->em->find(Task::class, $task->getId());
+        $task->setOwner($this->em->find(User::class, $this->me->getId()));
+        $this->em->persist($task);
+        $this->em->flush();
+        $this->testSymfonyCommand(self::COMMAND);
+        $this->assertCount(1, $this->getNotifications());
+    }
 }

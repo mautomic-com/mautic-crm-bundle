@@ -9,18 +9,30 @@ use Mautic\CoreBundle\Form\EventListener\FormExitSubscriber;
 use Mautic\CoreBundle\Form\Type\FormButtonsType;
 use Mautic\CoreBundle\Form\Type\YesNoButtonGroupType;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
+use MauticPlugin\MautomicCrmBundle\Entity\Stage;
+use MauticPlugin\MautomicCrmBundle\Entity\StageRepository;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormEvent;
+use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * @extends AbstractType<Pipeline>
  */
 class PipelineType extends AbstractType
 {
+    public function __construct(
+        private readonly StageRepository $stageRepository,
+        private readonly TranslatorInterface $translator,
+    ) {
+    }
+
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder->addEventSubscriber(new CleanFormSubscriber([]));
@@ -45,7 +57,9 @@ class PipelineType extends AbstractType
 
         $builder->add('stages', CollectionType::class, [
             'entry_type'    => StageType::class,
-            'allow_add'     => true,
+            'allow_add'      => true,
+            // Shown above the stages
+            'error_bubbling' => false,
             'allow_delete'  => true,
             'by_reference'  => false,
             'prototype'     => true,
@@ -55,6 +69,8 @@ class PipelineType extends AbstractType
             ],
         ]);
 
+        $builder->addEventListener(FormEvents::POST_SUBMIT, $this->keepUsedStages(...));
+
         $builder->add('isPublished', YesNoButtonGroupType::class);
 
         if (!empty($options['action'])) {
@@ -62,6 +78,24 @@ class PipelineType extends AbstractType
         }
 
         $builder->add('buttons', FormButtonsType::class);
+    }
+
+    /**
+     * A stage with deals can't be deleted: the deals would have nowhere to be.
+     */
+    private function keepUsedStages(FormEvent $event): void
+    {
+        $pipeline = $event->getData();
+        if (!$pipeline instanceof Pipeline || null === $pipeline->getId()) {
+            return;
+        }
+
+        $left = array_map(static fn (Stage $stage): ?int => $stage->getId(), $pipeline->getStages()->toArray());
+        foreach (array_diff_key($this->stageRepository->findUsed((int) $pipeline->getId()), array_flip(array_filter($left))) as $stage) {
+            $event->getForm()->get('stages')->addError(new FormError(
+                $this->translator->trans('mautomic_crm.pipeline.stage_has_deals', ['%name%' => $stage['name'], '%count%' => $stage['deals']], 'validators')
+            ));
+        }
     }
 
     public function configureOptions(OptionsResolver $resolver): void

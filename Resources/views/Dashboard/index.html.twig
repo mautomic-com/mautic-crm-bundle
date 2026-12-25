@@ -31,7 +31,8 @@
     .crm-dashboard-filters select { width: auto; min-width: 110px; max-width: 220px; }
     .crm-dashboard { padding: 20px 24px; }
     .crm-dashboard__note { margin: 0 0 16px; color: var(--text-secondary, #525252); }
-    .crm-dashboard__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
+    .crm-dashboard__grid { columns: 2 420px; column-gap: 16px; }
+    .crm-dashboard__grid > .crm-card { break-inside: avoid; margin-bottom: 16px; }
     .crm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(134px, 1fr)); gap: 16px; margin-bottom: 16px; }
     .crm-tile, .crm-card { background: var(--layer-01, #fff); border: 1px solid var(--border-subtle, #e0e0e0); border-radius: 8px; padding: 16px; min-width: 0; }
     .crm-tile__label { color: var(--text-secondary, #525252); }

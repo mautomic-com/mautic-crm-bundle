@@ -82,9 +82,9 @@ class PipelineBoardFiltersTest extends MauticMysqlTestCase
     {
         $columns = $this->board(['owner' => 'admin'])->filter('.board-column');
 
-        $this->assertStringContainsString('2 deal(s)', $columns->eq(0)->text());
+        $this->assertStringContainsString('2 deals', $columns->eq(0)->text());
         $this->assertStringContainsString('Total: 1,250.50', $columns->eq(0)->text());
-        $this->assertStringContainsString('0 deal(s)', $columns->eq(1)->text());
+        $this->assertStringContainsString('0 deals', $columns->eq(1)->text());
         $this->assertStringContainsString('No matching deals', $columns->eq(1)->text());
     }
 

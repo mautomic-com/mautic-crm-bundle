@@ -17,6 +17,9 @@ class TaskRepository extends CommonRepository
     use ImportedRecordsTrait;
     use OwnRecordsTrait;
 
+    /** Tabs of the task list, the first one is open at first */
+    public const SHOW = ['open', 'mine', 'overdue', 'completed'];
+
     /**
      * Tasks that match, the earliest due first and those without a date last.
      *
@@ -83,17 +86,37 @@ class TaskRepository extends CommonRepository
             ->select($alias)
             ->from(Task::class, $alias, $alias.'.id');
 
+        $qb->leftJoin($alias.'.owner', 'o')
+            ->leftJoin($alias.'.deal', 'd')
+            ->leftJoin($alias.'.contact', 'c');
         if (empty($args['iterable_mode'])) {
-            $qb->addSelect('o', 'd', 'c')
-                ->leftJoin($alias.'.owner', 'o')
-                ->leftJoin($alias.'.deal', 'd')
-                ->leftJoin($alias.'.contact', 'c');
+            $qb->addSelect('o', 'd', 'c');
+        }
+
+        if (isset($args['taskShow'])) {
+            $this->addShownCondition($qb, $args['taskShow'], $args['taskUser']);
+        }
+
+        if ('t.dueDate' === ($args['orderBy'] ?? null)) {
+            // Tasks without a date come last, whatever the direction
+            $qb->addSelect('CASE WHEN t.dueDate IS NULL THEN 1 ELSE 0 END AS HIDDEN hasNoDate')->orderBy('hasNoDate', 'ASC');
         }
 
         $args       = $this->limitToOwner($qb, $args);
         $args['qb'] = $qb;
 
         return parent::getEntities($args);
+    }
+
+    private function addShownCondition(QueryBuilder $qb, string $show, int $userId): void
+    {
+        $qb->andWhere('t.status = :shownStatus')->setParameter('shownStatus', 'completed' === $show ? 'completed' : 'open');
+        if ('mine' === $show) {
+            $qb->andWhere('t.owner = :shownOwner')->setParameter('shownOwner', $userId);
+        }
+        if ('overdue' === $show) {
+            $qb->andWhere('t.dueDate < :shownNow')->setParameter('shownNow', new \DateTime());
+        }
     }
 
     public function getTableAlias(): string
@@ -118,7 +141,7 @@ class TaskRepository extends CommonRepository
      */
     protected function addCatchAllWhereClause($q, $filter): array
     {
-        return $this->addStandardCatchAllWhereClause($q, $filter, ['t.title']);
+        return $this->addStandardCatchAllWhereClause($q, $filter, ['t.title', 'd.name', 'c.firstname', 'c.lastname', 'c.email']);
     }
 
     /**
@@ -159,7 +182,8 @@ class TaskRepository extends CommonRepository
     {
         return $this->createQueryBuilder('t')
             ->addSelect('o', 'd', 'c')
-            ->leftJoin('t.owner', 'o')
+            // Without an owner there is nobody to remind yet
+            ->join('t.owner', 'o')
             ->leftJoin('t.deal', 'd')
             ->leftJoin('t.contact', 'c')
             ->where('t.reminderDate IS NOT NULL')

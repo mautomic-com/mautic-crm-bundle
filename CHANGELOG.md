@@ -6,6 +6,13 @@ Versions follow the git tags, which Packagist reads as releases.
 ## [Unreleased] (planned as 1.0.11-beta)
 
 ### Added
+- Deals and tasks in Mautic's search at the top of every page, also by the name of the company or the contact. The search
+  of the deal and task lists finds them the same way.
+- Tasks are completed and opened again with one click, on the task list, on the deal page and on the contact page. The
+  task list has the tabs **Open**, **Mine**, **Overdue** and **Completed**, and shows the deal, the contact and who it is
+  assigned to.
+- **New deal** on the pipeline board, which starts in that pipeline. Cards show the company and the expected close date, and
+  a date that has passed is red.
 - **Ask Claude**: connect Claude, or another assistant that speaks MCP, and ask it about deals, tasks, notes and the forecast.
   It can only read, and only what the person who made the key may see. It is off by default; an administrator turns it on in
   the CRM settings, and turning it off stops all keys at once. Keys are personal, work for 30, 90 or 365 days and can be
@@ -92,6 +99,15 @@ Versions follow the git tags, which Packagist reads as releases.
   button that starts a new deal for that company. It needs Mautic 7.3 (#59).
 
 ### Changed
+- A contact, a company or a deal in a form is found by typing a part of its name or email address. Only records that the
+  person may view are offered.
+- The deal form shows only the stages of the chosen pipeline. A new deal has no expected close date until somebody enters
+  it (it was today), starts in the default pipeline and has the currency that most deals have.
+- The deal list shows company, stage with pipeline, close date, owner and contact.
+- The order in the CRM menu: Dashboard, Deals, Pipelines, Tasks, Task Queues.
+- Only one pipeline is the default one: choosing another turns the previous one off.
+- The API answers with an error, and saves nothing, when the owner doesn't exist or a custom field has a wrong value. When
+  only `stage` is sent, the pipeline follows it.
 - "Own" deals, tasks and task queues are those you are the owner of, as with contacts in Mautic. A record without an
   owner belongs to whoever created it. Until now only the creator counted, so a salesperson couldn't see a deal that
   someone else had assigned to them. Notes still belong to their author.
@@ -108,6 +124,17 @@ Versions follow the git tags, which Packagist reads as releases.
   tasks (#79).
 
 ### Fixed
+- Contacts and companies after the first 200 could not be chosen for a deal, a task or a note, also through the API.
+- A deal with a custom field of the type date could not be edited any more, nor one with a number typed with a comma.
+- **Apply** in the deal form emptied the custom fields, and the next save lost their values.
+- Editing a deal in an unpublished pipeline moved it to another pipeline. A stage of another pipeline left the deal on
+  neither board.
+- An alias of a custom field with spaces or accents broke every deal form. A pipeline or a stage that has deals can't be
+  deleted any more, as the deals lost their place.
+- The deal page shows only notes and tasks that the person may view, and only such tasks can be added to a queue.
+- Focus mode follows the order chosen for the queue, and leaves out tasks completed elsewhere. A task is in a queue once.
+- The reminder of a task that nobody has waits until somebody is assigned. It was lost.
+- At-risk deals no longer include deals that close today for people west of Greenwich.
 - The form of a pipeline accepted stages without a name, which ended in an error page, and probabilities over 100%.
 - Pages of deals, tasks, pipelines and task queues failed with an error for everyone who isn't an administrator.
 - **Clone** on a deal opened the list. It now opens a form with a copy of the deal, with its people and custom fields.

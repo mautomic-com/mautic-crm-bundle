@@ -82,7 +82,7 @@ class Import
         $builder->addId();
         $builder->addNamedField('type', 'string', 'type');
         $builder->addNamedField('name', 'string', 'name');
-        $builder->addNamedField('stored', 'string', 'stored');
+        $builder->addNamedField('stored', 'string', 'stored_name');
         $builder->addNamedField('status', 'string', 'status');
         $builder->addNamedField('options', 'json', 'options');
         $builder->addNamedField('total', 'integer', 'total_rows');
@@ -181,6 +181,15 @@ class Import
     public function getAddedAt(): \DateTimeInterface
     {
         return $this->addedAt;
+    }
+
+    /**
+     * Whoever starts the import does it with their permissions, and the records are theirs.
+     */
+    public function setAddedBy(User $user): void
+    {
+        $this->addedBy     = (int) $user->getId();
+        $this->addedByUser = $user->getName();
     }
 
     public function getAddedBy(): int

@@ -54,9 +54,26 @@ class PipelineRepository extends CommonRepository
         return $this->getStandardSearchCommands();
     }
 
+    /**
+     * The pipeline for new deals: the default one, or the first by name when none is.
+     */
     public function getDefaultPipeline(): ?Pipeline
     {
-        return $this->findOneBy(['isDefault' => true]);
+        return $this->findOneBy(['isPublished' => true], ['isDefault' => 'DESC', 'name' => 'ASC', 'id' => 'ASC']);
+    }
+
+    /**
+     * There is one default pipeline at most.
+     */
+    public function clearOtherDefaults(Pipeline $pipeline): void
+    {
+        foreach ($this->findBy(['isDefault' => true]) as $other) {
+            if ($other !== $pipeline) {
+                $other->setIsDefault(false);
+                $this->getEntityManager()->persist($other);
+            }
+        }
+        $this->getEntityManager()->flush();
     }
 
     /**

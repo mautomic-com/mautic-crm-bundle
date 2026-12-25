@@ -325,6 +325,14 @@ class Records implements ResetInterface
         return [] === $deals || ('name' === $field && count($deals) > 1) ? false : $deals[0]['id'];
     }
 
+    /**
+     * @return string its name
+     */
+    public function getPipelineOfDeal(int $dealId): string
+    {
+        return $this->dealRepository->getPipelineName($dealId);
+    }
+
     public function addDeal(string $externalId, int $id): void
     {
         $this->deals['externalId'][ImportOptions::key($externalId)] = [['id' => $id, 'user' => (int) $this->userHelper->getUser()?->getId()]];

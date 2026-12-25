@@ -205,4 +205,65 @@ class ImportTest extends MauticMysqlTestCase
         $this->client->request('GET', '/s/mautomic/imports/deals');
         $this->assertSame(403, $this->client->getResponse()->getStatusCode());
     }
+
+    public function testAnUpdateKeepsWhatTheFileDoesNotSay(): void
+    {
+        $sales = $this->createDeal('Open', $this->pipeline, 'Proposal', null, '100', 'PLN');
+        $sales->setExternalId('1');
+        $won = $this->createDeal('Won', $this->pipeline, 'Won', null, '100', null);
+        $won->setExternalId('2')->setClosedAt(new \DateTime('2026-01-10'));
+        $this->createPipeline('Partners');
+        $this->em->flush();
+
+        $page = $this->import($this->upload("Record ID,Deal Name,Pipeline,Amount,Close date\n1,Open,Sales,200,2030-01-01\n2,Won,Sales,200,2026-02-20\n1,Open,Partners,300,"));
+        $this->assertSame(['0', '2', '1'], $this->counts($page));
+        $deals = $this->deals();
+        $this->assertSame(['Proposal', 'PLN', '200.00'], [$deals['Open']->getStage()?->getName(), $deals['Open']->getCurrency(), $deals['Open']->getAmount()]);
+        $this->assertSame(['Won', '2026-01-10', '2026-02-20'], [$deals['Won']->getStage()?->getName(), $deals['Won']->getClosedAt()?->format('Y-m-d'), $deals['Won']->getCloseDate()?->format('Y-m-d')]);
+        $this->assertNotNull($deals['Won']->getCurrency());
+        $this->assertStringContainsString('another pipeline than “Partners”', $this->download($page->filter('#import-skipped')->attr('href')));
+    }
+
+    public function testOnlyThePersonWhoStartedItImports(): void
+    {
+        $anna = $this->createUser('anna', self::OWN);
+        $this->loginAs($anna);
+        $page = $this->upload("Deal Name\nHers");
+        $form = $page->filter('#import-options')->form();
+        $this->send($form, 'import');
+
+        $this->loginAs($this->em->getRepository(User::class)->findOneBy(['username' => 'admin']));
+        $page = $this->client->request('GET', $form->getUri());
+        $this->assertSame(1, preg_match('/_token: "([^"]+)"/', $page->html(), $token));
+        $this->setCsrfHeader();
+        $this->client->request('POST', $form->getUri().'/run', ['_token' => $token[1]]);
+        $answer = json_decode((string) $this->client->getResponse()->getContent(), true);
+        $this->assertSame([false, false, 0], [$answer['isRun'], $answer['done'], $answer['processed']]);
+
+        $this->testSymfonyCommand('mautomic:import');
+        $this->assertSame($anna->getId(), $this->deals()['Hers']->getCreatedBy());
+    }
+
+    public function testTheCommandGoesOnAfterAnImportOfADeletedUser(): void
+    {
+        foreach (['First', 'Second'] as $name) {
+            $this->send($this->upload("Deal Name\n".$name)->filter('#import-options')->form(), 'import');
+        }
+        $first = (int) $this->connection->fetchOne('SELECT MIN(id) FROM '.MAUTIC_TABLE_PREFIX.'mautomic_imports');
+        $this->connection->update(MAUTIC_TABLE_PREFIX.'mautomic_imports', ['added_by' => 9999], ['id' => $first]);
+        $this->em->clear();
+
+        $output = $this->testSymfonyCommand('mautomic:import');
+        $this->assertSame(1, $output->getStatusCode());
+        $this->assertStringContainsString('the user who started it does not exist', $output->getDisplay());
+        $this->assertSame(['Second'], array_keys($this->deals()));
+        $this->assertStringNotContainsString('ERROR', $this->testSymfonyCommand('mautomic:import')->getDisplay());
+    }
+
+    public function testMovingFromHubSpotNeedsThePermissionForSettings(): void
+    {
+        $this->loginAs($this->createUser('anna', self::OWN));
+        $this->client->request('GET', '/s/mautomic/imports/deals?hubspot=1');
+        $this->assertSame(403, $this->client->getResponse()->getStatusCode());
+    }
 }

@@ -11,6 +11,7 @@ use MauticPlugin\MautomicCrmBundle\Entity\TaskQueueItemRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\TaskQueueRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\TaskRepository;
 use MauticPlugin\MautomicCrmBundle\Form\Type\TaskQueueType;
+use MauticPlugin\MautomicCrmBundle\Helper\RecordVisibility;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Contracts\Service\Attribute\Required;
@@ -26,15 +27,19 @@ class TaskQueueModel extends FormModel
 
     private TaskRepository $taskRepository;
 
+    private RecordVisibility $visibility;
+
     #[Required]
     public function autowireTaskQueueModel(
         TaskQueueRepository $taskQueueRepository,
         TaskQueueItemRepository $taskQueueItemRepository,
         TaskRepository $taskRepository,
+        RecordVisibility $visibility,
     ): void {
         $this->taskQueueRepository = $taskQueueRepository;
         $this->taskQueueItemRepository = $taskQueueItemRepository;
         $this->taskRepository = $taskRepository;
+        $this->visibility = $visibility;
     }
 
     public function getActionRouteBase(): string
@@ -86,12 +91,21 @@ class TaskQueueModel extends FormModel
     }
 
     /**
+     * Leaves out tasks the user may not see, and those already waiting in the queue.
+     *
      * @param int[] $taskIds
+     *
+     * @return int how many were added
      */
-    public function addTasksToQueue(TaskQueue $queue, array $taskIds): void
+    public function addTasksToQueue(TaskQueue $queue, array $taskIds): int
     {
+        $added    = 0;
         $maxOrder = 0;
+        $waiting  = [];
         foreach ($queue->getItems() as $item) {
+            if ('pending' === $item->getStatus()) {
+                $waiting[(int) $item->getTask()?->getId()] = true;
+            }
             if ($item->getItemOrder() > $maxOrder) {
                 $maxOrder = $item->getItemOrder();
             }
@@ -99,9 +113,11 @@ class TaskQueueModel extends FormModel
 
         foreach ($taskIds as $taskId) {
             $task = $this->taskRepository->find($taskId);
-            if (null === $task) {
+            if (null === $task || isset($waiting[$taskId]) || !$this->visibility->canOpen('tasks', $task)) {
                 continue;
             }
+            $waiting[$taskId] = true;
+            ++$added;
 
             $item = new TaskQueueItem();
             $item->setQueue($queue);
@@ -114,6 +130,8 @@ class TaskQueueModel extends FormModel
         }
 
         $this->em->flush();
+
+        return $added;
     }
 
     public function updateItemStatus(TaskQueueItem $item, string $status): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Model;
 
 use Mautic\CoreBundle\Model\FormModel;
+use Mautic\CoreBundle\Model\GlobalSearchInterface;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
 use MauticPlugin\MautomicCrmBundle\Entity\TaskRepository;
 use MauticPlugin\MautomicCrmBundle\Form\Type\TaskType;
@@ -15,7 +16,7 @@ use Symfony\Contracts\Service\Attribute\Required;
 /**
  * @extends FormModel<Task>
  */
-class TaskModel extends FormModel
+class TaskModel extends FormModel implements GlobalSearchInterface
 {
     private TaskRepository $taskRepository;
 

@@ -80,6 +80,8 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Contact page | **CRM** tab: deals, open tasks, latest notes; the buttons open the forms with `?contactId=` | `EventListener/ContactTabSubscriber.php`, `Controller/PrefillTrait.php` |
 | Company page (Mautic 7.3+) | **Deals** tab: totals per currency, open deals, won and lost deals; the button opens the form with `?companyId=` | `EventListener/CompanyTabSubscriber.php`, `Controller/PrefillTrait.php` |
 | Segment builder | Contact filters: deal pipeline, deal stage, deal amount; they match everyone on the deal | `EventListener/SegmentSubscriber.php`, `Segment/DealFilterQueryBuilder.php` |
+| Search at the top of Mautic | Deals and tasks | `EventListener/SearchSubscriber.php`, `Resources/views/Search/` |
+| Mautic's selects that search while typing | Contacts, companies and deals in forms: use `RecordType`, never an `EntityType` with a limit, which refuses the records after it | `Form/Type/RecordType.php`, `Form/RecordChoices.php`, `Controller/AjaxController.php` |
 | Audit log | Deal create/update entries | `EventListener/DealSubscriber.php` |
 | Task list | "Add to queue" batch button | `EventListener/TaskButtonSubscriber.php` |
 | Main dashboard | "My tasks" widget | `EventListener/DashboardSubscriber.php` |
@@ -121,7 +123,10 @@ so they follow whatever admin theme is active. The plugin ships no CSS for other
   `name` in `Config/config.php` (`mautomic_deals`, not `deals`).
 - One permission class, `MautomicCrmPermissions` (`mautomic_crm`). Pipelines use standard permissions
   (view, create, edit, delete, publish); deals, tasks and notes use extended ones (adds viewown, editown,
-  deleteown).
+  deleteown). Setting goals, the export of deals and the CRM settings have their own permissions.
+- Pages that aren't about one entity: import, export, files, goals, settings, and the tick that completes a task
+  (`Controller/TaskCompletionController.php`). The assistant answers at a public address with its own keys, see
+  `docs/assistant.md`.
 - `getPermissionUser()` of deals, tasks and task queues says whose record it is: its owner, or its creator when it has no
   owner. Mautic uses it for pages and the API. Queries do the same through `Helper/OwnRecordsTrait.php`, and other
   code asks `Helper/RecordVisibility.php`. Never compare `createdBy` yourself.

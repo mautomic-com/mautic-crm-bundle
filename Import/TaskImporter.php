@@ -169,6 +169,6 @@ final class TaskImporter extends RecordImporter
 
     private static function getId(ImportRow $row): string
     {
-        return self::getExternalId($row, ['title', 'deal_id', 'deal', 'contact', 'due_date']);
+        return self::getExternalId($row, ['title', 'deal_id', 'deal', 'contact', 'due_date', 'owner', 'description']);
     }
 }

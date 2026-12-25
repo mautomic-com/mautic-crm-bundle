@@ -79,7 +79,25 @@
               var option = stage.options[stage.selectedIndex];
               fields.hidden = !option || option.dataset.type !== 'lost';
           }
-          update();
+          // The stages of the chosen pipeline only
+          var pipeline = document.getElementById('deal_pipeline');
+          function limitStages() {
+              var first = null;
+              Array.from(stage.options).forEach(function(option) {
+                  if (!option.value) return;
+                  var isOther = option.dataset.pipeline !== pipeline.value;
+                  option.disabled = isOther;
+                  option.hidden = isOther;
+                  option.parentNode.hidden = isOther;
+                  if (!isOther && !first) first = option;
+              });
+              var chosen = stage.options[stage.selectedIndex];
+              if (first && (!chosen || chosen.disabled)) stage.value = first.value;
+              mQuery(stage).trigger('chosen:updated');
+              update();
+          }
+          mQuery(pipeline).on('change', limitStages);
+          limitStages();
           // Mautic's select fires jQuery events, which addEventListener doesn't get
           mQuery(stage).on('change', update);
       })();

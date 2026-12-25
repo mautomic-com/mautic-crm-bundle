@@ -67,9 +67,10 @@
                     </thead>
                     <tbody>
                         {% for task in crm.tasks %}
-                            {% set isOverdue = task.dueDate is not null and task.dueDate < date() %}
+                            {% set isOverdue = task.isOverdue %}
                             <tr>
                                 <td>
+                                    {{ include('@MautomicCrm/Task/_tick.html.twig', {'task': task}, with_context = false) }}
                                     <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_action', {'objectAction': 'view', 'objectId': task.id}) }}">{{ task.title }}</a>
                                     {% if isOverdue %}<span class="label label-danger">{{ 'mautomic_crm.task.overdue'|trans }}</span>{% endif %}
                                 </td>

@@ -99,6 +99,11 @@ class ImportRepository extends CommonRepository
             ->execute();
     }
 
+    public function refresh(Import $import): void
+    {
+        $this->_em->refresh($import);
+    }
+
     public function unlock(Import $import): void
     {
         $this->_em->createQueryBuilder()

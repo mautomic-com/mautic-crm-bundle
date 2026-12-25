@@ -311,7 +311,7 @@ class ForecastModel
             ->select('d', 'st', 'o')
             ->leftJoin('d.owner', 'o')
             ->andWhere('d.closeDate < :today')
-            ->setParameter('today', new \DateTime('today'))
+            ->setParameter('today', new \DateTime('today'), 'date')
             ->orderBy('d.closeDate', 'ASC')
             ->addOrderBy('d.id', 'ASC')
             ->setMaxResults($limit)

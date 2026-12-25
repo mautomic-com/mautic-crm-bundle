@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MautomicCrmBundle\Entity;
 
+use Doctrine\ORM\AbstractQuery;
 use Doctrine\ORM\QueryBuilder;
 use Mautic\CoreBundle\Entity\CommonRepository;
 use MauticPlugin\MautomicCrmBundle\Helper\DealFilters;
@@ -17,6 +18,26 @@ class DealRepository extends CommonRepository
 {
     use ImportedRecordsTrait;
     use OwnRecordsTrait;
+
+    private const SEARCHED = ['d.name', 'dealCompany.name', 'dealContact.firstname', 'dealContact.lastname', 'dealContact.email'];
+
+    /**
+     * The currency most deals have, for a new one.
+     */
+    public function getUsualCurrency(): ?string
+    {
+        $row = $this->createQueryBuilder('d')
+            ->select('d.currency, COUNT(d.id) AS HIDDEN deals')
+            ->where("d.currency IS NOT NULL AND d.currency <> ''")
+            ->groupBy('d.currency')
+            ->orderBy('deals', 'DESC')
+            ->addOrderBy('d.currency', 'ASC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return $row['currency'] ?? null;
+    }
 
     public function getTableAlias(): string
     {
@@ -35,10 +56,11 @@ class DealRepository extends CommonRepository
             ->select($alias)
             ->from(Deal::class, $alias, $alias.'.id');
 
+        $this->joinListed($q);
         if (empty($args['iterable_mode'])) {
-            $q->leftJoin($alias.'.category', 'c');
-            $q->leftJoin($alias.'.pipeline', 'p');
-            $q->leftJoin($alias.'.stage', 'st');
+            // Whatever the list shows, or every row would ask for it
+            $q->addSelect('p', 'st', 'dealOwner', 'dealContact', 'dealCompany')
+                ->leftJoin($alias.'.owner', 'dealOwner');
         }
 
         if (($args['dealFilters'] ?? null) instanceof DealFilters) {
@@ -49,6 +71,18 @@ class DealRepository extends CommonRepository
         $args['qb'] = $q;
 
         return parent::getEntities($args);
+    }
+
+    /**
+     * What a list of deals can be sorted by and searched in.
+     */
+    private function joinListed(QueryBuilder $qb): void
+    {
+        $qb->leftJoin('d.category', 'c')
+            ->leftJoin('d.pipeline', 'p')
+            ->leftJoin('d.stage', 'st')
+            ->leftJoin('d.contact', 'dealContact')
+            ->leftJoin('d.company', 'dealCompany');
     }
 
     /**
@@ -63,10 +97,8 @@ class DealRepository extends CommonRepository
     {
         $qb = $this->_em->createQueryBuilder()
             ->select('d.id')
-            ->from(Deal::class, 'd')
-            ->leftJoin('d.category', 'c')
-            ->leftJoin('d.pipeline', 'p')
-            ->leftJoin('d.stage', 'st');
+            ->from(Deal::class, 'd');
+        $this->joinListed($qb);
 
         if (($args['dealFilters'] ?? null) instanceof DealFilters) {
             $this->applyFilters($qb, $args['dealFilters']);
@@ -91,15 +123,15 @@ class DealRepository extends CommonRepository
         $qb = $this->_em->createQueryBuilder()
             ->select('d.id', "CASE WHEN {$column} IS NULL THEN 1 ELSE 0 END AS HIDDEN isEmpty")
             ->from(Deal::class, 'd')
-            ->leftJoin('d.stage', 'st')
             ->where('d.isPublished = :published')
             ->setParameter('published', true)
             ->orderBy('isEmpty', 'ASC')
             ->addOrderBy($column, $direction)
             ->addOrderBy('d.id', 'DESC');
 
+        $this->joinListed($qb);
         if (null !== $search) {
-            $qb->andWhere('d.name LIKE :search')->setParameter('search', '%'.addcslashes($search, '%_\\').'%');
+            $qb->andWhere(implode(' LIKE :search OR ', self::SEARCHED).' LIKE :search')->setParameter('search', '%'.addcslashes($search, '%_\\').'%');
         }
 
         $this->applyFilters($qb, $filters);
@@ -181,7 +213,7 @@ class DealRepository extends CommonRepository
      */
     protected function addCatchAllWhereClause($q, $filter): array
     {
-        return $this->addStandardCatchAllWhereClause($q, $filter, ['d.name']);
+        return $this->addStandardCatchAllWhereClause($q, $filter, self::SEARCHED);
     }
 
     /**
@@ -231,10 +263,11 @@ class DealRepository extends CommonRepository
     public function getDealsForBoard(int $pipelineId, ?DealFilters $filters = null, ?int $userId = null): array
     {
         $qb = $this->_em->createQueryBuilder()
-            ->select('d', 'st', 'c', 'o')
+            ->select('d', 'st', 'c', 'co', 'o')
             ->from(Deal::class, 'd')
             ->leftJoin('d.stage', 'st')
             ->leftJoin('d.contact', 'c')
+            ->leftJoin('d.company', 'co')
             ->leftJoin('d.owner', 'o')
             ->where('d.pipeline = :pipelineId')
             ->andWhere('d.isPublished = :published')
@@ -285,6 +318,17 @@ class DealRepository extends CommonRepository
         }
 
         $this->applyCustomFields($qb, $filters->cf);
+    }
+
+    public function getPipelineName(int $dealId): string
+    {
+        return (string) $this->createQueryBuilder('d')
+            ->select('p.name')
+            ->join('d.pipeline', 'p')
+            ->where('d.id = :id')
+            ->setParameter('id', $dealId)
+            ->getQuery()
+            ->getOneOrNullResult(AbstractQuery::HYDRATE_SINGLE_SCALAR);
     }
 
     /**

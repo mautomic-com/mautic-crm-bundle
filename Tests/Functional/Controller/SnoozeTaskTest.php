@@ -84,6 +84,7 @@ final class SnoozeTaskTest extends MauticMysqlTestCase
     {
         $queue = new TaskQueue();
         $queue->setName('Calls');
+        $queue->setSortOrder('created');
         $queue->setIsPublished(true);
         $this->em->persist($queue);
         foreach (['Call Marta', 'Call Jan'] as $order => $title) {

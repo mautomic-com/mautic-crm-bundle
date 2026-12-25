@@ -36,6 +36,7 @@
 
             <div class="pa-md">
                 <h4>{{ 'mautomic_crm.pipeline.stages'|trans }}</h4>
+                <div class="has-error" id="pipeline-stages-error">{{ form_errors(form.stages) }}</div>
                 <div id="pipeline-stages-container"
                      data-prototype="{{ form_widget(form.stages.vars.prototype)|e('html_attr') }}"
                      {# After the highest one: the rows are numbered with the IDs of the stages, and a used number would overwrite that stage #}

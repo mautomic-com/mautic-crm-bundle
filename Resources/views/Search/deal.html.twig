@@ -1,0 +1,12 @@
+{# A deal in the search of Mautic. Needs item, or showMore, remaining and searchString for the link to the others. #}
+{% if showMore|default %}
+    <a href="{{ path('mautic_mautomic_crm_deal_index', {'search': searchString}) }}" data-toggle="ajax">
+        <span>{{ 'mautic.core.search.more'|trans({'%count%': remaining}) }}</span>
+    </a>
+{% else %}
+    <a href="{{ path('mautic_mautomic_crm_deal_action', {'objectAction': 'view', 'objectId': item.id}) }}" data-toggle="ajax">
+        <span class="fw-sb">{{ item.name }}</span>
+        <span class="ms-4">{{ [item.company ? item.company.name : null, item.stage ? item.stage.name : null]|filter(text => text)|join(' · ') }}</span>
+    </a>
+    <div class="clearfix"></div>
+{% endif %}

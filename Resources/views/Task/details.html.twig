@@ -35,7 +35,7 @@
               {{ include('@MauticCore/Helper/details.html.twig', {'entity': item}) }}
               <tr>
                   <td width="20%"><span class="fw-b">{{ 'mautomic_crm.task.due_date'|trans }}</span></td>
-                  <td>{% if item.dueDate %}{{ item.dueDate|date('Y-m-d H:i') }}{% else %}-{% endif %}</td>
+                  <td>{% if item.dueDate %}{{ item.dueDate|date('Y-m-d H:i') }}{% if item.isOverdue %} <span class="label label-danger">{{ 'mautomic_crm.task.overdue'|trans }}</span>{% endif %}{% else %}-{% endif %}</td>
               </tr>
               <tr>
                   <td><span class="fw-b">{{ 'mautomic_crm.task.priority'|trans }}</span></td>
@@ -43,7 +43,7 @@
               </tr>
               <tr>
                   <td><span class="fw-b">{{ 'mautomic_crm.task.status'|trans }}</span></td>
-                  <td>{{ ('mautomic_crm.task.status.' ~ item.status)|trans }}</td>
+                  <td>{{ include('@MautomicCrm/Task/_tick.html.twig', {'task': item}, with_context = false) }}{{ ('mautomic_crm.task.status.' ~ item.status)|trans }}</td>
               </tr>
               <tr>
                   <td><span class="fw-b">{{ 'mautomic_crm.task.reminder_date'|trans }}</span></td>

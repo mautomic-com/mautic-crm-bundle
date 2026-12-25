@@ -191,7 +191,8 @@ final class DealImporter extends RecordImporter
         if (null !== $data['amount']) {
             $deal->setAmount($data['amount']);
         }
-        if ('' !== $data['currency']) {
+        // The currency chosen for the file is for deals without one
+        if ('' !== $data['currency'] && (null === $row->recordId || $row->has('currency') || null === $deal->getCurrency())) {
             $deal->setCurrency($data['currency']);
         }
         if (null !== $data['close_date']) {
@@ -254,6 +255,15 @@ final class DealImporter extends RecordImporter
         $pipeline = $row->get('pipeline');
         $stage    = $row->get('stage');
         if (null !== $row->recordId && '' === $pipeline && '' === $stage) {
+            return;
+        }
+
+        if (null !== $row->recordId && '' === $stage) {
+            // Only the pipeline, as in an export with a few columns: the deal stays in its stage
+            if (ImportOptions::key($pipeline) !== ImportOptions::key($this->records->getPipelineOfDeal($row->recordId))) {
+                $row->errors[] = $this->trans('error.stage_needed', ['%name%' => $pipeline]);
+            }
+
             return;
         }
 
@@ -354,7 +364,8 @@ final class DealImporter extends RecordImporter
             return;
         }
 
-        $closedAt = $row->data['closed_at'] ?? $row->data['close_date'] ?? null;
+        // The expected date is only a guess for deals this file closes, others know their day
+        $closedAt = $row->data['closed_at'] ?? (null === $deal->getClosedAt() ? $row->data['close_date'] ?? null : null);
         if ($closedAt instanceof \DateTime) {
             $deal->setClosedAt(min(clone $closedAt, new \DateTime()));
         }
@@ -410,13 +421,11 @@ final class DealImporter extends RecordImporter
     {
         switch ($field->getType()) {
             case 'number':
-                $number = str_replace([' ', "\u{a0}"], '', $value);
-                $number = str_contains($number, '.') ? str_replace(',', '', $number) : str_replace(',', '.', $number);
-                if (!is_numeric($number)) {
+                try {
+                    return (string) ValueParser::number($value, true);
+                } catch (ImportException) {
                     throw new ImportException('mautomic_crm.import.error.number', ['%value%' => $value]);
                 }
-
-                return $number;
             case 'date':
                 return (string) ValueParser::date($value, $options->isDayFirst)?->format('Y-m-d');
             case 'boolean':

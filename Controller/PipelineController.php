@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Controller;
 
 use Mautic\CoreBundle\Controller\AbstractStandardFormController;
+use Mautic\CoreBundle\Service\FlashBag;
 use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
@@ -172,11 +173,28 @@ class PipelineController extends AbstractStandardFormController
 
     public function deleteAction(Request $request, int|string $objectId): JsonResponse|RedirectResponse
     {
+        $pipeline = $this->pipelineModel->getEntity((int) $objectId);
+        if ($request->isMethod(Request::METHOD_POST) && $pipeline instanceof Pipeline && $this->checkActionPermission('delete', $pipeline) && $this->pipelineModel->hasDeals($pipeline)) {
+            $this->addFlashMessage('mautomic_crm.pipeline.has_deals', ['%name%' => $pipeline->getName()], FlashBag::LEVEL_ERROR);
+            // The rest answers as after a deletion, without deleting
+            $request->setMethod(Request::METHOD_GET);
+        }
+
         return parent::deleteStandard($request, $objectId);
     }
 
     public function batchDeleteAction(Request $request): JsonResponse|RedirectResponse
     {
+        $ids = array_map(intval(...), (array) json_decode((string) $request->query->get('ids', '[]'), true));
+        foreach ($request->isMethod(Request::METHOD_POST) ? $ids : [] as $key => $id) {
+            $pipeline = $this->pipelineModel->getEntity($id);
+            if ($pipeline instanceof Pipeline && $this->pipelineModel->hasDeals($pipeline)) {
+                $this->addFlashMessage('mautomic_crm.pipeline.has_deals', ['%name%' => $pipeline->getName()], FlashBag::LEVEL_ERROR);
+                unset($ids[$key]);
+            }
+        }
+        $request->query->set('ids', json_encode(array_values($ids), JSON_THROW_ON_ERROR));
+
         return parent::batchDeleteStandard($request);
     }
 }

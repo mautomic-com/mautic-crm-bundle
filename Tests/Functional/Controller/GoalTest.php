@@ -111,6 +111,15 @@ class GoalTest extends MauticMysqlTestCase
         $this->assertCount(0, $this->em->getRepository(Goal::class)->findAll());
     }
 
+    public function testAmountsAsPeopleWriteThem(): void
+    {
+        $this->saveGoals([$this->julia->getId() => ['1 000,50', 'EUR', 'month'], $this->adam->getId() => ['40,000', 'EUR', 'month']]);
+
+        $amounts = array_map(static fn (Goal $goal): float => (float) $goal->getAmount(), $this->em->getRepository(Goal::class)->findAll());
+        sort($amounts);
+        $this->assertSame([1000.5, 40000.0], $amounts);
+    }
+
     private function win(User $user, string $amount, string $currency = 'EUR', string $when = 'now'): void
     {
         $this->createDeal('Won '.$amount, $this->pipeline, 'Won', $user, $amount, $currency)->setClosedAt(new \DateTime($when));

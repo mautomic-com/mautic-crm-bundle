@@ -8,6 +8,7 @@ use Mautic\CoreBundle\Controller\CommonController;
 use Mautic\CoreBundle\Service\FlashBag;
 use Mautic\UserBundle\Entity\User;
 use Mautic\UserBundle\Entity\UserRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Import;
 use MauticPlugin\MautomicCrmBundle\Entity\ImportRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
@@ -18,7 +19,6 @@ use MauticPlugin\MautomicCrmBundle\Import\ImportException;
 use MauticPlugin\MautomicCrmBundle\Import\ImportOptions;
 use MauticPlugin\MautomicCrmBundle\Import\ImportRunner;
 use MauticPlugin\MautomicCrmBundle\Import\Records;
-use MauticPlugin\MautomicCrmBundle\Model\ForecastModel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -54,7 +54,7 @@ class ImportController extends CommonController
 
     private UserRepository $users;
 
-    private ForecastModel $forecastModel;
+    private DealRepository $deals;
 
     private CrmSettings $settings;
 
@@ -67,7 +67,7 @@ class ImportController extends CommonController
         Records $records,
         PipelineRepository $pipelines,
         UserRepository $users,
-        ForecastModel $forecastModel,
+        DealRepository $deals,
         CrmSettings $settings,
         RecordVisibility $visibility,
     ): void {
@@ -76,7 +76,7 @@ class ImportController extends CommonController
         $this->records       = $records;
         $this->pipelines     = $pipelines;
         $this->users         = $users;
-        $this->forecastModel = $forecastModel;
+        $this->deals = $deals;
         $this->settings      = $settings;
         $this->visibility    = $visibility;
     }
@@ -86,6 +86,9 @@ class ImportController extends CommonController
         $this->checkAccess($type);
 
         $isHubSpot = $request->query->getBoolean('hubspot');
+        if ($isHubSpot && !$this->security->isGranted('mautomic_crm:settings:edit')) {
+            $this->throwAccessDenied();
+        }
         if ($request->isMethod('POST')) {
             return $this->upload($request, $type, $isHubSpot);
         }
@@ -123,8 +126,10 @@ class ImportController extends CommonController
                 if ($import->getOptions()->isHubSpot) {
                     // Step 2 of the move shows them
                     $import->setOptions($import->getOptions()->with(['people' => $this->runner->preview($import)->people]));
-                    $this->imports->saveEntity($import);
                 }
+                \assert($this->user instanceof User);
+                $import->setAddedBy($this->user);
+                $this->imports->saveEntity($import);
                 $this->imports->start($import);
             } else {
                 $this->saveOptions($request, $import);
@@ -159,6 +164,7 @@ class ImportController extends CommonController
 
     /**
      * Imports some rows. The page calls it again and again; without the page the command mautomic:import does the same.
+     * Only for whoever started the import, as the records are theirs. Others see how far it is.
      */
     public function runAction(Request $request, int $importId): JsonResponse
     {
@@ -167,9 +173,10 @@ class ImportController extends CommonController
             return new JsonResponse(['error' => $this->translator->trans('mautomic_crm.import.expired', [], 'flashes')], Response::HTTP_FORBIDDEN);
         }
 
-        if (Import::STATUS_RUNNING === $import->getStatus()) {
+        $isRun = false;
+        if (Import::STATUS_RUNNING === $import->getStatus() && $import->getAddedBy() === (int) $this->user->getId()) {
             try {
-                $this->runner->run($import, self::SECONDS);
+                $isRun = $this->runner->run($import, self::SECONDS);
             } catch (ImportException $e) {
                 return new JsonResponse(['error' => $this->translator->trans($e->getMessage(), $e->parameters)], Response::HTTP_UNPROCESSABLE_ENTITY);
             }
@@ -177,6 +184,7 @@ class ImportController extends CommonController
         }
 
         return new JsonResponse([
+            'isRun'     => $isRun,
             'done'      => Import::STATUS_DONE === $import->getStatus(),
             'processed' => $import->getProcessed(),
             'total'     => $import->getTotal(),
@@ -244,7 +252,7 @@ class ImportController extends CommonController
 
             $import = $this->runner->add($type, $upload, new ImportOptions(
                 pipeline: $this->pipelines->getDefaultPipeline()?->getId(),
-                currency: (string) array_key_first($this->forecastModel->getCurrencies(null)),
+                currency: $this->deals->getUsualCurrency() ?? '',
                 stages: $this->settings->getImportStages(),
                 users: $this->settings->getImportUsers(),
                 isHubSpot: $isHubSpot,

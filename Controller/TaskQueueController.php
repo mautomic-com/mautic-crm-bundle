@@ -63,6 +63,11 @@ class TaskQueueController extends AbstractStandardFormController
             $args['viewParameters']['wantsEmail'] = $this->taskReminder->wantsEmail($this->getCurrentUser());
         }
 
+        $queue = $args['viewParameters']['item'] ?? null;
+        if ('view' === $action && $queue instanceof TaskQueue) {
+            $args['viewParameters']['queueItems'] = $this->taskQueueModel->getItemRepository()->findByQueue($queue);
+        }
+
         return $args;
     }
 
@@ -165,7 +170,7 @@ class TaskQueueController extends AbstractStandardFormController
         }
 
         $itemRepo    = $this->taskQueueModel->getItemRepository();
-        $currentItem = $itemRepo->getNextPendingItem((int) $queue->getId());
+        $currentItem = $itemRepo->getNextPendingItem($queue);
         $stats       = $itemRepo->getQueueStats((int) $queue->getId());
         $snoozed     = $itemRepo->countSnoozed((int) $queue->getId());
 
@@ -260,9 +265,7 @@ class TaskQueueController extends AbstractStandardFormController
             return new JsonResponse(['success' => false, 'message' => 'No tasks provided'], Response::HTTP_BAD_REQUEST);
         }
 
-        $this->taskQueueModel->addTasksToQueue($queue, $taskIds);
-
-        return new JsonResponse(['success' => true, 'added' => \count($taskIds)]);
+        return new JsonResponse(['success' => true, 'added' => $this->taskQueueModel->addTasksToQueue($queue, $taskIds)]);
     }
 
     private function viewMyQueue(string $name): Response

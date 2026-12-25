@@ -1,0 +1,9 @@
+{# What a task is about: its deal, when this person may see it, and its contact. Needs task. #}
+{% set deal = task.deal and securityHasEntityAccess('mautomic_crm:deals:viewown', 'mautomic_crm:deals:viewother', task.deal.permissionUser) ? task.deal : null %}
+{% if deal or task.contact %}
+    <div class="text-muted" style="font-size: 12px;">
+        {% if deal %}<a class="text-muted" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_deal_action', {'objectAction': 'view', 'objectId': deal.id}) }}">{{ deal.name }}</a>{% endif %}
+        {%- if deal and task.contact %} &middot; {% endif %}
+        {%- if task.contact %}{{ task.contact.name ?: task.contact.email ?: 'Contact #' ~ task.contact.id }}{% endif %}
+    </div>
+{% endif %}

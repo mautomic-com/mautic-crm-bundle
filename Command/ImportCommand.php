@@ -6,6 +6,7 @@ namespace MauticPlugin\MautomicCrmBundle\Command;
 
 use Mautic\CoreBundle\Helper\CoreParametersHelper;
 use Mautic\CoreBundle\Helper\UserHelper;
+use Mautic\UserBundle\Entity\UserRepository;
 use Mautic\UserBundle\Security\UserTokenSetter;
 use MauticPlugin\MautomicCrmBundle\Entity\Import;
 use MauticPlugin\MautomicCrmBundle\Entity\ImportRepository;
@@ -30,6 +31,7 @@ class ImportCommand extends Command
         private ImportRunner $runner,
         private UserTokenSetter $userTokenSetter,
         private UserHelper $userHelper,
+        private UserRepository $users,
         private CoreParametersHelper $parameters,
     ) {
         parent::__construct();
@@ -39,10 +41,24 @@ class ImportCommand extends Command
     {
         $io     = new SymfonyStyle($input, $output);
         $failed = false;
+        $userId = null;
         $zone   = date_default_timezone_get();
 
         foreach ($this->imports->findRunningIds() as $id) {
             while (null !== ($import = $this->imports->reload($id)) && Import::STATUS_RUNNING === $import->getStatus()) {
+                // Mautic remembers permissions until the end of the command
+                if (null !== $userId && $userId !== $import->getAddedBy()) {
+                    $io->info(sprintf('%s was started by another person. The next run of this command goes on with it.', $import->getName()));
+                    break;
+                }
+
+                if (null === $this->users->find($import->getAddedBy())) {
+                    $io->error(sprintf('%s cannot be imported: the user who started it does not exist any more.', $import->getName()));
+                    $this->runner->stop($import);
+                    $failed = true;
+                    break;
+                }
+
                 // The records belong to whoever started the import, with this person's permissions
                 $this->userTokenSetter->setUser($import->getAddedBy());
                 // As in the browser, 9:30 in the file is 9:30 for this person
@@ -52,8 +68,10 @@ class ImportCommand extends Command
                         $io->info(sprintf('%s is being imported by somebody else.', $import->getName()));
                         break;
                     }
+                    $userId = $import->getAddedBy();
                 } catch (ImportException $e) {
                     $io->error(sprintf('%s cannot be imported: %s', $import->getName(), $e->getMessage()));
+                    $this->runner->stop($import);
                     $failed = true;
                     break;
                 }

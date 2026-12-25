@@ -13,13 +13,15 @@ use MauticPlugin\MautomicCrmBundle\Entity\NoteRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
 
 /**
- * What happened to a deal: notes, stage changes, completed tasks, added files and the day it was created, newest first.
+ * What happened to a deal: notes the user may see, stage changes, completed tasks, added files and the day it was
+ * created, newest first.
  */
 final class DealTimeline
 {
     public function __construct(
         private readonly DealStageChangeRepository $stageChangeRepository,
         private readonly NoteRepository $noteRepository,
+        private readonly RecordVisibility $visibility,
     ) {
     }
 
@@ -44,7 +46,10 @@ final class DealTimeline
             ),
             ...array_map(
                 static fn (Note $note): array => self::entry('note', $note->getDateAdded(), $note->getCreatedByUser(), $note),
-                $this->noteRepository->findByDeal($dealId, null === $contact ? null : (int) $contact->getId())
+                array_values(array_filter(
+                    $this->noteRepository->findByDeal($dealId, null === $contact ? null : (int) $contact->getId()),
+                    fn (Note $note): bool => $this->visibility->canOpen('notes', $note)
+                ))
             ),
             ...array_map(
                 static fn (DealFile $file): array => self::entry('file', $file->getAddedAt(), $file->getAddedByUser(), $file),

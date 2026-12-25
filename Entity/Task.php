@@ -261,6 +261,11 @@ class Task extends FormEntity
         return 'completed' === $this->status;
     }
 
+    public function isOverdue(): bool
+    {
+        return !$this->isCompleted() && null !== $this->dueDate && $this->dueDate < new \DateTime();
+    }
+
     public function getCompletedAt(): ?\DateTimeInterface
     {
         return $this->completedAt;

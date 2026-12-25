@@ -8,8 +8,10 @@ use Doctrine\ORM\Mapping as ORM;
 use Mautic\ApiBundle\Serializer\Driver\ApiMetadataDriver;
 use Mautic\CoreBundle\Doctrine\Mapping\ClassMetadataBuilder;
 use Mautic\CoreBundle\Entity\FormEntity;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Regex;
 use Symfony\Component\Validator\Mapping\ClassMetadata;
 
 class DealField extends FormEntity
@@ -76,8 +78,14 @@ class DealField extends FormEntity
             'message' => 'mautomic_crm.deal_field.name.required',
         ]));
 
-        $metadata->addPropertyConstraint('alias', new NotBlank([
-            'message' => 'mautomic_crm.deal_field.alias.required',
+        // Made from the label when it is empty. It is a part of names in the form of a deal
+        $metadata->addPropertyConstraint('alias', new Regex([
+            'pattern' => '/^[a-zA-Z0-9_]+$/',
+            'message' => 'mautomic_crm.deal_field.alias.invalid',
+        ]));
+        $metadata->addConstraint(new UniqueEntity([
+            'fields'  => ['alias'],
+            'message' => 'mautomic_crm.deal_field.alias.unique',
         ]));
 
         $metadata->addPropertyConstraint('type', new NotBlank());

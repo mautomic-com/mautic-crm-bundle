@@ -134,6 +134,8 @@ class ImportRunner
         if (!$this->imports->lock($import, self::LOCK_SECONDS + (int) $seconds)) {
             return false;
         }
+        // Somebody else may have saved rows since it was loaded
+        $this->imports->refresh($import);
 
         $end      = microtime(true) + $seconds;
         $file     = $this->getFile($import);
@@ -168,10 +170,18 @@ class ImportRunner
             $this->forget($importer);
         }
 
-        $this->imports->finish($import);
-        (new Filesystem())->remove($this->getPath($import));
+        $this->stop($import);
 
         return true;
+    }
+
+    /**
+     * Ends an import that nobody can go on with; the records it has saved stay.
+     */
+    public function stop(Import $import): void
+    {
+        $this->imports->finish($import);
+        (new Filesystem())->remove($this->getPath($import));
     }
 
     private function forget(RecordImporter $importer): void

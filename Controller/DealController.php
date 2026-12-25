@@ -12,6 +12,7 @@ use MauticPlugin\MautomicCrmBundle\Entity\DealFieldValueRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFileRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
+use MauticPlugin\MautomicCrmBundle\Form\CustomFieldValues;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealLostType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealNewPersonType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealPersonType;
@@ -174,7 +175,7 @@ class DealController extends AbstractStandardFormController
             if (null !== $entity && method_exists($entity, 'getId')) {
                 /** @var \MauticPlugin\MautomicCrmBundle\Entity\TaskRepository $taskRepo */
                 $taskRepo                        = $this->taskModel->getRepository();
-                $tasks                           = $taskRepo->findByDeal((int) $entity->getId());
+                $tasks                           = array_filter($taskRepo->findByDeal((int) $entity->getId()), fn (Task $task): bool => $this->recordVisibility->canOpen('tasks', $task));
 
                 $files = $this->dealFileRepository->findByDeal((int) $entity->getId());
 
@@ -231,6 +232,12 @@ class DealController extends AbstractStandardFormController
         $isOpened = \is_object($objectId);
         $entity   = $this->getPrefilledEntity($action, $objectId, $isClone);
 
+        $pipelineId = 'new' === $action ? $this->getCurrentRequest()->query->getInt('pipelineId') : 0;
+        if ($pipelineId > 0 && $entity instanceof Deal) {
+            // From the board of this pipeline
+            $this->dealModel->startIn($entity, $this->pipelineRepository->findOneBy(['id' => $pipelineId, 'isPublished' => true]));
+        }
+
         if ('edit' !== $action || !$isClone) {
             return $entity;
         }
@@ -277,20 +284,7 @@ class DealController extends AbstractStandardFormController
             return;
         }
 
-        $request  = $this->getCurrentRequest();
-        $formData = $request->request->all('deal') ?: [];
-
-        $customFieldValues = [];
-        foreach ($formData as $key => $value) {
-            if (str_starts_with($key, 'cf_')) {
-                $alias                     = substr($key, 3);
-                $customFieldValues[$alias] = \is_string($value) ? $value : (string) $value;
-            }
-        }
-
-        if (!empty($customFieldValues)) {
-            $this->dealFieldValueRepository->saveValues($entity, $customFieldValues);
-        }
+        $this->dealFieldValueRepository->saveValues($entity, CustomFieldValues::fromForm($form));
     }
 
     /**

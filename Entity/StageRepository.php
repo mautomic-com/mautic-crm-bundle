@@ -27,6 +27,32 @@ class StageRepository extends CommonRepository
     }
 
     /**
+     * Stages of the pipeline that have deals, so they can't be deleted.
+     *
+     * @return array<int, array{name: string, deals: int}> by ID
+     */
+    public function findUsed(int $pipelineId): array
+    {
+        /** @var array<array{id: int, name: string, deals: int|string}> $rows */
+        $rows = $this->getEntityManager()->createQueryBuilder()
+            ->select('s.id, s.name, COUNT(d.id) AS deals')
+            ->from(Deal::class, 'd')
+            ->join('d.stage', 's')
+            ->where('s.pipeline = :pipeline')
+            ->setParameter('pipeline', $pipelineId)
+            ->groupBy('s.id, s.name')
+            ->getQuery()
+            ->getArrayResult();
+
+        $used = [];
+        foreach ($rows as $row) {
+            $used[$row['id']] = ['name' => $row['name'], 'deals' => (int) $row['deals']];
+        }
+
+        return $used;
+    }
+
+    /**
      * @return Stage[]
      */
     public function getStagesByPipeline(int $pipelineId): array

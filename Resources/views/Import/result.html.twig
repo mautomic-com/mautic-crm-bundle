@@ -58,7 +58,8 @@
                           if (answer.done) {
                               window.location.reload();
                           } else {
-                              window.setTimeout(next, 200);
+                              // Somebody else, or another window, is importing it
+                              window.setTimeout(next, answer.isRun ? 200 : 3000);
                           }
                       }).fail(function(xhr) {
                           var message = xhr.responseJSON && xhr.responseJSON.error;

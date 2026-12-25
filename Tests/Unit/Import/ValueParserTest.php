@@ -36,6 +36,26 @@ class ValueParserTest extends TestCase
         yield ['$12,000', '12000.00'];
         yield ['0.125', '0.13'];
         yield ['-50', '-50.00'];
+        yield ['1.0E7', '10000000.00'];
+        yield ['1,25E+06', '1250000.00'];
+    }
+
+    #[DataProvider('numberProvider')]
+    public function testNumber(string $text, string $expected): void
+    {
+        $this->assertSame($expected, ValueParser::number($text, true));
+    }
+
+    /**
+     * @return iterable<array{string, string}>
+     */
+    public static function numberProvider(): iterable
+    {
+        yield ['1.200,50', '1200.50'];
+        yield ['1,200', '1200'];
+        yield ['1.125', '1.125'];
+        yield ['12,5', '12.5'];
+        yield ['3', '3'];
     }
 
     #[DataProvider('dateProvider')]

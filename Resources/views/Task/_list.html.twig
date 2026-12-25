@@ -13,14 +13,14 @@
                     'sessionVar': 'mautomic_crm_task',
                     'orderBy': 't.title',
                     'text': 'mautomic_crm.task.title',
-                    'default': true,
                 }) }}
 
                 {{ include('@MauticCore/Helper/tableheader.html.twig', {
                     'sessionVar': 'mautomic_crm_task',
                     'orderBy': 't.dueDate',
                     'text': 'mautomic_crm.task.due_date',
-                    'class': 'visible-md visible-lg',
+                    'class': 'hidden-xs',
+                    'default': true,
                 }) }}
 
                 {{ include('@MauticCore/Helper/tableheader.html.twig', {
@@ -31,7 +31,7 @@
 
                 {{ include('@MauticCore/Helper/tableheader.html.twig', {
                     'sessionVar': 'mautomic_crm_task',
-                    'text': 'mautomic_crm.task.status',
+                    'text': 'mautomic_crm.task.owner',
                     'class': 'visible-md visible-lg',
                 }) }}
 
@@ -57,15 +57,20 @@
                         }) }}
                     </td>
                     <td>
+                        {{ include('@MautomicCrm/Task/_tick.html.twig', {'task': item}, with_context = false) }}
                         <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_action', {'objectId': item.id, 'objectAction': 'view'}) }}">
-                            {{ item.title }}
+                            {{- item.title -}}
                         </a>
+                        {{ include('@MautomicCrm/Task/_about.html.twig', {'task': item}, with_context = false) }}
+                        {% if item.dueDate %}
+                            <div class="visible-xs {{ item.isOverdue ? 'text-danger' : 'text-muted' }}" style="font-size: 12px;">{{ item.dueDate|date('Y-m-d H:i') }}</div>
+                        {% endif %}
                     </td>
-                    <td class="visible-md visible-lg">
+                    <td class="hidden-xs{{ item.isOverdue ? ' text-danger' }}" style="white-space: nowrap;">
                         {% if item.dueDate %}{{ item.dueDate|date('Y-m-d H:i') }}{% endif %}
                     </td>
                     <td class="visible-md visible-lg">{{ ('mautomic_crm.task.priority.' ~ item.priority)|trans }}</td>
-                    <td class="visible-md visible-lg">{{ ('mautomic_crm.task.status.' ~ item.status)|trans }}</td>
+                    <td class="visible-md visible-lg">{{ item.owner ? item.owner.name }}</td>
                     <td class="visible-md visible-lg">{{ item.id }}</td>
                 </tr>
             {% endfor %}
@@ -79,8 +84,9 @@
             'limit': limit,
             'baseUrl': path('mautic_mautomic_crm_task_index'),
             'sessionVar': 'mautomic_crm_task',
+            'queryString': showQuery is empty ? '' : '&' ~ showQuery|url_encode,
         }) }}
     </div>
 {% else %}
-    {{ include('@MauticCore/Helper/noresults.html.twig', {'tip': 'mautomic_crm.task.noresults.tip'}) }}
+    {{ include('@MauticCore/Helper/noresults.html.twig', show == 'open' ? {'tip': 'mautomic_crm.task.noresults.tip'} : {'message': 'mautomic_crm.task.noresults.tab'}) }}
 {% endif %}

@@ -24,7 +24,8 @@ HubSpot-style CRM plugin for [Mautic](https://mautic.org/) 7 — deals, pipeline
 - **Move from HubSpot**: Deals, tasks and notes with their authors and dates; see the [guide](docs/hubspot.md)
 - **Export**: The deal list, a filtered one or a saved view, as a CSV file for Excel
 - **Files**: Quotes and contracts attached to a deal, visible only to people who may view it
-- **Tasks**: Action items with due dates, priorities, and user assignment
+- **Tasks**: Action items with due dates, priorities, and user assignment, completed with one click
+- **Search**: Deals and tasks in Mautic's search, also by company and contact
 - **Notes**: Log calls, meetings, and general notes on deals and contacts
 - **Campaign Integration**: Create deals automatically from Mautic campaign workflows, and react when a deal moves to a chosen stage
 - **Permissions**: Full role-based access control. A deal, task or task queue belongs to its owner, or to its creator when nobody owns it
