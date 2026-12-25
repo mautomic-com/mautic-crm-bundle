@@ -1,0 +1,53 @@
+{# Mailboxes in the CRM settings #}
+{% if items|length > 0 %}
+    <div class="table-responsive page-list">
+        <table class="table table-hover mailbox-list" id="mailboxTable">
+            <thead>
+            <tr>
+                {{ include('@MauticCore/Helper/tableheader.html.twig', {'checkall': 'true', 'target': '#mailboxTable'}) }}
+                {{ include('@MauticCore/Helper/tableheader.html.twig', {'sessionVar': 'mautomic_crm_mailbox', 'orderBy': 'mb.name', 'text': 'mautomic_crm.mailbox.name', 'default': true}) }}
+                {{ include('@MauticCore/Helper/tableheader.html.twig', {'sessionVar': 'mautomic_crm_mailbox', 'orderBy': 'mb.email', 'text': 'mautomic_crm.mailbox.email'}) }}
+                {{ include('@MauticCore/Helper/tableheader.html.twig', {'sessionVar': 'mautomic_crm_mailbox', 'text': 'mautomic_crm.mailbox.state'}) }}
+            </tr>
+            </thead>
+            <tbody>
+            {% for item in items %}
+                <tr>
+                    <td>
+                        {{ include('@MauticCore/Helper/list_actions.html.twig', {
+                            'item': item,
+                            'templateButtons': {
+                                'edit': permissions['mautomic_crm:settings:edit'],
+                                'delete': permissions['mautomic_crm:settings:delete'],
+                            },
+                            'routeBase': 'mautic_mautomic_crm_mailbox',
+                            'translationBase': 'mautomic_crm.mailbox',
+                        }) }}
+                    </td>
+                    <td>
+                        {{ include('@MauticCore/Helper/publishstatus_icon.html.twig', {'item': item, 'model': 'mautomic_crm.mailbox'}) }}
+                        <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_mailbox_action', {'objectId': item.id, 'objectAction': 'edit'}) }}">{{ item.name }}</a>
+                    </td>
+                    <td>{{ item.email }}</td>
+                    <td>
+                        {% if item.error %}<span class="text-danger">{{ item.error|trans({'%server%': item.imapHost, '%detail%': item.errorDetail}) }}</span>
+                        {% elseif item.checkedAt %}{{ 'mautomic_crm.inbox.checked'|trans({'%date%': dateToText(item.checkedAt)}) }}
+                        {% else %}{{ 'mautomic_crm.mailbox.state.new'|trans }}{% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="panel-footer">
+        {{ include('@MauticCore/Helper/pagination.html.twig', {
+            'totalItems': items|length,
+            'page': page,
+            'limit': limit,
+            'baseUrl': path('mautic_mautomic_crm_mailbox_index'),
+            'sessionVar': 'mautomic_crm_mailbox',
+        }) }}
+    </div>
+{% else %}
+    {{ include('@MauticCore/Helper/noresults.html.twig', {'tip': 'mautomic_crm.mailbox.noresults.tip'}) }}
+{% endif %}

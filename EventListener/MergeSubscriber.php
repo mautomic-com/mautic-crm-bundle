@@ -12,6 +12,7 @@ use Mautic\LeadBundle\LeadEvents;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealContact;
 use MauticPlugin\MautomicCrmBundle\Entity\DealContactRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\MailThread;
 use MauticPlugin\MautomicCrmBundle\Entity\Note;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -43,7 +44,7 @@ class MergeSubscriber implements EventSubscriberInterface
     {
         $this->mergePeople($event->getVictor(), $event->getLoser());
 
-        foreach ([Deal::class, Task::class, Note::class] as $entity) {
+        foreach ([Deal::class, Task::class, Note::class, MailThread::class] as $entity) {
             $this->move($entity, 'contact', (int) $event->getLoser()->getId(), (int) $event->getVictor()->getId());
         }
     }

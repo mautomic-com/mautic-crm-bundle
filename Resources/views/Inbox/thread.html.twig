@@ -1,0 +1,153 @@
+{# A conversation. Needs thread, messages with their text and quote as HTML, form, recipient, draft, maxFilesSize and what the user can do. #}
+{% extends '@MauticCore/Default/content.html.twig' %}
+
+{% block mauticContent %}mautomic_crm_inbox{% endblock %}
+
+{% block headerTitle %}{{ thread.subject ?: 'mautomic_crm.inbox.no_subject'|trans }}{% endblock %}
+
+{% block content %}
+  {% set token = csrf_token(constant('MauticPlugin\\MautomicCrmBundle\\Controller\\InboxController::CSRF_TOKEN_ID')) %}
+  {% set routeId = {'threadId': thread.id} %}
+  <div class="crm-thread">
+      <div class="crm-thread__bar">
+          <a class="btn btn-tertiary btn-sm" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_inbox_index') }}"><i class="ri-arrow-left-line" aria-hidden="true"></i> {{ 'mautomic_crm.inbox'|trans }}</a>
+          <form method="post" action="{{ path('mautic_mautomic_crm_inbox_status') }}" id="thread-status">
+              <input type="hidden" name="_token" value="{{ token }}">
+              <input type="hidden" name="ids[]" value="{{ thread.id }}">
+              <input type="hidden" name="status" value="{{ thread.isOpen ? 'done' : 'open' }}">
+              <button type="submit" class="btn btn-secondary btn-sm btn-nospin"><i class="{{ thread.isOpen ? 'ri-check-line' : 'ri-inbox-line' }}" aria-hidden="true"></i> {{ (thread.isOpen ? 'mautomic_crm.inbox.finish' : 'mautomic_crm.inbox.open_again')|trans }}</button>
+          </form>
+      </div>
+      <div class="crm-thread__columns">
+          <div class="crm-thread__main">
+              {% for entry in messages %}
+                  {% set message = entry.message %}
+                  <details class="crm-message{{ message.isOurs ? ' crm-message--ours' : '' }}"{% if loop.revindex <= 2 or loop.length <= 3 %} open{% endif %}>
+                      <summary>
+                          <strong>{{ message.from.name ?: message.from.email }}</strong>
+                          {% if message.sentByUser %}<span class="text-muted">({{ message.sentByUser }})</span>{% endif %}
+                          <time>{{ dateToFull(message.sentAt) }}</time>
+                      </summary>
+                      <p class="crm-message__to">{{ message.from.email }} → {{ message.to|map(p => p.email)|join(', ') }}{% if message.cc %} · {{ 'mautomic_crm.inbox.cc'|trans }}: {{ message.cc|map(p => p.email)|join(', ') }}{% endif %}</p>
+                      <div class="crm-message__text">{{ entry.text ? entry.text|raw : 'mautomic_crm.inbox.no_text'|trans }}</div>
+                      {% if entry.quote %}
+                          <details class="crm-message__quote"><summary>{{ 'mautomic_crm.inbox.quote'|trans }}</summary>{{ entry.quote|raw }}</details>
+                      {% endif %}
+                      {% if message.attachments %}
+                          <div class="crm-message__files">
+                              {% for file in message.attachments %}
+                                  <a href="{{ path('mautic_mautomic_crm_inbox_attachment', {'messageId': message.id, 'number': loop.index0}) }}" download><i class="ri-attachment-2" aria-hidden="true"></i> {{ file.name }} <span class="text-muted">{{ file.sizeText }}</span></a>
+                              {% endfor %}
+                          </div>
+                      {% endif %}
+                  </details>
+              {% endfor %}
+              <form method="post" enctype="multipart/form-data" action="{{ path('mautic_mautomic_crm_inbox_reply', routeId) }}" id="thread-reply" class="crm-reply">
+                  <input type="hidden" name="_token" value="{{ token }}">
+                  <label class="control-label" for="reply-text">{{ 'mautomic_crm.inbox.reply.to'|trans({'%name%': recipient.name ? recipient.name ~ ' <' ~ recipient.email ~ '>' : recipient.email}) }}</label>
+                  <textarea id="reply-text" name="text" rows="8" class="form-control not-chosen" required>{{ draft.text }}</textarea>
+                  <div class="crm-reply__more">
+                      <div>
+                          <label class="control-label" for="reply-cc">{{ 'mautomic_crm.inbox.cc'|trans }}</label>
+                          <input type="text" id="reply-cc" name="cc" value="{{ draft.cc }}" class="form-control" autocomplete="off">
+                      </div>
+                      <div>
+                          <label class="control-label" for="reply-files">{{ 'mautomic_crm.inbox.files'|trans }}</label>
+                          <input type="file" id="reply-files" name="files[]" multiple class="form-control" data-max-size="{{ maxFilesSize }}">
+                      </div>
+                  </div>
+                  <p class="text-danger" role="alert" hidden>{{ 'mautomic_crm.inbox.reply.too_large'|trans({}, 'flashes') }}</p>
+                  <div class="crm-reply__actions">
+                      <button type="submit" class="btn btn-primary btn-nospin">{{ 'mautomic_crm.inbox.reply.send'|trans }}</button>
+                      <button type="submit" name="done" value="1" class="btn btn-secondary btn-nospin">{{ 'mautomic_crm.inbox.reply.send_done'|trans }}</button>
+                      <span class="text-muted">{{ 'mautomic_crm.inbox.reply.from'|trans({'%email%': thread.mailbox.email}) }}</span>
+                  </div>
+              </form>
+          </div>
+          <aside class="crm-thread__side">
+              <section>
+                  <h4>{{ 'mautomic_crm.inbox.person'|trans }}</h4>
+                  {% if thread.contact %}
+                      {% if canOpenContact %}
+                          <a data-toggle="ajax" href="{{ path('mautic_contact_action', {'objectAction': 'view', 'objectId': thread.contact.id}) }}">{{ thread.contact.name ?: thread.contact.email }}</a>
+                          {% if thread.contact.company %}<div class="text-muted">{{ thread.contact.company }}</div>{% endif %}
+                      {% else %}
+                          {{ thread.personName }}
+                      {% endif %}
+                  {% else %}
+                      <div>{{ thread.personName }}</div>
+                      {% if canCreateContact %}
+                          <form method="post" action="{{ path('mautic_mautomic_crm_inbox_contact', routeId) }}" id="thread-contact">
+                              <input type="hidden" name="_token" value="{{ token }}">
+                              <button type="submit" class="btn btn-tertiary btn-sm btn-nospin"><i class="ri-user-add-line" aria-hidden="true"></i> {{ 'mautomic_crm.inbox.contact.add'|trans }}</button>
+                          </form>
+                      {% endif %}
+                  {% endif %}
+                  <div class="text-muted">{{ thread.personEmail }}</div>
+              </section>
+              <section>
+                  {{ form_start(form, {'attr': {'id': 'thread-save'}}) }}
+                      {{ form_row(form.owner) }}
+                      {{ form_row(form.deal) }}
+                      <button type="submit" class="btn btn-secondary btn-sm btn-nospin">{{ 'mautic.core.form.save'|trans }}</button>
+                  {{ form_end(form) }}
+              </section>
+              <section class="crm-thread__links">
+                  {% if thread.deal and canOpenDeal %}
+                      <a class="btn btn-tertiary btn-sm" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_deal_action', {'objectAction': 'view', 'objectId': thread.deal.id}) }}"><i class="ri-briefcase-line" aria-hidden="true"></i> {{ 'mautomic_crm.inbox.deal.open'|trans }}</a>
+                  {% elseif not thread.deal and canCreateDeal %}
+                      <form method="post" action="{{ path('mautic_mautomic_crm_inbox_deal', routeId) }}" id="thread-deal">
+                          <input type="hidden" name="_token" value="{{ token }}">
+                          <button type="submit" class="btn btn-tertiary btn-sm btn-nospin"><i class="ri-add-line" aria-hidden="true"></i> {{ 'mautomic_crm.deal.new'|trans }}</button>
+                      </form>
+                  {% endif %}
+                  {% if canCreateTask and (thread.contact and canOpenContact or thread.deal and canOpenDeal) %}
+                      <a class="btn btn-tertiary btn-sm" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_action', {'objectAction': 'new'}|merge(thread.deal and canOpenDeal ? {'dealId': thread.deal.id} : {'contactId': thread.contact.id})) }}"><i class="ri-add-line" aria-hidden="true"></i> {{ 'mautomic_crm.task.new'|trans }}</a>
+                  {% endif %}
+              </section>
+          </aside>
+      </div>
+  </div>
+  <style>
+      .crm-thread__bar { display: flex; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border-subtle-01, #e0e0e0); }
+      .crm-thread form { margin: 0; }
+      .crm-thread__columns { display: grid; grid-template-columns: minmax(0, 1fr) 300px; }
+      .crm-thread__main { padding: 16px; border-right: 1px solid var(--border-subtle-01, #e0e0e0); }
+      .crm-thread__side section { padding: 16px; border-bottom: 1px solid var(--border-subtle-01, #e0e0e0); overflow-wrap: anywhere; }
+      .crm-thread__side h4 { margin: 0 0 8px; }
+      .crm-thread__links { display: flex; flex-wrap: wrap; gap: 8px; }
+      .crm-message { margin-bottom: 12px; border: 1px solid var(--border-subtle-01, #e0e0e0); border-radius: var(--border-radius-md, 6px); }
+      .crm-message--ours { background: var(--layer-01, #f4f4f4); }
+      .crm-message > summary { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; cursor: pointer; }
+      .crm-message > summary time { margin-left: auto; color: var(--text-secondary, #525252); font-size: 12px; }
+      .crm-message__to { margin: 0; padding: 0 16px 8px; color: var(--text-secondary, #525252); font-size: 12px; overflow-wrap: anywhere; }
+      .crm-message__text, .crm-message__quote, .crm-message__files { padding: 0 16px 16px; overflow-wrap: anywhere; }
+      .crm-message__files a { display: block; }
+      .crm-thread .btn { margin-left: 0; }
+      .crm-message__quote { color: var(--text-secondary, #525252); }
+      .crm-message__quote summary { margin-bottom: 8px; cursor: pointer; }
+      .crm-reply { margin-top: 24px !important; }
+      .crm-reply__more { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+      .crm-reply__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+      @media (max-width: 991px) {
+          .crm-thread__columns { grid-template-columns: minmax(0, 1fr); }
+          .crm-thread__main { border-right: 0; }
+          .crm-reply__more { grid-template-columns: 1fr; }
+      }
+  </style>
+  <script>
+      (function() {
+          var form = document.getElementById('thread-reply');
+          var files = document.getElementById('reply-files');
+          form.addEventListener('submit', function(event) {
+              var size = Array.prototype.reduce.call(files.files, function(sum, file) { return sum + file.size; }, 0);
+              var isTooLarge = size > Number(files.dataset.maxSize);
+              form.querySelector('[role="alert"]').hidden = !isTooLarge;
+              if (isTooLarge || form.dataset.sending) { event.preventDefault(); return; }
+              // A second click would send it twice. Later, because a disabled button isn't sent with the form.
+              form.dataset.sending = '1';
+              setTimeout(function() { form.querySelectorAll('button').forEach(function(button) { button.disabled = true; }); }, 0);
+          });
+      })();
+  </script>
+{% endblock %}

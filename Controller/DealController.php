@@ -10,6 +10,8 @@ use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldValueRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFileRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\MailThread;
+use MauticPlugin\MautomicCrmBundle\Entity\MailThreadRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
 use MauticPlugin\MautomicCrmBundle\Form\CustomFieldValues;
@@ -27,6 +29,8 @@ use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use MauticPlugin\MautomicCrmBundle\Model\TaskModel;
 use Symfony\Component\Form\Form;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormInterface;
+use Symfony\Component\Form\FormView;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -37,6 +41,7 @@ class DealController extends AbstractStandardFormController
 {
     use PrefillTrait {
         getFormEntity as private getPrefilledEntity;
+        getFormView as private getPrefilledView;
     }
 
     private const CLONE_PREFIX = 'mautic_';
@@ -61,6 +66,8 @@ class DealController extends AbstractStandardFormController
 
     private CrmSettings $crmSettings;
 
+    private MailThreadRepository $mailThreads;
+
     #[Required]
     public function autowireDealController(
         DealModel $dealModel,
@@ -73,6 +80,7 @@ class DealController extends AbstractStandardFormController
         RecordVisibility $recordVisibility,
         DealFileRepository $dealFileRepository,
         CrmSettings $crmSettings,
+        MailThreadRepository $mailThreads,
     ): void {
         $this->dealModel = $dealModel;
         $this->taskModel = $taskModel;
@@ -84,6 +92,7 @@ class DealController extends AbstractStandardFormController
         $this->recordVisibility = $recordVisibility;
         $this->dealFileRepository = $dealFileRepository;
         $this->crmSettings = $crmSettings;
+        $this->mailThreads = $mailThreads;
     }
 
     /**
@@ -238,6 +247,10 @@ class DealController extends AbstractStandardFormController
             $this->dealModel->startIn($entity, $this->pipelineRepository->findOneBy(['id' => $pipelineId, 'isPublished' => true]));
         }
 
+        if ('new' === $action && $entity instanceof Deal && !$isOpened) {
+            $entity->setName(mb_substr((string) $this->getMailThread()?->getSubject(), 0, 191) ?: $entity->getName());
+        }
+
         if ('edit' !== $action || !$isClone) {
             return $entity;
         }
@@ -251,6 +264,31 @@ class DealController extends AbstractStandardFormController
         $original = $this->dealModel->getEntity($this->getOriginalId());
 
         return $original instanceof Deal && $this->recordVisibility->canOpen('deals', $original) ? clone $original : $entity;
+    }
+
+    /**
+     * The conversation in the inbox that a new deal starts from: ?threadId=123.
+     */
+    private function getMailThread(): ?MailThread
+    {
+        $threadId = $this->getCurrentRequest()->query->getInt('threadId');
+
+        return $threadId > 0 && $this->security->isGranted('mautomic_crm:inbox:enable') ? $this->mailThreads->find($threadId) : null;
+    }
+
+    /**
+     * @param mixed $action
+     */
+    protected function getFormView(FormInterface $form, $action): FormView
+    {
+        $view   = $this->getPrefilledView($form, $action);
+        $thread = 'new' === $action ? $this->getMailThread() : null;
+
+        if (null !== $thread) {
+            $view->vars['action'] .= (str_contains((string) $view->vars['action'], '?') ? '&' : '?').'threadId='.$thread->getId();
+        }
+
+        return $view;
     }
 
     private function getOriginalId(): int
@@ -285,6 +323,12 @@ class DealController extends AbstractStandardFormController
         }
 
         $this->dealFieldValueRepository->saveValues($entity, CustomFieldValues::fromForm($form));
+
+        $thread = 'new' === $action ? $this->getMailThread() : null;
+        if (null !== $thread) {
+            $thread->setDeal($entity);
+            $this->mailThreads->saveEntity($thread);
+        }
     }
 
     /**

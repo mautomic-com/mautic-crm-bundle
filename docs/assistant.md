@@ -40,6 +40,7 @@ delete the keys of everybody. A key also stops when its user is unpublished or d
 - A person's key shows what this person may see in the CRM, checked at every question. Changed permissions count at once.
 - Answers go to the company that runs the assistant. They have names of people, companies and deals, amounts and texts of notes.
   Email addresses and phone numbers of contacts stay in Mautic, unless somebody wrote them in a text.
+  The messages of the inbox aren't available to it.
 - Notes can have text from people outside the company. The assistant is told to treat it as information and not as instructions.
   As it can't change anything here, a trick in a note can't change the CRM. Remember the other tools your assistant can use.
 

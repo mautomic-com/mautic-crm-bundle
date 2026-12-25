@@ -78,8 +78,8 @@ class DealTimelineTest extends MauticMysqlTestCase
     {
         $buttons = $this->openDeal()->filter('#deal-timeline [data-timeline-type]');
 
-        $this->assertSame(['', 'note', 'stage', 'task', 'file'], $buttons->extract(['data-timeline-type']));
-        $this->assertSame(['true', 'false', 'false', 'false', 'false'], $buttons->extract(['aria-pressed']));
+        $this->assertSame(['', 'email', 'note', 'stage', 'task', 'file'], $buttons->extract(['data-timeline-type']));
+        $this->assertSame(['true', 'false', 'false', 'false', 'false', 'false'], $buttons->extract(['aria-pressed']));
     }
 
     public function testCompletedTasksLeaveTheListOfOpenTasks(): void

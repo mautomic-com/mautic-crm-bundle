@@ -17,6 +17,7 @@ HubSpot-style CRM plugin for [Mautic](https://mautic.org/) 7 — deals, pipeline
 - **Deals**: Track revenue opportunities linked to a company, a pipeline stage, and several contacts, each with a role, and why they were lost; the list has filters, also by custom fields, and saves them as views, private or shared with the team
 - **Timeline**: Notes, stage changes, and completed tasks of a deal in one list, with who and when
 - **Source**: Every new deal knows the campaign or the UTM tags it came from, and the dashboard shows which sources bring won deals
+- **Inbox**: The mailbox of your team in the CRM: assign, answer, and turn messages into deals ([how to connect](docs/inbox.md))
 - **Ask Claude**: Claude and other assistants can answer questions about your CRM, without changing anything ([how to connect](docs/assistant.md))
 - **Stuck deals**: Days in the stage on every card, a limit for each stage and a warning when a deal reaches it
 - **Goals**: What each person should win in a month, quarter or year, and how much is missing
@@ -200,6 +201,16 @@ The dashboard compares it with the deals won in the chosen period, by the day th
 - A quarter has three monthly goals, and a month a third of a quarterly one.
 - Deals in another currency than the goal are mentioned, but not added.
 - Whoever may view only their own deals sees only their own goal.
+
+## Inbox
+
+**CRM > Inbox** has all messages of the mailboxes connected in **CRM Settings > Mailboxes**. [docs/inbox.md](docs/inbox.md)
+explains how to connect Gmail, Google Workspace and others, and who sees what. A cron job reads the mailboxes also when nobody
+has the inbox open:
+
+```bash
+*/5 * * * * php /path/to/mautic/bin/console mautomic:mailboxes:sync
+```
 
 ## Import of Deals
 

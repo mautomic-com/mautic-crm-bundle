@@ -8,6 +8,12 @@
             {{ 'mautomic_crm.settings.general'|trans }}
         </a>
     </li>
+    <li class="list-group-item {% if activeTab == 'mailboxes' %}in active{% endif %}">
+        <a href="{{ path('mautic_mautomic_crm_mailbox_index') }}" class="list-group-item-text steps" data-toggle="ajax">
+            <i class="ri-mail-line mr-xs"></i>
+            {{ 'mautomic_crm.mailbox.list'|trans }}
+        </a>
+    </li>
     <li class="list-group-item {% if activeTab == 'deal-fields' %}in active{% endif %}">
         <a href="{{ path('mautic_mautomic_crm_deal_field_index') }}" class="list-group-item-text steps" data-toggle="ajax">
             <i class="ri-input-field mr-xs"></i>

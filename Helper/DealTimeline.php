@@ -8,19 +8,22 @@ use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFile;
 use MauticPlugin\MautomicCrmBundle\Entity\DealStageChange;
 use MauticPlugin\MautomicCrmBundle\Entity\DealStageChangeRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\MailMessage;
+use MauticPlugin\MautomicCrmBundle\Entity\MailMessageRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Note;
 use MauticPlugin\MautomicCrmBundle\Entity\NoteRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
 
 /**
- * What happened to a deal: notes the user may see, stage changes, completed tasks, added files and the day it was
- * created, newest first.
+ * What happened to a deal: messages, notes the user may see, stage changes, completed tasks, added files and the day it
+ * was created, newest first.
  */
 final class DealTimeline
 {
     public function __construct(
         private readonly DealStageChangeRepository $stageChangeRepository,
         private readonly NoteRepository $noteRepository,
+        private readonly MailMessageRepository $messages,
         private readonly RecordVisibility $visibility,
     ) {
     }
@@ -54,6 +57,10 @@ final class DealTimeline
             ...array_map(
                 static fn (DealFile $file): array => self::entry('file', $file->getAddedAt(), $file->getAddedByUser(), $file),
                 $files
+            ),
+            ...array_map(
+                static fn (MailMessage $message): array => self::entry('email', $message->getSentAt(), $message->getSentByUser(), $message),
+                $this->messages->findByDeal($dealId)
             ),
             self::entry('created', $deal->getDateAdded(), $deal->getCreatedByUser(), $deal),
         ];

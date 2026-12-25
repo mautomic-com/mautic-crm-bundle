@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'name'        => 'Mautomic CRM',
     'description' => 'HubSpot-style CRM for Mautic — deals, pipelines, tasks, and notes.',
-    'version'     => '1.0.11-beta',
+    'version'     => '1.0.12-beta',
     'author'      => 'Mautomic',
 
     'routes' => [
@@ -13,6 +13,55 @@ return [
             'mautic_mautomic_crm_dashboard_index' => [
                 'path'       => '/mautomic/dashboard',
                 'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\DashboardController::indexAction',
+            ],
+            'mautic_mautomic_crm_inbox_sync' => [
+                'path'         => '/mautomic/inbox/sync',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\InboxController::syncAction',
+                'method'       => 'POST',
+            ],
+            'mautic_mautomic_crm_inbox_status' => [
+                'path'         => '/mautomic/inbox/status',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\InboxController::statusAction',
+                'method'       => 'POST',
+            ],
+            'mautic_mautomic_crm_inbox_view' => [
+                'path'         => '/mautomic/inbox/conversation/{threadId}',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\InboxController::viewAction',
+                'requirements' => ['threadId' => '\d+'],
+            ],
+            'mautic_mautomic_crm_inbox_save' => [
+                'path'         => '/mautomic/inbox/conversation/{threadId}/save',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\InboxController::saveAction',
+                'method'       => 'POST',
+                'requirements' => ['threadId' => '\d+'],
+            ],
+            'mautic_mautomic_crm_inbox_reply' => [
+                'path'         => '/mautomic/inbox/conversation/{threadId}/reply',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\InboxController::replyAction',
+                'method'       => 'POST',
+                'requirements' => ['threadId' => '\d+'],
+            ],
+            'mautic_mautomic_crm_inbox_contact' => [
+                'path'         => '/mautomic/inbox/conversation/{threadId}/contact',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\InboxController::contactAction',
+                'method'       => 'POST',
+                'requirements' => ['threadId' => '\d+'],
+            ],
+            'mautic_mautomic_crm_inbox_deal' => [
+                'path'         => '/mautomic/inbox/conversation/{threadId}/deal',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\InboxController::dealAction',
+                'method'       => 'POST',
+                'requirements' => ['threadId' => '\d+'],
+            ],
+            'mautic_mautomic_crm_inbox_attachment' => [
+                'path'         => '/mautomic/inbox/message/{messageId}/attachment/{number}',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\InboxController::attachmentAction',
+                'requirements' => ['messageId' => '\d+', 'number' => '\d+'],
+            ],
+            'mautic_mautomic_crm_inbox_index' => [
+                'path'         => '/mautomic/inbox/{page}',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\InboxController::indexAction',
+                'requirements' => ['page' => '\d+'],
             ],
             'mautic_mautomic_crm_pipeline_index' => [
                 'path'       => '/mautomic/pipelines/{page}',
@@ -184,6 +233,14 @@ return [
                 'path'       => '/mautomic-crm/settings/deal-fields/{objectAction}/{objectId}',
                 'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\DealFieldController::executeAction',
             ],
+            'mautic_mautomic_crm_mailbox_index' => [
+                'path'       => '/mautomic-crm/settings/mailboxes/{page}',
+                'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\MailboxController::indexAction',
+            ],
+            'mautic_mautomic_crm_mailbox_action' => [
+                'path'       => '/mautomic-crm/settings/mailboxes/{objectAction}/{objectId}',
+                'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\MailboxController::executeAction',
+            ],
             'mautic_mautomic_crm_lost_reason_index' => [
                 'path'       => '/mautomic-crm/settings/lost-reasons/{page}',
                 'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\LostReasonController::indexAction',
@@ -249,7 +306,7 @@ return [
             'mautomic_crm.crm' => [
                 'id'        => 'mautomic_crm_root',
                 'iconClass' => 'ri-briefcase-line',
-                'access'    => ['mautomic_crm:deals:view', 'mautomic_crm:pipelines:view'],
+                'access'    => ['mautomic_crm:deals:view', 'mautomic_crm:pipelines:view', 'mautomic_crm:inbox:enable'],
                 'priority'  => 60,
             ],
             'mautomic_crm.dashboard' => [
@@ -257,6 +314,12 @@ return [
                 'access'   => 'mautomic_crm:deals:view',
                 'parent'   => 'mautomic_crm.crm',
                 'priority' => 50,
+            ],
+            'mautomic_crm.inbox' => [
+                'route'    => 'mautic_mautomic_crm_inbox_index',
+                'access'   => 'mautomic_crm:inbox:enable',
+                'parent'   => 'mautomic_crm.crm',
+                'priority' => 45,
             ],
             'mautomic_crm.deals' => [
                 'route'    => 'mautic_mautomic_crm_deal_index',

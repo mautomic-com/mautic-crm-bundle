@@ -22,6 +22,7 @@ class MautomicCrmPermissions extends AbstractPermissions
         $this->addStandardPermissions(['settings'], false);
         $this->addCustomPermission('export', ['enable' => 1024]);
         $this->addCustomPermission('goals', ['enable' => 1024]);
+        $this->addCustomPermission('inbox', ['enable' => 1024]);
     }
 
     public function getName(): string
@@ -42,5 +43,6 @@ class MautomicCrmPermissions extends AbstractPermissions
         $this->addStandardFormFields('mautomic_crm', 'settings', $builder, $data, false);
         $this->addCustomFormFields('mautomic_crm', 'export', $builder, 'mautic.core.permissions.export', ['mautic.core.permissions.enable' => 'enable'], $data);
         $this->addCustomFormFields('mautomic_crm', 'goals', $builder, 'mautic.mautomic_crm.permissions.goals', ['mautic.core.permissions.enable' => 'enable'], $data);
+        $this->addCustomFormFields('mautomic_crm', 'inbox', $builder, 'mautic.mautomic_crm.permissions.inbox', ['mautic.core.permissions.enable' => 'enable'], $data);
     }
 }

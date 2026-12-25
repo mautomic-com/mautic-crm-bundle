@@ -10,6 +10,8 @@ use Mautic\LeadBundle\Entity\Lead;
 use Mautic\LeadBundle\Model\CompanyModel;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealContact;
+use MauticPlugin\MautomicCrmBundle\Entity\Mailbox;
+use MauticPlugin\MautomicCrmBundle\Entity\MailThread;
 use MauticPlugin\MautomicCrmBundle\Entity\Note;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
 use MauticPlugin\MautomicCrmBundle\Tests\Functional\RecordsTrait;
@@ -33,6 +35,10 @@ class MergeSubscriberTest extends MauticMysqlTestCase
         $this->em->persist(new DealContact($both, $winner));
         $task = $this->createTask('Call', null, null, $loser);
         $note = $this->createNote('Prefers email', null, null, $loser);
+        $mailbox = (new Mailbox())->setName('Sales')->setEmail('sales@example.com')->setPassword('x')->setImapHost('localhost')->setSmtpHost('localhost');
+        $thread  = (new MailThread($mailbox, 'Hello', 'martha@example.com'))->setContact($loser);
+        $this->em->persist($mailbox);
+        $this->em->persist($thread);
         $this->em->flush();
         [$winnerId, $loserId] = [$winner->getId(), $loser->getId()];
 
@@ -49,6 +55,7 @@ class MergeSubscriberTest extends MauticMysqlTestCase
         }
         $this->assertEquals($winnerId, $this->em->find(Task::class, $task->getId())->getContact()?->getId());
         $this->assertEquals($winnerId, $this->em->find(Note::class, $note->getId())->getContact()?->getId());
+        $this->assertEquals($winnerId, $this->em->find(MailThread::class, $thread->getId())->getContact()?->getId());
     }
 
     public function testDealsMoveToTheCompanyThatStays(): void

@@ -3,7 +3,19 @@
 All notable changes to this plugin are documented here.
 Versions follow the git tags, which Packagist reads as releases.
 
-## [Unreleased] (planned as 1.0.11-beta)
+## [Unreleased] (planned as 1.0.12-beta)
+
+### Added
+- **Inbox**: connect a mailbox of the team, such as sales@yourcompany.com, and all its messages come to **CRM > Inbox**. The
+  team assigns conversations, answers them from the CRM with attachments, and marks them as done; an answer of the customer
+  opens a conversation again. A message becomes a contact and a deal with two clicks, and the deal and the contact show their
+  emails. It works with any provider that has IMAP and SMTP with a password, and with Gmail and Google Workspace through an
+  app password. Microsoft 365 and Outlook.com don't accept passwords and can't be connected yet. Nothing is changed in the
+  mailbox, except that answers are saved with the sent messages. Users need the new permission **Shared inbox**;
+  administrators have it. New messages come while the page is open, and otherwise with the command `mautomic:mailboxes:sync`.
+  See [docs/inbox.md](docs/inbox.md).
+
+## 1.0.11-beta (not released yet)
 
 ### Added
 - Deals and tasks in Mautic's search at the top of every page, also by the name of the company or the contact. The search

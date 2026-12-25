@@ -16,6 +16,8 @@ Task *──0..1 Deal, Contact; *──0..1 Owner
 Deal 1──* DealStageChange                (one move to another stage: from, to, when and by whom)
 Deal 1──* CampaignDeal                   (the contact this deal brought into a campaign)
 DealView                                 (filters of the deal list saved under a name, private or shared)
+Mailbox 1──* MailThread 1──* MailMessage (a shared mailbox, its conversations and their messages as text)
+MailThread *──0..1 Owner (User), Contact, Deal
 TaskQueue 1──* TaskQueueItem *──1 Task   (a saved, ordered list of tasks to work through)
 Note *──0..1 Deal, Contact               (type: general, call, meeting, email)
 ```
@@ -49,6 +51,13 @@ exactly these filters. An owner `me` stands for whoever looks at the list. Views
 
 `AccessKey` lets an assistant read the CRM as its user, see [assistant.md](assistant.md).
 
+`Mail/MailboxSync` reads the inbox and the folder with sent messages of a `Mailbox`, always read-only, and remembers the last
+message of each folder. The page of the inbox and the cron job both run it, so it takes a lock in the database. A message is
+known by its Message-ID, also when it was sent from the CRM or the server numbers its messages anew. It belongs to the
+conversation of the message it answers; `MailMessage::$rootHash`, the first message of a conversation, joins them when the
+answer is read first. Only text is kept: `HtmlToText` drops the HTML, and attachments are read from the mailbox on demand.
+`ImapClient` is our own, because PHP's imap extension is often missing and can't sign in with a token, which Microsoft needs.
+
 `Goal` is the goal of a person from one month on, until their next `Goal`. `SalesGoals` works out the goal of any period from
 them and compares it with `ForecastModel::getWonByPerson()`.
 
@@ -77,7 +86,7 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Deal list | Import of a CSV file: `ImportRunner` reads it in parts, a `RecordImporter` for each kind of record checks and saves a row, `Records` finds what the rows refer to | `Import/`, `Controller/ImportController.php`, `Command/ImportCommand.php` |
 | CRM settings | "Move from HubSpot": the same imports in the right order, marked with `ImportOptions::$isHubSpot` | `Controller/HubSpotController.php` |
 | Pipeline settings | "Add to campaign" on a stage | `EventListener/StageCampaignSubscriber.php` |
-| Contact page | **CRM** tab: deals, open tasks, latest notes; the buttons open the forms with `?contactId=` | `EventListener/ContactTabSubscriber.php`, `Controller/PrefillTrait.php` |
+| Contact page | **CRM** tab: deals, emails, open tasks, latest notes; the buttons open the forms with `?contactId=` | `EventListener/ContactTabSubscriber.php`, `Controller/PrefillTrait.php` |
 | Company page (Mautic 7.3+) | **Deals** tab: totals per currency, open deals, won and lost deals; the button opens the form with `?companyId=` | `EventListener/CompanyTabSubscriber.php`, `Controller/PrefillTrait.php` |
 | Segment builder | Contact filters: deal pipeline, deal stage, deal amount; they match everyone on the deal | `EventListener/SegmentSubscriber.php`, `Segment/DealFilterQueryBuilder.php` |
 | Search at the top of Mautic | Deals and tasks | `EventListener/SearchSubscriber.php`, `Resources/views/Search/` |
@@ -123,8 +132,8 @@ so they follow whatever admin theme is active. The plugin ships no CSS for other
   `name` in `Config/config.php` (`mautomic_deals`, not `deals`).
 - One permission class, `MautomicCrmPermissions` (`mautomic_crm`). Pipelines use standard permissions
   (view, create, edit, delete, publish); deals, tasks and notes use extended ones (adds viewown, editown,
-  deleteown). Setting goals, the export of deals and the CRM settings have their own permissions.
-- Pages that aren't about one entity: import, export, files, goals, settings, and the tick that completes a task
+  deleteown). Setting goals, the export of deals, the shared inbox and the CRM settings have their own permissions.
+- Pages that aren't about one entity: inbox (`Controller/InboxController.php`), import, export, files, goals, settings, and the tick that completes a task
   (`Controller/TaskCompletionController.php`). The assistant answers at a public address with its own keys, see
   `docs/assistant.md`.
 - `getPermissionUser()` of deals, tasks and task queues says whose record it is: its owner, or its creator when it has no
@@ -133,4 +142,4 @@ so they follow whatever admin theme is active. The plugin ships no CSS for other
 
 ## Menu
 
-A top-level "CRM" item with Dashboard, Deals, Pipelines, Tasks and Task Queues, and CRM settings in the admin menu.
+A top-level "CRM" item with Dashboard, Inbox, Deals, Pipelines, Tasks and Task Queues, and CRM settings in the admin menu.
