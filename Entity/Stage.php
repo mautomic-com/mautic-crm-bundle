@@ -15,6 +15,10 @@ use Symfony\Component\Validator\Mapping\ClassMetadata;
 
 class Stage extends FormEntity
 {
+    public const TYPE_OPEN = 'open';
+    public const TYPE_WON  = 'won';
+    public const TYPE_LOST = 'lost';
+
     private ?int $id = null;
 
     private ?string $name = null;

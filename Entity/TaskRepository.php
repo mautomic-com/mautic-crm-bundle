@@ -6,12 +6,38 @@ namespace MauticPlugin\MautomicCrmBundle\Entity;
 
 use Doctrine\ORM\QueryBuilder;
 use Mautic\CoreBundle\Entity\CommonRepository;
+use MauticPlugin\MautomicCrmBundle\Helper\OwnRecordsTrait;
 
 /**
  * @extends CommonRepository<Task>
  */
 class TaskRepository extends CommonRepository
 {
+    use OwnRecordsTrait;
+
+    /**
+     * @param array<string, mixed> $args
+     */
+    public function getEntities(array $args = [])
+    {
+        $alias = $this->getTableAlias();
+        $qb    = $this->_em->createQueryBuilder()
+            ->select($alias)
+            ->from(Task::class, $alias, $alias.'.id');
+
+        if (empty($args['iterable_mode'])) {
+            $qb->addSelect('o', 'd', 'c')
+                ->leftJoin($alias.'.owner', 'o')
+                ->leftJoin($alias.'.deal', 'd')
+                ->leftJoin($alias.'.contact', 'c');
+        }
+
+        $args       = $this->limitToOwner($qb, $args);
+        $args['qb'] = $qb;
+
+        return parent::getEntities($args);
+    }
+
     public function getTableAlias(): string
     {
         return 't';
@@ -165,11 +191,11 @@ class TaskRepository extends CommonRepository
     /**
      * Open tasks linked to the contact directly or through a deal; tasks without a due date come last.
      *
-     * @param int|null $createdBy only tasks created by this user, or null for all
+     * @param int|null $userId only tasks of this user, or null for all
      *
      * @return Task[]
      */
-    public function findOpenTasksForContact(int $contactId, ?int $createdBy = null): array
+    public function findOpenTasksForContact(int $contactId, ?int $userId = null): array
     {
         $qb = $this->createQueryBuilder('t')
             ->addSelect('d', 'o')
@@ -184,10 +210,7 @@ class TaskRepository extends CommonRepository
             ->addOrderBy('t.dueDate', 'ASC')
             ->addOrderBy('t.id', 'ASC');
 
-        if (null !== $createdBy) {
-            $qb->andWhere('t.createdBy = :createdBy')
-                ->setParameter('createdBy', $createdBy);
-        }
+        $this->addOwnerCondition($qb, $userId);
 
         return $qb->getQuery()->getResult();
     }

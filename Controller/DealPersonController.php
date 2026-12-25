@@ -165,7 +165,7 @@ class DealPersonController extends CommonController
     private function denyUnlessCanCreateContacts(): void
     {
         if (!$this->security->isGranted('lead:leads:create')) {
-            $this->accessDenied();
+            $this->throwAccessDenied();
         }
     }
 
@@ -176,8 +176,8 @@ class DealPersonController extends CommonController
             throw $this->createNotFoundException();
         }
 
-        if (!$this->security->hasEntityAccess('mautomic_crm:deals:editown', 'mautomic_crm:deals:editother', $deal->getCreatedBy())) {
-            $this->accessDenied();
+        if (!$this->security->hasEntityAccess('mautomic_crm:deals:editown', 'mautomic_crm:deals:editother', $deal->getPermissionUser())) {
+            $this->throwAccessDenied();
         }
 
         return $deal;

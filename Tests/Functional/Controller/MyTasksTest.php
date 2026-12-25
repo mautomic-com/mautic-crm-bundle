@@ -105,8 +105,8 @@ final class MyTasksTest extends MauticMysqlTestCase
         $widget = $this->openWidget();
         $this->assertStringContainsString('Task given to Julia', $widget->text());
         $this->assertStringNotContainsString('Task of the admin', $widget->text());
-        // Someone else created it and Julia may open only tasks she created, so there is no link to a refused page
-        $this->assertCount(0, $widget->filter('.crm-my-tasks__list a'));
+        // Someone else created it, but it is Julia's now, so she may open it
+        $this->assertCount(1, $widget->filter('.crm-my-tasks__list a'));
 
         $this->client->request('POST', '/s/mautomic/task-queues/focusUpdate/today', ['itemId' => $mine->getId(), 'action' => 'completed']);
         $this->em->clear();

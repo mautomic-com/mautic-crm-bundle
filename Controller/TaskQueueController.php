@@ -7,6 +7,7 @@ namespace MauticPlugin\MautomicCrmBundle\Controller;
 use Mautic\CoreBundle\Controller\AbstractStandardFormController;
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
+use MauticPlugin\MautomicCrmBundle\Entity\TaskQueue;
 use MauticPlugin\MautomicCrmBundle\Entity\TaskQueueItem;
 use MauticPlugin\MautomicCrmBundle\Form\Type\TaskType;
 use MauticPlugin\MautomicCrmBundle\Helper\MyTasks;
@@ -95,6 +96,22 @@ class TaskQueueController extends AbstractStandardFormController
         return 'name';
     }
 
+    /**
+     * Everyone who can view tasks can work through a shared queue.
+     *
+     * @param mixed $action
+     * @param mixed $entity
+     * @param mixed $objectId
+     */
+    protected function checkActionPermission($action, $entity = null, $objectId = null): bool
+    {
+        if ('view' === $action && $entity instanceof TaskQueue && $entity->isShared()) {
+            return $this->visibility->canView('tasks');
+        }
+
+        return (bool) parent::checkActionPermission($action, $entity, $objectId);
+    }
+
     public function indexAction(Request $request, int $page = 1): Response
     {
         return parent::indexStandard($request, $page);
@@ -143,6 +160,10 @@ class TaskQueueController extends AbstractStandardFormController
             return $this->notFound();
         }
 
+        if (!$this->checkActionPermission('view', $queue)) {
+            $this->throwAccessDenied();
+        }
+
         $itemRepo    = $this->taskQueueModel->getItemRepository();
         $currentItem = $itemRepo->getNextPendingItem((int) $queue->getId());
         $stats       = $itemRepo->getQueueStats((int) $queue->getId());
@@ -181,18 +202,22 @@ class TaskQueueController extends AbstractStandardFormController
             return $this->notFound();
         }
 
+        $task = $item->getTask();
+        if (!$this->checkActionPermission('view', $queue) || (null !== $task && !$this->visibility->canChange('tasks', $task))) {
+            $this->throwAccessDenied();
+        }
+
         $action = $request->request->get('action');
 
         if ('completed' === $action) {
             $this->taskQueueModel->updateItemStatus($item, 'completed');
-            $task = $item->getTask();
             if (null !== $task) {
                 $this->complete($task);
             }
         } elseif ('skipped' === $action) {
             $this->taskQueueModel->updateItemStatus($item, 'skipped');
-        } elseif (null !== $item->getTask()) {
-            $this->snoozeOrRemind($request, $item->getTask());
+        } elseif (null !== $task) {
+            $this->snoozeOrRemind($request, $task);
         }
 
         return $this->redirectToFocus((int) $queue->getId());
@@ -222,6 +247,10 @@ class TaskQueueController extends AbstractStandardFormController
 
         if (null === $queue) {
             return new JsonResponse(['success' => false, 'message' => 'Queue not found'], Response::HTTP_NOT_FOUND);
+        }
+
+        if (!$this->visibility->canChange('tasks', $queue)) {
+            $this->throwAccessDenied();
         }
 
         /** @var array<int> $taskIds */
@@ -403,7 +432,7 @@ class TaskQueueController extends AbstractStandardFormController
         return $this->delegateView([
             'viewParameters'  => [
                 'queueId'         => $queueId,
-                'canEdit'         => $this->visibility->canEdit('tasks'),
+                'canEdit'         => ($parameters['task'] ?? null) instanceof Task && $this->visibility->canChange('tasks', $parameters['task']),
                 'snoozeTimes'     => $this->myTasks->getSnoozeTimes(),
                 'reminderChoices' => TaskType::getReminderChoices(),
                 'isMine'          => ($parameters['task'] ?? null)?->getOwner()?->getId() === $this->getCurrentUser()->getId(),

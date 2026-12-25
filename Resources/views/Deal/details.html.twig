@@ -23,9 +23,9 @@
     {{- include('@MauticCore/Helper/page_actions.html.twig', {
         'item': item,
         'templateButtons': {
-            'edit': securityHasEntityAccess(permissions['mautomic_crm:deals:editown'], permissions['mautomic_crm:deals:editother'], item.createdBy),
+            'edit': securityHasEntityAccess(permissions['mautomic_crm:deals:editown'], permissions['mautomic_crm:deals:editother'], item.permissionUser),
             'clone': permissions['mautomic_crm:deals:create'],
-            'delete': securityHasEntityAccess(permissions['mautomic_crm:deals:deleteown'], permissions['mautomic_crm:deals:deleteother'], item.createdBy),
+            'delete': securityHasEntityAccess(permissions['mautomic_crm:deals:deleteown'], permissions['mautomic_crm:deals:deleteother'], item.permissionUser),
         },
         'routeBase': 'mautic_mautomic_crm_deal',
         'langVar': 'mautomic_crm.deal',
@@ -33,7 +33,7 @@
 {% endblock %}
 
 {% block content %}
-  {% set canEdit = securityHasEntityAccess(permissions['mautomic_crm:deals:editown'], permissions['mautomic_crm:deals:editother'], item.createdBy) %}
+  {% set canEdit = securityHasEntityAccess(permissions['mautomic_crm:deals:editown'], permissions['mautomic_crm:deals:editother'], item.permissionUser) %}
   <div class="crm-deal">
       <div class="pa-md">
           {{ include('@MautomicCrm/Deal/_summary.html.twig') }}

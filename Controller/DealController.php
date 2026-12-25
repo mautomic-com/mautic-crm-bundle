@@ -31,7 +31,11 @@ use Symfony\Contracts\Service\Attribute\Required;
 
 class DealController extends AbstractStandardFormController
 {
-    use PrefillTrait;
+    use PrefillTrait {
+        getFormEntity as private getPrefilledEntity;
+    }
+
+    private const CLONE_PREFIX = 'mautic_';
 
     private DealModel $dealModel;
 
@@ -105,7 +109,7 @@ class DealController extends AbstractStandardFormController
         $query     = $filters->toQuery();
         $viewId    = $this->getCurrentRequest()->query->getInt('view');
         $fields    = $this->dealFieldRepository->getPublishedFields();
-        $createdBy = $this->recordVisibility->onlyCreatedBy('deals');
+        $userId = $this->recordVisibility->onlyOf('deals');
         $deals     = $this->dealModel->getRepository();
 
         $args['passthroughVars']['route'] = $this->generateUrl(
@@ -119,8 +123,8 @@ class DealController extends AbstractStandardFormController
                 'params'    => [],
                 'query'     => $query,
                 'unknown'   => 'mautomic_crm.deal.filter.unknown',
-                'owners'    => [DealFilters::ME => $this->translator->trans('mautomic_crm.deal.filter.me')] + $deals->getOwnerChoices(null, $createdBy),
-                'companies' => $deals->getCompanyChoices(null, $createdBy),
+                'owners'    => [DealFilters::ME => $this->translator->trans('mautomic_crm.deal.filter.me')] + $deals->getOwnerChoices(null, $userId),
+                'companies' => $deals->getCompanyChoices(null, $userId),
                 'periods'   => DealFilters::CLOSE_PERIODS,
                 'pipelines' => $this->pipelineRepository->findBy(['isPublished' => true], ['name' => 'ASC']),
                 'statuses'  => DealFilters::STATUSES,
@@ -167,7 +171,7 @@ class DealController extends AbstractStandardFormController
                     $args['viewParameters']['pipelineStages'] = [];
                 }
 
-                $canEdit = $this->security->hasEntityAccess('mautomic_crm:deals:editown', 'mautomic_crm:deals:editother', $entity->getCreatedBy());
+                $canEdit = $this->recordVisibility->canChange('deals', $entity);
                 if ($canEdit) {
                     $args['viewParameters']['lostForm'] = $this->createForm(DealLostType::class)->createView();
 
@@ -192,12 +196,45 @@ class DealController extends AbstractStandardFormController
     }
 
     /**
+     * The form of a clone is saved under the ID "mautic_<original>", so that what isn't in the form comes from the original.
+     *
+     * @param mixed $action
+     * @param mixed $objectId
+     * @param mixed $isClone
+     *
+     * @return mixed
+     */
+    protected function getFormEntity($action, &$objectId = null, &$isClone = false)
+    {
+        $isOpened = \is_object($objectId);
+        $entity   = $this->getPrefilledEntity($action, $objectId, $isClone);
+
+        if ('edit' !== $action || !$isClone) {
+            return $entity;
+        }
+
+        if ($isOpened) {
+            $objectId = self::CLONE_PREFIX.$this->getOriginalId();
+
+            return $entity;
+        }
+
+        $original = $this->dealModel->getEntity($this->getOriginalId());
+
+        return $original instanceof Deal && $this->recordVisibility->canOpen('deals', $original) ? clone $original : $entity;
+    }
+
+    private function getOriginalId(): int
+    {
+        return (int) str_replace(self::CLONE_PREFIX, '', (string) $this->getCurrentRequest()->attributes->get('objectId', '0'));
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function getEntityFormOptions(): array
     {
-        $request = $this->getCurrentRequest();
-        $dealId  = (int) $request->attributes->get('objectId', 0);
+        $dealId = $this->getOriginalId();
 
         $customFieldValues = [];
         if ($dealId > 0) {
@@ -293,11 +330,7 @@ class DealController extends AbstractStandardFormController
             return $this->redirect($this->generateUrl('mautic_mautomic_crm_deal_index'));
         }
 
-        if (!$this->security->hasEntityAccess(
-            'mautomic_crm:deals:editown',
-            'mautomic_crm:deals:editother',
-            $deal->getCreatedBy()
-        )) {
+        if (!$this->recordVisibility->canChange('deals', $deal)) {
             if ($isAjax) {
                 return new JsonResponse(['success' => false, 'message' => 'Permission denied.'], Response::HTTP_FORBIDDEN);
             }
@@ -398,7 +431,7 @@ class DealController extends AbstractStandardFormController
         return parent::newStandard($request);
     }
 
-    public function editAction(Request $request, int|string $objectId, bool $ignorePost = false): JsonResponse|Response
+    public function editAction(Request $request, int|string|Deal $objectId, bool $ignorePost = false): JsonResponse|Response
     {
         return parent::editStandard($request, $objectId, $ignorePost);
     }

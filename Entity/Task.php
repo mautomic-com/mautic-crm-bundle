@@ -15,6 +15,9 @@ use Symfony\Component\Validator\Mapping\ClassMetadata;
 
 class Task extends FormEntity
 {
+    /** Mautic asks for the permission "mautomic_crm:export:enable" with it */
+    public const ENTITY_NAME = 'mautomic_crm';
+
     public const REMINDER_CUSTOM = 'custom';
 
     /** Reminders that follow the due date, with the time to the due date. */
@@ -220,8 +223,12 @@ class Task extends FormEntity
         return $this->status;
     }
 
-    public function setStatus(string $status): self
+    /**
+     * @param string|null $status null, which the API sends for a missing value, means open
+     */
+    public function setStatus(?string $status): self
     {
+        $status ??= 'open';
         $this->isChanged('status', $status);
         $this->status = $status;
 
@@ -273,8 +280,12 @@ class Task extends FormEntity
         return $this->priority;
     }
 
-    public function setPriority(string $priority): self
+    /**
+     * @param string|null $priority null, which the API sends for a missing value, means normal
+     */
+    public function setPriority(?string $priority): self
     {
+        $priority ??= 'normal';
         $this->isChanged('priority', $priority);
         $this->priority = $priority;
 
@@ -305,6 +316,14 @@ class Task extends FormEntity
         $this->contact = $contact;
 
         return $this;
+    }
+
+    /**
+     * Whose record it is: like a contact in Mautic, it belongs to its owner, or to whoever created it when it has none.
+     */
+    public function getPermissionUser(): ?int
+    {
+        return $this->owner?->getId() ?? $this->getCreatedBy();
     }
 
     public function getOwner(): ?User

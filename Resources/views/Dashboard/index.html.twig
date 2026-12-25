@@ -1,391 +1,225 @@
 {% extends '@MauticCore/Default/content.html.twig' %}
 
+{% import _self as ui %}
+
+{# Amounts on tiles and bars are rounded: cents only make them harder to read. #}
+{% macro money(amount, currency) %}{{ amount|number_format(0) }}{% if currency %} {{ currency }}{% endif %}{% endmacro %}
+
+{% macro deal(item) %}<a href="{{ path('mautic_mautomic_crm_deal_action', {objectAction: 'view', objectId: item.id}) }}" data-toggle="ajax">{{ item.name }}</a>{% endmacro %}
+
 {% block headerTitle %}{{ 'mautomic_crm.dashboard.title'|trans }}{% endblock %}
 
 {% block actions %}
-    <div class="btn-group ml-5">
-        <select id="pipeline-filter" class="form-control input-sm" onchange="window.location.href='{{ path('mautic_mautomic_crm_dashboard_index') }}' + (this.value ? '?pipeline=' + this.value : '')">
+    <form method="get" action="{{ path('mautic_mautomic_crm_dashboard_index') }}" class="crm-dashboard-filters">
+        <select id="pipeline-filter" name="pipeline" class="form-control not-chosen" aria-label="{{ 'mautomic_crm.dashboard.pipeline'|trans }}" onchange="this.form.submit()">
             <option value="">{{ 'mautomic_crm.dashboard.all_pipelines'|trans }}</option>
             {% for pipeline in pipelines %}
-                <option value="{{ pipeline.getId() }}" {% if pipelineId == pipeline.getId() %}selected{% endif %}>
-                    {{ pipeline.getName() }}
-                </option>
+                <option value="{{ pipeline.id }}"{% if pipelineId == pipeline.id %} selected{% endif %}>{{ pipeline.name }}</option>
             {% endfor %}
         </select>
-    </div>
+        {% if currencies|length > 1 %}
+            <select id="currency-filter" name="currency" class="form-control not-chosen" aria-label="{{ 'mautomic_crm.dashboard.currency'|trans }}" onchange="this.form.submit()">
+                {% for code, count in currencies %}
+                    <option value="{{ code }}"{% if code == currency %} selected{% endif %}>{{ code ?: 'mautomic_crm.dashboard.no_currency'|trans }}</option>
+                {% endfor %}
+            </select>
+        {% endif %}
+    </form>
 {% endblock %}
 
 {% block content %}
-<div class="mautomic-dashboard">
-    {# KPI Cards #}
-    <div class="row mb-lg">
-        <div class="col-md-3 col-sm-6">
-            <div class="panel panel-default">
-                <div class="panel-body text-center">
-                    <h4 class="text-muted">{{ 'mautomic_crm.dashboard.open_deals'|trans }}</h4>
-                    <h2>{{ kpis.open_deals_count }}</h2>
-                    <p class="text-muted">{{ kpis.open_deals_value|number_format(2) }}</p>
-                </div>
+<style>
+    .crm-dashboard-filters { display: flex; gap: 8px; }
+    .crm-dashboard-filters select { width: auto; min-width: 110px; max-width: 220px; }
+    .crm-dashboard { padding: 20px 24px; }
+    .crm-dashboard__note { margin: 0 0 16px; color: var(--text-secondary, #525252); }
+    .crm-dashboard__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; }
+    .crm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .crm-tile, .crm-card { background: var(--layer-01, #fff); border: 1px solid var(--border-subtle, #e0e0e0); border-radius: 8px; padding: 16px; min-width: 0; }
+    .crm-tile__label { color: var(--text-secondary, #525252); }
+    .crm-tile__value { font-size: 22px; font-weight: 600; line-height: 1.4; color: var(--text-primary, #161616); overflow-wrap: anywhere; }
+    .crm-tile__more { color: var(--text-secondary, #525252); font-size: 12px; min-height: 18px; }
+    .crm-card h3 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+    .crm-card h3 small { font-weight: 400; margin-left: 6px; }
+    .crm-card h4 { margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--text-secondary, #525252); }
+    .crm-card table { width: 100%; margin: 0; }
+    .crm-card td { overflow-wrap: anywhere; }
+    .crm-card .crm-nowrap { white-space: nowrap; overflow-wrap: normal; }
+    .crm-bars { display: grid; grid-template-columns: minmax(80px, 30%) 1fr; gap: 8px 12px; margin: 0; align-items: center; }
+    .crm-bars dt { font-weight: 400; overflow-wrap: anywhere; }
+    .crm-bars dt small { display: block; color: var(--text-secondary, #525252); }
+    .crm-bars dd { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; }
+    .crm-bars__bar { flex: 0 1 auto; height: 16px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--crm-chart, #2a78d6); }
+    .crm-bars__bar--lost { background: var(--support-error, #da1e28); }
+    .crm-bars__value { flex: none; white-space: nowrap; }
+    .crm-months { display: flex; align-items: flex-end; gap: 6px; height: 190px; margin: 0; padding: 0; list-style: none; }
+    .crm-months li { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: 11px; color: var(--text-secondary, #525252); }
+    .crm-months__bar { width: 100%; max-width: 24px; min-height: 1px; border-radius: 4px 4px 0 0; background: var(--crm-chart, #2a78d6); }
+    .crm-months__bar--none { background: var(--border-subtle, #e0e0e0); }
+    .crm-months__value { white-space: nowrap; margin-bottom: 2px; }
+    .crm-months__name { margin-top: 4px; }
+</style>
+
+<div class="crm-dashboard">
+    {% set others = [] %}
+    {% for code, count in currencies|filter((count, code) => code != currency) %}
+        {% set others = others|merge([('mautomic_crm.dashboard.stage_deals'|trans({'%count%': count})) ~ ' (' ~ (code ?: 'mautomic_crm.dashboard.no_currency'|trans) ~ ')']) %}
+    {% endfor %}
+    {% if currencies is empty %}<p class="crm-dashboard__note">{{ 'mautomic_crm.dashboard.empty'|trans }}</p>{% endif %}
+    {% if isLimited %}<p class="crm-dashboard__note" id="only-own-deals">{{ 'mautomic_crm.dashboard.only_yours'|trans }}</p>{% endif %}
+    {% if others is not empty %}
+        <p class="crm-dashboard__note" id="other-currencies">{{ 'mautomic_crm.dashboard.all_currencies_note'|trans({'%currency%': currency ?: 'mautomic_crm.dashboard.no_currency'|trans, '%others%': others|join(', ')}) }}</p>
+    {% endif %}
+
+    <div class="crm-tiles">
+        {% for tile in [
+            {label: 'open_deals', value: kpis.open_deals_count, more: ui.money(kpis.open_deals_value, currency)},
+            {label: 'weighted_pipeline', value: ui.money(kpis.weighted_forecast, currency)},
+            {label: 'won_this_month', value: kpis.won_count, more: ui.money(kpis.won_value, currency)},
+            {label: 'lost_this_month', value: kpis.lost_count, more: ui.money(kpis.lost_value, currency)},
+            {label: 'win_rate', value: kpis.win_rate ~ '%'},
+            {label: 'avg_deal_size', value: ui.money(kpis.avg_deal_size, currency)},
+            {label: 'avg_sales_cycle', value: kpis.avg_sales_cycle ~ ' ' ~ 'mautomic_crm.dashboard.days'|trans},
+        ] %}
+            <div class="crm-tile" id="kpi-{{ tile.label|replace({'_': '-'}) }}">
+                <div class="crm-tile__label">{{ ('mautomic_crm.dashboard.' ~ tile.label)|trans }}</div>
+                <div class="crm-tile__value">{{ tile.value }}</div>
+                <div class="crm-tile__more">{{ tile.more ?? '' }}</div>
             </div>
-        </div>
-        <div class="col-md-3 col-sm-6">
-            <div class="panel panel-default">
-                <div class="panel-body text-center">
-                    <h4 class="text-muted">{{ 'mautomic_crm.dashboard.weighted_pipeline'|trans }}</h4>
-                    <h2>{{ kpis.weighted_forecast|number_format(2) }}</h2>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3 col-sm-6">
-            <div class="panel panel-default">
-                <div class="panel-body text-center">
-                    <h4 class="text-muted">{{ 'mautomic_crm.dashboard.won_this_month'|trans }}</h4>
-                    <h2 class="text-success">{{ kpis.won_count }}</h2>
-                    <p class="text-muted">{{ kpis.won_value|number_format(2) }}</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3 col-sm-6">
-            <div class="panel panel-default">
-                <div class="panel-body text-center">
-                    <h4 class="text-muted">{{ 'mautomic_crm.dashboard.lost_this_month'|trans }}</h4>
-                    <h2 class="text-danger">{{ kpis.lost_count }}</h2>
-                    <p class="text-muted">{{ kpis.lost_value|number_format(2) }}</p>
-                </div>
-            </div>
-        </div>
+        {% endfor %}
     </div>
 
-    <div class="row mb-lg">
-        <div class="col-md-4 col-sm-6">
-            <div class="panel panel-default">
-                <div class="panel-body text-center">
-                    <h4 class="text-muted">{{ 'mautomic_crm.dashboard.win_rate'|trans }}</h4>
-                    <h2>{{ kpis.win_rate }}%</h2>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 col-sm-6">
-            <div class="panel panel-default">
-                <div class="panel-body text-center">
-                    <h4 class="text-muted">{{ 'mautomic_crm.dashboard.avg_deal_size'|trans }}</h4>
-                    <h2>{{ kpis.avg_deal_size|number_format(2) }}</h2>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 col-sm-6">
-            <div class="panel panel-default">
-                <div class="panel-body text-center">
-                    <h4 class="text-muted">{{ 'mautomic_crm.dashboard.avg_sales_cycle'|trans }}</h4>
-                    <h2>{{ kpis.avg_sales_cycle }} {{ 'mautomic_crm.dashboard.days'|trans }}</h2>
-                </div>
-            </div>
-        </div>
-    </div>
+    <div class="crm-dashboard__grid">
+        <section class="crm-card" id="open-pipeline">
+            <h3>{{ 'mautomic_crm.dashboard.open_pipeline'|trans }}</h3>
+            {% set highest = 0 %}
+            {% for stages in openStages %}{% set highest = max(highest, max(stages|column('value'))) %}{% endfor %}
+            {% for pipeline, stages in openStages %}
+                {% if openStages|length > 1 %}<h4>{{ pipeline }}</h4>{% endif %}
+                <dl class="crm-bars">
+                    {% for stage in stages %}
+                        {% set deals = 'mautomic_crm.dashboard.stage_deals'|trans({'%count%': stage.count}) %}
+                        <dt>{{ stage.name }}<small>{{ deals }}</small></dt>
+                        <dd title="{{ 'mautomic_crm.dashboard.stage_tooltip'|trans({'%name%': stage.name, '%count%': deals, '%value%': ui.money(stage.value, currency), '%probability%': stage.probability}) }}">
+                            <span class="crm-bars__bar" style="width: {{ highest > 0 ? (stage.value / highest * 100)|round(1) : 0 }}%"></span>
+                            <span class="crm-bars__value">{{ ui.money(stage.value, currency) }}</span>
+                        </dd>
+                    {% endfor %}
+                </dl>
+            {% else %}
+                <p class="text-muted">{{ 'mautomic_crm.dashboard.no_top_deals'|trans }}</p>
+            {% endfor %}
+        </section>
 
-    {# Charts #}
-    <div class="row mb-lg">
-        <div class="col-md-4">
-            <div class="panel panel-default">
-                <div class="panel-heading">
-                    <h3 class="panel-title">{{ 'mautomic_crm.dashboard.pipeline_funnel'|trans }}</h3>
-                </div>
-                <div class="panel-body">
-                    <canvas id="funnelChart" height="300"></canvas>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="panel panel-default">
-                <div class="panel-heading">
-                    <h3 class="panel-title">{{ 'mautomic_crm.dashboard.revenue_over_time'|trans }}</h3>
-                </div>
-                <div class="panel-body">
-                    <canvas id="revenueChart" height="300"></canvas>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4">
-            <div class="panel panel-default">
-                <div class="panel-heading">
-                    <h3 class="panel-title">{{ 'mautomic_crm.dashboard.deals_by_stage'|trans }}</h3>
-                </div>
-                <div class="panel-body">
-                    <canvas id="dealsByStageChart" height="300"></canvas>
-                </div>
-            </div>
-        </div>
-    </div>
+        <section class="crm-card" id="won-per-month">
+            <h3>{{ 'mautomic_crm.dashboard.won_per_month'|trans }}{% if currency %}<small>{{ currency }}</small>{% endif %}</h3>
+            {% set highest = max(revenue|column('revenue')) %}
+            <ol class="crm-months">
+                {% for month in revenue %}
+                    {% set tooltip = 'mautomic_crm.dashboard.month_tooltip'|trans({'%month%': month.month, '%value%': ui.money(month.revenue, currency), '%count%': 'mautomic_crm.dashboard.stage_deals'|trans({'%count%': month.count})}) %}
+                    <li title="{{ tooltip }}" aria-label="{{ tooltip }}">
+                        {% if month.revenue > 0 %}<span class="crm-months__value">{{ month.revenue >= 1000 ? (month.revenue / 1000)|round(month.revenue >= 10000 ? 0 : 1) ~ 'k' : month.revenue|number_format(0) }}</span>{% endif %}
+                        <span class="crm-months__bar{{ month.revenue > 0 ? '' : ' crm-months__bar--none' }}" style="height: {{ highest > 0 ? (month.revenue / highest * 145)|round : 0 }}px"></span>
+                        <span class="crm-months__name">{{ month.month|slice(5) }}</span>
+                    </li>
+                {% endfor %}
+            </ol>
+        </section>
 
-    {# Tables #}
-    <div class="row">
-        {# At-risk deals #}
-        <div class="col-md-6">
-            <div class="panel panel-default">
-                <div class="panel-heading">
-                    <h3 class="panel-title">{{ 'mautomic_crm.dashboard.at_risk_deals'|trans }}</h3>
-                </div>
-                <div class="panel-body">
-                    {% if atRiskDeals is empty %}
-                        <p class="text-muted text-center">{{ 'mautomic_crm.dashboard.no_at_risk'|trans }}</p>
-                    {% else %}
-                        <table class="table table-striped table-condensed">
-                            <thead>
-                                <tr>
-                                    <th>{{ 'mautomic_crm.deal.name'|trans }}</th>
-                                    <th>{{ 'mautomic_crm.deal.amount'|trans }}</th>
-                                    <th>{{ 'mautomic_crm.deal.close_date'|trans }}</th>
-                                    <th>{{ 'mautomic_crm.deal.stage'|trans }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for deal in atRiskDeals %}
-                                    <tr>
-                                        <td>
-                                            <a href="{{ path('mautic_mautomic_crm_deal_action', {objectAction: 'view', objectId: deal.getId()}) }}">
-                                                {{ deal.getName() }}
-                                            </a>
-                                        </td>
-                                        <td>{{ deal.getAmount() ? deal.getAmount()|number_format(2) : '-' }}</td>
-                                        <td class="text-danger">{{ deal.getCloseDate() ? deal.getCloseDate()|date('Y-m-d') : '-' }}</td>
-                                        <td>{{ deal.getStage() ? deal.getStage().getName() : '-' }}</td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
+        <section class="crm-card" id="at-risk-deals">
+            <h3>{{ 'mautomic_crm.dashboard.at_risk_deals'|trans }}<small>{{ 'mautomic_crm.dashboard.at_risk_deals.help'|trans }}</small></h3>
+            {% if atRiskDeals is empty %}
+                <p class="text-muted">{{ 'mautomic_crm.dashboard.no_at_risk'|trans }}</p>
+            {% else %}
+                <table class="table table-condensed">
+                    <thead><tr>
+                        <th>{{ 'mautomic_crm.deal.name'|trans }}</th>
+                        <th>{{ 'mautomic_crm.deal.stage'|trans }}</th>
+                        <th>{{ 'mautomic_crm.deal.close_date'|trans }}</th>
+                        <th class="text-right">{{ 'mautomic_crm.deal.amount'|trans }}</th>
+                    </tr></thead>
+                    <tbody>
+                        {% for item in atRiskDeals %}
+                            <tr>
+                                <td>{{ ui.deal(item) }}</td>
+                                <td>{{ item.stage.name }}</td>
+                                <td class="text-danger crm-nowrap">{{ item.closeDate|date('Y-m-d') }}</td>
+                                <td class="text-right crm-nowrap">{{ item.amount is null ? '-' : ui.money(item.amount, item.currency) }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% endif %}
+        </section>
 
-        {# Top deals #}
-        <div class="col-md-6">
-            <div class="panel panel-default">
-                <div class="panel-heading">
-                    <h3 class="panel-title">{{ 'mautomic_crm.dashboard.top_deals'|trans }}</h3>
-                </div>
-                <div class="panel-body">
-                    {% if topDeals is empty %}
-                        <p class="text-muted text-center">{{ 'mautomic_crm.dashboard.no_top_deals'|trans }}</p>
-                    {% else %}
-                        <table class="table table-striped table-condensed">
-                            <thead>
-                                <tr>
-                                    <th>{{ 'mautomic_crm.deal.name'|trans }}</th>
-                                    <th>{{ 'mautomic_crm.deal.amount'|trans }}</th>
-                                    <th>{{ 'mautomic_crm.deal.stage'|trans }}</th>
-                                    <th>{{ 'mautomic_crm.deal.owner'|trans }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for deal in topDeals %}
-                                    <tr>
-                                        <td>
-                                            <a href="{{ path('mautic_mautomic_crm_deal_action', {objectAction: 'view', objectId: deal.getId()}) }}">
-                                                {{ deal.getName() }}
-                                            </a>
-                                        </td>
-                                        <td>{{ deal.getAmount() ? deal.getAmount()|number_format(2) : '-' }}</td>
-                                        <td>{{ deal.getStage() ? deal.getStage().getName() : '-' }}</td>
-                                        <td>{{ deal.getOwner() ? deal.getOwner().getName() : '-' }}</td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
+        <section class="crm-card" id="top-deals">
+            <h3>{{ 'mautomic_crm.dashboard.top_deals'|trans }}</h3>
+            {% if topDeals is empty %}
+                <p class="text-muted">{{ 'mautomic_crm.dashboard.no_top_deals'|trans }}</p>
+            {% else %}
+                <table class="table table-condensed">
+                    <thead><tr>
+                        <th>{{ 'mautomic_crm.deal.name'|trans }}</th>
+                        <th>{{ 'mautomic_crm.deal.stage'|trans }}</th>
+                        <th>{{ 'mautomic_crm.deal.owner'|trans }}</th>
+                        <th class="text-right">{{ 'mautomic_crm.deal.amount'|trans }}</th>
+                    </tr></thead>
+                    <tbody>
+                        {% for item in topDeals %}
+                            <tr>
+                                <td>{{ ui.deal(item) }}</td>
+                                <td>{{ item.stage.name }}</td>
+                                <td>{{ item.owner ? item.owner.name : '-' }}</td>
+                                <td class="text-right crm-nowrap">{{ item.amount is null ? '-' : ui.money(item.amount, item.currency) }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% endif %}
+        </section>
 
-    <div class="row">
-        {# Lost reasons #}
-        <div class="col-md-6">
-            <div class="panel panel-default" id="lost-reasons">
-                <div class="panel-heading">
-                    <h3 class="panel-title">{{ 'mautomic_crm.dashboard.lost_reasons'|trans }}</h3>
-                </div>
-                <div class="panel-body">
-                    {% if lostReasons is empty %}
-                        <p class="text-muted text-center">{{ 'mautomic_crm.dashboard.no_lost_reasons'|trans }}</p>
-                    {% else %}
-                        <table class="table table-condensed crm-lost-reasons">
-                            <thead>
-                                <tr>
-                                    <th>{{ 'mautomic_crm.deal.lost_reason'|trans }}</th>
-                                    <th class="crm-lost-reasons__share">{{ 'mautomic_crm.dashboard.share'|trans }}</th>
-                                    <th class="text-right">{{ 'mautomic_crm.dashboard.deal_count'|trans }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for reason in lostReasons %}
-                                    <tr>
-                                        <td>{{ reason.name ?? 'mautomic_crm.deal.lost_reason.none'|trans }}</td>
-                                        <td>
-                                            <span class="crm-lost-reasons__track" aria-hidden="true"><span style="width: {{ reason.percent }}%"></span></span>
-                                            {{ reason.percent }}%
-                                        </td>
-                                        <td class="text-right">{{ reason.count }}</td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
+        <section class="crm-card" id="lost-reasons">
+            <h3>{{ 'mautomic_crm.dashboard.lost_reasons'|trans }}</h3>
+            {% if lostReasons is empty %}
+                <p class="text-muted">{{ 'mautomic_crm.dashboard.no_lost_reasons'|trans }}</p>
+            {% else %}
+                <dl class="crm-bars">
+                    {% for reason in lostReasons %}
+                        <dt>{{ reason.name ?? 'mautomic_crm.deal.lost_reason.none'|trans }}<small>{{ 'mautomic_crm.dashboard.stage_deals'|trans({'%count%': reason.count}) }}</small></dt>
+                        <dd>
+                            <span class="crm-bars__bar crm-bars__bar--lost" style="width: {{ (reason.count / lostReasons[0].count * 100)|round(1) }}%"></span>
+                            <span class="crm-bars__value">{{ reason.percent }}%</span>
+                        </dd>
+                    {% endfor %}
+                </dl>
+            {% endif %}
+        </section>
 
-        {# Recent activity #}
-        <div class="col-md-6">
-            <div class="panel panel-default">
-                <div class="panel-heading">
-                    <h3 class="panel-title">{{ 'mautomic_crm.dashboard.recent_activity'|trans }}</h3>
-                </div>
-                <div class="panel-body">
-                    {% if recentActivity is empty %}
-                        <p class="text-muted text-center">{{ 'mautomic_crm.dashboard.no_activity'|trans }}</p>
-                    {% else %}
-                        <table class="table table-striped table-condensed">
-                            <thead>
-                                <tr>
-                                    <th>{{ 'mautomic_crm.deal.name'|trans }}</th>
-                                    <th>{{ 'mautomic_crm.dashboard.action'|trans }}</th>
-                                    <th>{{ 'mautomic_crm.deal.amount'|trans }}</th>
-                                    <th>{{ 'mautomic_crm.dashboard.date'|trans }}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for activity in recentActivity %}
-                                    <tr>
-                                        <td>{{ activity.deal_name }}</td>
-                                        <td>
-                                            {% if activity.action == 'won' %}
-                                                <span class="label label-success">{{ 'mautomic_crm.dashboard.action_won'|trans }}</span>
-                                            {% elseif activity.action == 'lost' %}
-                                                <span class="label label-danger">{{ 'mautomic_crm.dashboard.action_lost'|trans }}</span>
-                                            {% else %}
-                                                <span class="label label-info">{{ 'mautomic_crm.dashboard.action_updated'|trans }}</span>
-                                            {% endif %}
-                                        </td>
-                                        <td>{{ activity.amount ? activity.amount|number_format(2) : '-' }}</td>
-                                        <td>{{ activity.date }}</td>
-                                    </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
+        <section class="crm-card" id="recent-activity">
+            <h3>{{ 'mautomic_crm.dashboard.recent_activity'|trans }}</h3>
+            {% if recentDeals is empty %}
+                <p class="text-muted">{{ 'mautomic_crm.dashboard.no_activity'|trans }}</p>
+            {% else %}
+                <table class="table table-condensed">
+                    <thead><tr>
+                        <th>{{ 'mautomic_crm.deal.name'|trans }}</th>
+                        <th>{{ 'mautomic_crm.deal.stage'|trans }}</th>
+                        <th>{{ 'mautomic_crm.dashboard.changed'|trans }}</th>
+                        <th class="text-right">{{ 'mautomic_crm.deal.amount'|trans }}</th>
+                    </tr></thead>
+                    <tbody>
+                        {% for item in recentDeals %}
+                            <tr>
+                                <td>{{ ui.deal(item) }}</td>
+                                <td><span class="label label-{{ {won: 'success', lost: 'danger'}[item.stage.type] ?? 'info' }}">{{ item.stage.name }}</span></td>
+                                <td class="crm-nowrap">{{ dateToText(item.dateModified ?? item.dateAdded, 'local') }}</td>
+                                <td class="text-right crm-nowrap">{{ item.amount is null ? '-' : ui.money(item.amount, item.currency) }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% endif %}
+        </section>
     </div>
 </div>
-
-<style>
-    .crm-lost-reasons td {
-        overflow-wrap: anywhere;
-    }
-    .crm-lost-reasons .crm-lost-reasons__share {
-        width: 45%;
-    }
-    .crm-lost-reasons__track {
-        display: inline-block;
-        width: calc(100% - 48px);
-        height: 8px;
-        margin-right: 4px;
-        border-radius: 4px;
-        background: var(--layer-accent-01, #e0e0e0);
-        overflow: hidden;
-    }
-    .crm-lost-reasons__track > span {
-        display: block;
-        height: 100%;
-        background: var(--support-error, #da1e28);
-    }
-</style>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    var funnelData = {{ funnelData|json_encode|raw }};
-    var revenueData = {{ revenueData|json_encode|raw }};
-    var dealsByStageData = {{ dealsByStage|json_encode|raw }};
-
-    // Pipeline Funnel Chart
-    if (funnelData.length > 0) {
-        new Chart(document.getElementById('funnelChart').getContext('2d'), {
-            type: 'bar',
-            data: {
-                labels: funnelData.map(function(s) { return s.name; }),
-                datasets: [{
-                    label: '{{ 'mautomic_crm.dashboard.deal_count'|trans }}',
-                    data: funnelData.map(function(s) { return s.count; }),
-                    backgroundColor: 'rgba(54, 162, 235, 0.7)',
-                    borderColor: 'rgba(54, 162, 235, 1)',
-                    borderWidth: 1
-                }]
-            },
-            options: {
-                indexAxis: 'y',
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: { x: { beginAtZero: true } }
-            }
-        });
-    }
-
-    // Revenue Over Time Chart
-    if (revenueData.length > 0) {
-        new Chart(document.getElementById('revenueChart').getContext('2d'), {
-            type: 'line',
-            data: {
-                labels: revenueData.map(function(r) { return r.month; }),
-                datasets: [{
-                    label: '{{ 'mautomic_crm.dashboard.revenue'|trans }}',
-                    data: revenueData.map(function(r) { return r.revenue; }),
-                    borderColor: 'rgba(75, 192, 192, 1)',
-                    backgroundColor: 'rgba(75, 192, 192, 0.2)',
-                    fill: true,
-                    tension: 0.3
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: { y: { beginAtZero: true } }
-            }
-        });
-    }
-
-    // Deals by Stage Chart
-    if (dealsByStageData.length > 0) {
-        var stageColors = dealsByStageData.map(function(s) {
-            if (s.type === 'won') return 'rgba(40, 167, 69, 0.7)';
-            if (s.type === 'lost') return 'rgba(220, 53, 69, 0.7)';
-            return 'rgba(54, 162, 235, 0.7)';
-        });
-
-        new Chart(document.getElementById('dealsByStageChart').getContext('2d'), {
-            type: 'bar',
-            data: {
-                labels: dealsByStageData.map(function(s) { return s.name; }),
-                datasets: [
-                    {
-                        label: '{{ 'mautomic_crm.dashboard.deal_count'|trans }}',
-                        data: dealsByStageData.map(function(s) { return s.count; }),
-                        backgroundColor: stageColors,
-                        borderWidth: 1
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: { y: { beginAtZero: true } }
-            }
-        });
-    }
-});
-</script>
 {% endblock %}

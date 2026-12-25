@@ -99,8 +99,12 @@ class Note extends FormEntity
         return $this->type;
     }
 
-    public function setType(string $type): self
+    /**
+     * @param string|null $type null, which the API sends for a missing value, means general
+     */
+    public function setType(?string $type): self
     {
+        $type ??= 'general';
         $this->isChanged('type', $type);
         $this->type = $type;
 

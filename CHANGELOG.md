@@ -56,12 +56,28 @@ Versions follow the git tags, which Packagist reads as releases.
   button that starts a new deal for that company. It needs Mautic 7.3 (#59).
 
 ### Changed
+- "Own" deals, tasks and task queues are those you are the owner of, as with contacts in Mautic. A record without an
+  owner belongs to whoever created it. Until now only the creator counted, so a salesperson couldn't see a deal that
+  someone else had assigned to them. Notes still belong to their author.
+- The pipeline board, the CRM dashboard and the forecast API cover only the deals the user may view. They showed the names
+  and amounts of everyone's deals. On the board, only cards of deals the user may edit can be moved.
+- The CRM dashboard no longer adds up different currencies: it shows the most used one, says which deals are left out and
+  lets you choose another. In the API, `forecast` has the new parameter `currency` and the keys `currency` and
+  `currencies`.
+- New look of the CRM dashboard. Its charts no longer load a script from another server.
+- A shared task queue can be used by everyone who may view tasks, others only by their owner or with "view other".
 - Clearer deal page: amount, close date, owner, contact and company are always visible at the top, the stages are
   one progress bar with won and lost next to it, and people, description, custom fields and activity are in the
   right column. The "Details" toggle is gone, empty custom fields are not listed, and red is kept for overdue
   tasks (#79).
 
 ### Fixed
+- Pages of deals, tasks, pipelines and task queues failed with an error for everyone who isn't an administrator.
+- **Clone** on a deal opened the list. It now opens a form with a copy of the deal, with its people and custom fields.
+- Merging two contacts or two companies in Mautic moves the deals, tasks and notes to the one that stays. They lost their
+  contact or company.
+- Editing and deleting notes, and tasks opened from a deal, ignored permissions. A note can't be deleted by a link any more.
+- Changing a task through the API without sending its status or priority failed with an error.
 - `mautomic:tasks:send-reminders` sends each reminder once. It sent the same notification again on every run.
 - A reminder moved to a new date after it was sent comes again, and so does the reminder of a copied task.
 - The due date in a reminder is in the time zone of the person who gets it.

@@ -43,18 +43,18 @@ final class CompanyTabSubscriber implements EventSubscriberInterface
         }
 
         $companyId = (int) $company->getId();
-        $createdBy = $this->visibility->onlyCreatedBy('deals');
+        $userId = $this->visibility->onlyOf('deals');
 
         if ($isTab) {
             $event->addTemplate('@MautomicCrm/Company/tab.html.twig', [
-                'crmOpenDeals' => $this->dealRepository->countOpenDealsForCompany($companyId, $createdBy),
+                'crmOpenDeals' => $this->dealRepository->countOpenDealsForCompany($companyId, $userId),
             ]);
 
             return;
         }
 
         $deals = ['open' => [], 'won' => [], 'lost' => []];
-        foreach ($this->dealRepository->findForCompanyPage($companyId, $createdBy) as $deal) {
+        foreach ($this->dealRepository->findForCompanyPage($companyId, $userId) as $deal) {
             $deals[$deal->getStage()?->getType() ?? 'open'][] = $deal;
         }
 

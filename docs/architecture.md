@@ -111,6 +111,9 @@ so they follow whatever admin theme is active. The plugin ships no CSS for other
 - One permission class, `MautomicCrmPermissions` (`mautomic_crm`). Pipelines use standard permissions
   (view, create, edit, delete, publish); deals, tasks and notes use extended ones (adds viewown, editown,
   deleteown).
+- `getPermissionUser()` of deals, tasks and task queues says whose record it is: its owner, or its creator when it has no
+  owner. Mautic uses it for pages and the API. Queries do the same through `Helper/OwnRecordsTrait.php`, and other
+  code asks `Helper/RecordVisibility.php`. Never compare `createdBy` yourself.
 
 ## Menu
 

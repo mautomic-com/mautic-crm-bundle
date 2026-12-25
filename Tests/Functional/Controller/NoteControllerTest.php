@@ -116,6 +116,9 @@ class NoteControllerTest extends MauticMysqlTestCase
         $noteId = $note->getId();
 
         $this->client->request(Request::METHOD_GET, '/s/mautomic/notes/delete/'.$noteId.'?dealId='.$deal->getId());
+        $this->assertNotNull($this->em->find(Note::class, $noteId), 'Opening a link deletes nothing.');
+
+        $this->client->request(Request::METHOD_POST, '/s/mautomic/notes/delete/'.$noteId.'?dealId='.$deal->getId());
 
         $this->assertNull($this->em->find(Note::class, $noteId));
     }

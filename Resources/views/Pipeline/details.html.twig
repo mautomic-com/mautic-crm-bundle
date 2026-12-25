@@ -88,7 +88,8 @@
                                       </div>
                                       <div class="board-drop-zone crm-board__cards" data-stage-id="{{ stageId }}" data-stage-type="{{ column.stage.type }}">
                                           {% for deal in column.deals %}
-                                              <div class="board-deal-card crm-board__card" draggable="true" data-deal-id="{{ deal.id }}" data-amount="{{ deal.amount ?? 0 }}">
+                                              {% set canMove = securityHasEntityAccess('mautomic_crm:deals:editown', 'mautomic_crm:deals:editother', deal.permissionUser) %}
+                                              <div class="board-deal-card crm-board__card{{ canMove ? '' : ' crm-board__card--fixed' }}" draggable="{{ canMove ? 'true' : 'false' }}" data-deal-id="{{ deal.id }}" data-amount="{{ deal.amount ?? 0 }}">
                                                   <a class="crm-board__card-title" href="{{ path('mautic_mautomic_crm_deal_action', {'objectAction': 'view', 'objectId': deal.id}) }}">
                                                       {{ deal.name }}
                                                   </a>
@@ -220,6 +221,9 @@
           cursor: grab;
           transition: opacity 0.2s ease, border-color 0.15s ease, box-shadow 0.15s ease;
       }
+      .crm-board__card--fixed {
+          cursor: default;
+      }
       .crm-board__card:hover {
           border-color: var(--border-strong-01, #8d8d8d);
           box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.1);
@@ -299,7 +303,7 @@
 
           board.addEventListener('dragstart', function(e) {
               var card = e.target.closest('.board-deal-card');
-              if (!card) return;
+              if (!card || card.draggable === false) return;
               draggedCard = card;
               sourceZone = card.closest('.board-drop-zone');
               card.classList.add('dragging');

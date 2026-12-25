@@ -7,6 +7,7 @@ namespace MauticPlugin\MautomicCrmBundle\Controller;
 use Mautic\CoreBundle\Controller\AbstractStandardFormController;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
+use MauticPlugin\MautomicCrmBundle\Helper\RecordVisibility;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use MauticPlugin\MautomicCrmBundle\Model\TaskModel;
 use MauticPlugin\MautomicCrmBundle\Model\TaskQueueModel;
@@ -26,15 +27,19 @@ class TaskController extends AbstractStandardFormController
 
     private DealModel $dealModel;
 
+    private RecordVisibility $visibility;
+
     #[Required]
     public function autowireTaskController(
         TaskModel $taskModel,
         TaskQueueModel $taskQueueModel,
         DealModel $dealModel,
+        RecordVisibility $visibility,
     ): void {
         $this->taskModel = $taskModel;
         $this->taskQueueModel = $taskQueueModel;
         $this->dealModel = $dealModel;
+        $this->visibility = $visibility;
     }
 
     /**
@@ -149,6 +154,9 @@ class TaskController extends AbstractStandardFormController
             $ids     = json_decode($request->query->get('ids', '[]'), true);
 
             $queue = $this->taskQueueModel->getEntity($queueId);
+            if (null !== $queue && !$this->visibility->canChange('tasks', $queue)) {
+                $this->throwAccessDenied();
+            }
 
             if (null === $queue || 0 === $queueId) {
                 $flashes[] = [
@@ -193,11 +201,15 @@ class TaskController extends AbstractStandardFormController
      */
     private function newWithDeal(Request $request, int $dealId)
     {
+        if (!$this->checkActionPermission('new')) {
+            $this->throwAccessDenied();
+        }
+
         $entity = $this->taskModel->getEntity();
         \assert($entity instanceof Task);
 
         $deal = $this->dealModel->getEntity($dealId);
-        if ($deal instanceof Deal) {
+        if ($deal instanceof Deal && $this->visibility->canOpen('deals', $deal)) {
             $entity->setDeal($deal);
             if (null !== $deal->getContact()) {
                 $entity->setContact($deal->getContact());
@@ -246,6 +258,10 @@ class TaskController extends AbstractStandardFormController
 
         if (null === $entity) {
             return $this->redirectToDeal(null, $dealId);
+        }
+
+        if (!$this->visibility->canChange('tasks', $entity)) {
+            $this->throwAccessDenied();
         }
 
         $action = $this->generateUrl('mautic_mautomic_crm_task_action', [

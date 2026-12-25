@@ -15,6 +15,9 @@ use Symfony\Component\Validator\Mapping\ClassMetadata;
 
 class Pipeline extends FormEntity
 {
+    /** Mautic asks for the permission "mautomic_crm:export:enable" with it */
+    public const ENTITY_NAME = 'mautomic_crm';
+
     private ?int $id = null;
 
     private ?string $name = null;
@@ -35,7 +38,16 @@ class Pipeline extends FormEntity
 
     public function __clone()
     {
-        $this->id = null;
+        $this->id        = null;
+        $this->isDefault = false;
+
+        $stages       = $this->stages;
+        $this->stages = new ArrayCollection();
+        foreach ($stages as $stage) {
+            $copy = clone $stage;
+            $copy->setPipeline($this);
+            $this->stages->add($copy);
+        }
 
         parent::__clone();
     }
