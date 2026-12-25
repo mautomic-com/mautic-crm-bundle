@@ -16,7 +16,7 @@ use Symfony\Component\Finder\Finder;
  */
 trait UsersTrait
 {
-    private const OWN = [
+    protected const OWN = [
         'mautomic_crm:deals' => ['viewown', 'editown', 'create', 'deleteown'],
         'mautomic_crm:tasks' => ['viewown', 'editown', 'create', 'deleteown'],
         'mautomic_crm:notes' => ['viewown', 'editown', 'create', 'deleteown'],

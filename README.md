@@ -16,6 +16,7 @@ HubSpot-style CRM plugin for [Mautic](https://mautic.org/) 7 — deals, pipeline
 - **Pipelines & Stages**: Configurable sales pipelines with ordered stages, probabilities, and win/loss types — includes Kanban board view with filters by owner, company, close date and amount
 - **Deals**: Track revenue opportunities linked to a company, a pipeline stage, and several contacts, each with a role, and why they were lost; the list has filters, also by custom fields, and saves them as views, private or shared with the team
 - **Timeline**: Notes, stage changes, and completed tasks of a deal in one list, with who and when
+- **Files**: Quotes and contracts attached to a deal, visible only to people who may view it
 - **Tasks**: Action items with due dates, priorities, and user assignment
 - **Notes**: Log calls, meetings, and general notes on deals and contacts
 - **Campaign Integration**: Create deals automatically from Mautic campaign workflows, and react when a deal moves to a chosen stage
@@ -152,6 +153,18 @@ Two more actions work with a deal of the contact:
 
 Together with **Deal stage changed**, a deal can go through several stages on its own. Campaigns make the same move of a deal
 (for example from "Proposal" to "Negotiation") only once until a person moves the deal, so they can't move it in circles.
+
+## Files on Deals
+
+On the deal page, drop files on **Files** or choose them from disk. Only users who may view the deal can download them, and
+there is no public address. **CRM Settings > General** has the allowed file types and the largest size.
+
+Files are kept in `var/mautomic_crm/files` in the folder of your Mautic. Add it to your backups. If this folder doesn't survive
+an update, as in a container without a volume there, choose another one in `config/local.php`, outside the public folder:
+
+```php
+'mautomic_crm_files_dir' => '/srv/crm-files',
+```
 
 ## Requirements
 

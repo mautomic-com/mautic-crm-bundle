@@ -19,6 +19,7 @@ use MauticPlugin\MautomicCrmBundle\Event\DealEvent;
 use MauticPlugin\MautomicCrmBundle\Event\DealStageChangedEvent;
 use MauticPlugin\MautomicCrmBundle\Event\DealStageEnteredEvent;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealType;
+use MauticPlugin\MautomicCrmBundle\Helper\DealFileStorage;
 use MauticPlugin\MautomicCrmBundle\MautomicCrmEvents;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -38,6 +39,8 @@ class DealModel extends FormModel
 
     private DealStageChangeRepository $stageChangeRepository;
 
+    private DealFileStorage $fileStorage;
+
     /** Set while a campaign saves a deal */
     private ?string $campaignName = null;
 
@@ -47,11 +50,13 @@ class DealModel extends FormModel
         PipelineRepository $pipelineRepository,
         StageRepository $stageRepository,
         DealStageChangeRepository $stageChangeRepository,
+        DealFileStorage $fileStorage,
     ): void {
         $this->dealRepository = $dealRepository;
         $this->pipelineRepository = $pipelineRepository;
         $this->stageRepository = $stageRepository;
         $this->stageChangeRepository = $stageChangeRepository;
+        $this->fileStorage = $fileStorage;
     }
 
     public function getActionRouteBase(): string
@@ -152,6 +157,33 @@ class DealModel extends FormModel
         if (null !== $stageChange) {
             $this->dispatcher->dispatch(new DealStageChangedEvent($stageChange), MautomicCrmEvents::DEAL_STAGE_CHANGED);
         }
+    }
+
+    /**
+     * The files of a deal go with it.
+     *
+     * @param Deal $entity
+     */
+    public function deleteEntity($entity): void
+    {
+        $id = (int) $entity->getId();
+        parent::deleteEntity($entity);
+        $this->fileStorage->deleteOfDeal($id);
+    }
+
+    /**
+     * @param mixed[] $ids
+     *
+     * @return mixed[]
+     */
+    public function deleteEntities($ids): array
+    {
+        $deleted = parent::deleteEntities($ids);
+        foreach (array_keys($deleted) as $id) {
+            $this->fileStorage->deleteOfDeal((int) $id);
+        }
+
+        return $deleted;
     }
 
     /**

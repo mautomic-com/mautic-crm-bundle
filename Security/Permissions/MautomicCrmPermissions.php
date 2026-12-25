@@ -19,6 +19,7 @@ class MautomicCrmPermissions extends AbstractPermissions
         $this->addExtendedPermissions(['deals']);
         $this->addExtendedPermissions(['tasks']);
         $this->addExtendedPermissions(['notes']);
+        $this->addStandardPermissions(['settings'], false);
         $this->addCustomPermission('export', ['enable' => 1024]);
     }
 
@@ -37,6 +38,7 @@ class MautomicCrmPermissions extends AbstractPermissions
         $this->addExtendedFormFields('mautomic_crm', 'deals', $builder, $data);
         $this->addExtendedFormFields('mautomic_crm', 'tasks', $builder, $data);
         $this->addExtendedFormFields('mautomic_crm', 'notes', $builder, $data);
+        $this->addStandardFormFields('mautomic_crm', 'settings', $builder, $data, false);
         $this->addCustomFormFields('mautomic_crm', 'export', $builder, 'mautic.core.permissions.export', ['mautic.core.permissions.enable' => 'enable'], $data);
     }
 }

@@ -87,7 +87,7 @@ class ForecastModelTest extends MauticMysqlTestCase
         $this->assertSame(['Lead 1 deal 1,000 EUR', 'Proposal 2 deals 3,000 EUR'], $dashboard->filter('#open-pipeline dt')->each(
             static fn (Crawler $stage): string => $stage->innerText().' '.$stage->filter('small')->text().' '.$stage->nextAll()->first()->text()
         ));
-        $this->assertStringContainsString('width: 100%', (string) $dashboard->filter('#open-pipeline .crm-bars__bar')->last()->attr('style'));
+        $this->assertStringContainsString('--share: 1', (string) $dashboard->filter('#open-pipeline .crm-bars__bar')->last()->attr('style'));
         $this->assertSame(['Late'], $this->names($dashboard, '#at-risk-deals'));
         $this->assertSame(['Big', 'Late', 'No amount'], $this->names($dashboard, '#top-deals'));
         $this->assertCount(12, $dashboard->filter('#won-per-month li'));

@@ -34,7 +34,7 @@ class LostReasonModel extends FormModel
 
     public function getPermissionBase(): string
     {
-        return 'mautomic_crm:deals';
+        return 'mautomic_crm:settings';
     }
 
     public function getRepository(): LostReasonRepository

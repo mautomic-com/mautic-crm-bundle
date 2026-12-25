@@ -33,23 +33,25 @@
     .crm-dashboard-filters select { width: auto; min-width: 110px; max-width: 220px; }
     .crm-dashboard { padding: 20px 24px; }
     .crm-dashboard__note { margin: 0 0 16px; color: var(--text-secondary, #525252); }
-    .crm-dashboard__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; }
-    .crm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .crm-dashboard__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
+    .crm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(134px, 1fr)); gap: 16px; margin-bottom: 16px; }
     .crm-tile, .crm-card { background: var(--layer-01, #fff); border: 1px solid var(--border-subtle, #e0e0e0); border-radius: 8px; padding: 16px; min-width: 0; }
     .crm-tile__label { color: var(--text-secondary, #525252); }
-    .crm-tile__value { font-size: 22px; font-weight: 600; line-height: 1.4; color: var(--text-primary, #161616); overflow-wrap: anywhere; }
+    .crm-tile__value { font-size: 20px; font-weight: 600; line-height: 1.4; color: var(--text-primary, #161616); overflow-wrap: anywhere; }
     .crm-tile__more { color: var(--text-secondary, #525252); font-size: 12px; min-height: 18px; }
     .crm-card h3 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
     .crm-card h3 small { font-weight: 400; margin-left: 6px; }
     .crm-card h4 { margin: 14px 0 6px; font-size: 12px; font-weight: 600; color: var(--text-secondary, #525252); }
     .crm-card table { width: 100%; margin: 0; }
-    .crm-card td { overflow-wrap: anywhere; }
+    .crm-card td { overflow-wrap: break-word; }
+    .crm-card .table > thead > tr > th, .crm-card .table > tbody > tr > td { padding-left: 6px; padding-right: 6px; }
+    .crm-card__scroll { overflow-x: auto; }
     .crm-card .crm-nowrap { white-space: nowrap; overflow-wrap: normal; }
     .crm-bars { display: grid; grid-template-columns: minmax(80px, 30%) 1fr; gap: 8px 12px; margin: 0; align-items: center; }
     .crm-bars dt { font-weight: 400; overflow-wrap: anywhere; }
     .crm-bars dt small { display: block; color: var(--text-secondary, #525252); }
     .crm-bars dd { display: flex; align-items: center; gap: 8px; margin: 0; min-width: 0; }
-    .crm-bars__bar { flex: 0 1 auto; height: 16px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--crm-chart, #2a78d6); }
+    .crm-bars__bar { flex: none; width: calc((100% - 96px) * var(--share)); height: 16px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--crm-chart, #2a78d6); }
     .crm-bars__bar--lost { background: var(--support-error, #da1e28); }
     .crm-bars__value { flex: none; white-space: nowrap; }
     .crm-months { display: flex; align-items: flex-end; gap: 6px; height: 190px; margin: 0; padding: 0; list-style: none; }
@@ -101,7 +103,7 @@
                         {% set deals = 'mautomic_crm.dashboard.stage_deals'|trans({'%count%': stage.count}) %}
                         <dt>{{ stage.name }}<small>{{ deals }}</small></dt>
                         <dd title="{{ 'mautomic_crm.dashboard.stage_tooltip'|trans({'%name%': stage.name, '%count%': deals, '%value%': ui.money(stage.value, currency), '%probability%': stage.probability}) }}">
-                            <span class="crm-bars__bar" style="width: {{ highest > 0 ? (stage.value / highest * 100)|round(1) : 0 }}%"></span>
+                            <span class="crm-bars__bar" style="--share: {{ highest > 0 ? (stage.value / highest)|round(3) : 0 }}"></span>
                             <span class="crm-bars__value">{{ ui.money(stage.value, currency) }}</span>
                         </dd>
                     {% endfor %}
@@ -131,7 +133,7 @@
             {% if atRiskDeals is empty %}
                 <p class="text-muted">{{ 'mautomic_crm.dashboard.no_at_risk'|trans }}</p>
             {% else %}
-                <table class="table table-condensed">
+                <div class="crm-card__scroll"><table class="table table-condensed">
                     <thead><tr>
                         <th>{{ 'mautomic_crm.deal.name'|trans }}</th>
                         <th>{{ 'mautomic_crm.deal.stage'|trans }}</th>
@@ -148,7 +150,7 @@
                             </tr>
                         {% endfor %}
                     </tbody>
-                </table>
+                </table></div>
             {% endif %}
         </section>
 
@@ -157,7 +159,7 @@
             {% if topDeals is empty %}
                 <p class="text-muted">{{ 'mautomic_crm.dashboard.no_top_deals'|trans }}</p>
             {% else %}
-                <table class="table table-condensed">
+                <div class="crm-card__scroll"><table class="table table-condensed">
                     <thead><tr>
                         <th>{{ 'mautomic_crm.deal.name'|trans }}</th>
                         <th>{{ 'mautomic_crm.deal.stage'|trans }}</th>
@@ -174,7 +176,7 @@
                             </tr>
                         {% endfor %}
                     </tbody>
-                </table>
+                </table></div>
             {% endif %}
         </section>
 
@@ -187,7 +189,7 @@
                     {% for reason in lostReasons %}
                         <dt>{{ reason.name ?? 'mautomic_crm.deal.lost_reason.none'|trans }}<small>{{ 'mautomic_crm.dashboard.stage_deals'|trans({'%count%': reason.count}) }}</small></dt>
                         <dd>
-                            <span class="crm-bars__bar crm-bars__bar--lost" style="width: {{ (reason.count / lostReasons[0].count * 100)|round(1) }}%"></span>
+                            <span class="crm-bars__bar crm-bars__bar--lost" style="--share: {{ (reason.count / lostReasons[0].count)|round(3) }}"></span>
                             <span class="crm-bars__value">{{ reason.percent }}%</span>
                         </dd>
                     {% endfor %}
@@ -200,7 +202,7 @@
             {% if recentDeals is empty %}
                 <p class="text-muted">{{ 'mautomic_crm.dashboard.no_activity'|trans }}</p>
             {% else %}
-                <table class="table table-condensed">
+                <div class="crm-card__scroll"><table class="table table-condensed">
                     <thead><tr>
                         <th>{{ 'mautomic_crm.deal.name'|trans }}</th>
                         <th>{{ 'mautomic_crm.deal.stage'|trans }}</th>
@@ -217,7 +219,7 @@
                             </tr>
                         {% endfor %}
                     </tbody>
-                </table>
+                </table></div>
             {% endif %}
         </section>
     </div>

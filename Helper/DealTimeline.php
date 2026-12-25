@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Helper;
 
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
+use MauticPlugin\MautomicCrmBundle\Entity\DealFile;
 use MauticPlugin\MautomicCrmBundle\Entity\DealStageChange;
 use MauticPlugin\MautomicCrmBundle\Entity\DealStageChangeRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Note;
@@ -12,7 +13,7 @@ use MauticPlugin\MautomicCrmBundle\Entity\NoteRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
 
 /**
- * What happened to a deal: notes, stage changes, completed tasks and the day it was created, newest first.
+ * What happened to a deal: notes, stage changes, completed tasks, added files and the day it was created, newest first.
  */
 final class DealTimeline
 {
@@ -23,11 +24,12 @@ final class DealTimeline
     }
 
     /**
-     * @param Task[] $tasks tasks of the deal, only the completed ones are used
+     * @param Task[]     $tasks tasks of the deal, only the completed ones are used
+     * @param DealFile[] $files
      *
      * @return list<array{type: string, date: ?\DateTimeInterface, user: ?string, item: object}>
      */
-    public function getEntries(Deal $deal, array $tasks): array
+    public function getEntries(Deal $deal, array $tasks, array $files): array
     {
         $dealId  = (int) $deal->getId();
         $contact = $deal->getContact();
@@ -43,6 +45,10 @@ final class DealTimeline
             ...array_map(
                 static fn (Note $note): array => self::entry('note', $note->getDateAdded(), $note->getCreatedByUser(), $note),
                 $this->noteRepository->findByDeal($dealId, null === $contact ? null : (int) $contact->getId())
+            ),
+            ...array_map(
+                static fn (DealFile $file): array => self::entry('file', $file->getAddedAt(), $file->getAddedByUser(), $file),
+                $files
             ),
             self::entry('created', $deal->getDateAdded(), $deal->getCreatedByUser(), $deal),
         ];

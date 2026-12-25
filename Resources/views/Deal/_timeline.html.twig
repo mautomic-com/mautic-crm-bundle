@@ -13,7 +13,7 @@
         </a>
     </div>
     <div class="crm-timeline__types" role="group" aria-label="{{ 'mautomic_crm.deal.timeline.show'|trans }}">
-        {% for type in ['', 'note', 'stage', 'task'] %}
+        {% for type in ['', 'note', 'stage', 'task', 'file'] %}
             <button type="button" class="btn btn-tertiary btn-sm btn-nospin" data-timeline-type="{{ type }}" aria-pressed="{{ type is empty ? 'true' : 'false' }}">
                 {{ ('mautomic_crm.deal.timeline.type.' ~ (type ?: 'all'))|trans }}
             </button>
@@ -31,6 +31,10 @@
                         <i class="ri-checkbox-circle-line" aria-hidden="true"></i>
                         <strong>{{ 'mautomic_crm.deal.timeline.task_completed'|trans }}</strong>
                         <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_action', {'objectAction': 'view', 'objectId': record.id}) }}">{{ record.title }}</a>
+                    {% elseif entry.type == 'file' %}
+                        <i class="ri-attachment-2" aria-hidden="true"></i>
+                        <strong>{{ 'mautomic_crm.deal.timeline.file_added'|trans }}</strong>
+                        <a href="{{ path('mautic_mautomic_crm_deal_file_download', {'dealId': item.id, 'fileId': record.id}) }}" download>{{ record.name }}</a>
                     {% elseif entry.type == 'note' %}
                         <i class="{{ noteTypeIcons[record.type] ?? 'ri-chat-1-line' }}" aria-hidden="true"></i>
                         <strong>{{ ('mautomic_crm.note.type.' ~ record.type)|trans }}</strong>

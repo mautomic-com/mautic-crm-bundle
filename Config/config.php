@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'name'        => 'Mautomic CRM',
     'description' => 'HubSpot-style CRM for Mautic — deals, pipelines, tasks, and notes.',
-    'version'     => '1.0.10-beta',
+    'version'     => '1.0.11-beta',
     'author'      => 'Mautomic',
 
     'routes' => [
@@ -50,6 +50,24 @@ return [
                 'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\DealPersonController::updateAction',
                 'method'       => 'POST',
                 'requirements' => ['dealId' => '\d+', 'personId' => '\d+'],
+            ],
+            'mautic_mautomic_crm_deal_file_add' => [
+                'path'         => '/mautomic/deals/{dealId}/files',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\DealFileController::addAction',
+                'method'       => 'POST',
+                'requirements' => ['dealId' => '\d+'],
+            ],
+            'mautic_mautomic_crm_deal_file_download' => [
+                'path'         => '/mautomic/deals/{dealId}/files/{fileId}',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\DealFileController::downloadAction',
+                'method'       => 'GET',
+                'requirements' => ['dealId' => '\d+', 'fileId' => '\d+'],
+            ],
+            'mautic_mautomic_crm_deal_file_delete' => [
+                'path'         => '/mautomic/deals/{dealId}/files/{fileId}/delete',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\DealFileController::deleteAction',
+                'method'       => 'POST',
+                'requirements' => ['dealId' => '\d+', 'fileId' => '\d+'],
             ],
             'mautic_mautomic_crm_deal_view_save' => [
                 'path'       => '/mautomic/deals/views',
@@ -203,10 +221,15 @@ return [
                 'id'        => 'mautomic_crm_settings',
                 'iconClass' => 'ri-settings-3-line',
                 'route'     => 'mautic_mautomic_crm_settings_index',
-                'access'    => 'mautomic_crm:deals:view',
+                'access'    => 'mautomic_crm:settings:edit',
                 'priority'  => 18,
             ],
         ],
+    ],
+
+    'parameters' => [
+        // Files attached to deals. Keep it out of the public folder and in your backups.
+        'mautomic_crm_files_dir' => '%kernel.project_dir%/var/mautomic_crm/files',
     ],
 
     'categories' => [

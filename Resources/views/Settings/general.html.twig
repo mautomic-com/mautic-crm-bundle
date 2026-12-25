@@ -1,0 +1,29 @@
+{% extends '@MauticCore/Default/content.html.twig' %}
+
+{% block mauticContent %}mautomic_crm_settings{% endblock %}
+
+{% block headerTitle %}{{ 'mautomic_crm.settings'|trans }}{% endblock %}
+
+{% block content %}
+  <div class="row">
+      <div class="col-md-3 height-auto">
+          {{ include('@MautomicCrm/Settings/_sidebar.html.twig', {'activeTab': 'general'}) }}
+      </div>
+      <div class="col-md-9 height-auto">
+          <div class="pa-md crm-settings">
+              {{ form_start(form) }}
+                  <h4>{{ 'mautomic_crm.settings.files'|trans }}</h4>
+                  {{ form_row(form.file_types) }}
+                  {{ form_row(form.file_max_size) }}
+                  <button type="submit" class="btn btn-primary">{{ 'mautic.core.form.save'|trans }}</button>
+              {{ form_end(form) }}
+          </div>
+      </div>
+  </div>
+  <style>
+      .crm-settings { max-width: 640px; }
+      .crm-settings h4 { margin: 0 0 16px; }
+      .crm-settings .help-text, .crm-settings .form-text { color: var(--text-secondary, #525252); font-size: 12px; }
+      .crm-settings button { margin-top: 8px; }
+  </style>
+{% endblock %}

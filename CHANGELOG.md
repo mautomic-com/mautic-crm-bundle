@@ -3,9 +3,16 @@
 All notable changes to this plugin are documented here.
 Versions follow the git tags, which Packagist reads as releases.
 
-## [Unreleased] (planned as 1.0.10-beta)
+## [Unreleased] (planned as 1.0.11-beta)
 
 ### Added
+- **Files** on the deal page: drop them there or choose them from disk. Each has its name, size, author and date, and is
+  on the timeline. Only people who may view the deal can download them, and they are deleted together with the deal. They are
+  stored in `var/mautomic_crm/files` of your Mautic, or in the folder set as `mautomic_crm_files_dir` in
+  `config/local.php`: add it to your backups (#68).
+- **General** page in CRM settings with the allowed file types and the largest size.
+- Permission **CRM settings**. It is needed for all CRM settings, also for deal fields and lost reasons, which everyone who
+  could create deals was able to change and delete. Administrators have it; give it to other roles that manage the CRM.
 - **Snooze** in focus mode: in 1 hour, tomorrow at 9:00, next Monday at 9:00 or a chosen date. The due date moves and the
   task leaves the queue until then (#67).
 - Task reminders **when due**, **1 hour before** or **1 day before**. They move with the due date. A date chosen by hand
@@ -77,6 +84,7 @@ Versions follow the git tags, which Packagist reads as releases.
 - Merging two contacts or two companies in Mautic moves the deals, tasks and notes to the one that stays. They lost their
   contact or company.
 - Editing and deleting notes, and tasks opened from a deal, ignored permissions. A note can't be deleted by a link any more.
+- The names of the CRM permissions on the role page showed translation keys.
 - Changing a task through the API without sending its status or priority failed with an error.
 - `mautomic:tasks:send-reminders` sends each reminder once. It sent the same notification again on every run.
 - A reminder moved to a new date after it was sent comes again, and so does the reminder of a copied task.

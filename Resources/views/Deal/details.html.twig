@@ -44,6 +44,7 @@
       <div class="crm-deal__columns">
           <div class="crm-deal__main">
               {{ include('@MautomicCrm/Deal/_tasks.html.twig') }}
+              {{ include('@MautomicCrm/Deal/_files.html.twig') }}
               {{ include('@MautomicCrm/Deal/_timeline.html.twig') }}
           </div>
           <div class="crm-deal__side">
@@ -206,6 +207,52 @@
       }
       .crm-section__header h4 {
           margin: 0;
+      }
+      .crm-file {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 8px 0;
+          border-bottom: 1px solid var(--border-subtle-01, #e0e0e0);
+      }
+      .crm-file__name {
+          flex: 1 1 auto;
+          min-width: 0;
+          overflow-wrap: anywhere;
+      }
+      .crm-file form,
+      .crm-file .btn {
+          flex: none;
+          margin: 0;
+      }
+      .crm-file-drop {
+          display: block;
+          position: relative;
+          margin: 12px 0 0;
+          padding: 20px;
+          border: 2px dashed var(--border-strong-01, #8d8d8d);
+          border-radius: 8px;
+          color: var(--text-secondary, #525252);
+          font-weight: 400;
+          text-align: center;
+          cursor: pointer;
+      }
+      .crm-file-drop input {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          opacity: 0;
+          cursor: pointer;
+      }
+      .crm-file-drop:hover,
+      .crm-file-drop:focus-within,
+      .crm-file-drop--over {
+          border-color: var(--focus, #0f62fe);
+          color: var(--text-primary, #161616);
+      }
+      .crm-file-drop--sending {
+          opacity: 0.6;
+          pointer-events: none;
       }
       .crm-timeline__types {
           display: flex;

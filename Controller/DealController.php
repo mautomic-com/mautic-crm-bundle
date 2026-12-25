@@ -9,12 +9,15 @@ use Mautic\CoreBundle\Service\FlashBag;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldValueRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\DealFileRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealLostType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealNewPersonType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealPersonType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealViewType;
+use MauticPlugin\MautomicCrmBundle\Helper\CrmSettings;
+use MauticPlugin\MautomicCrmBundle\Helper\DealFileStorage;
 use MauticPlugin\MautomicCrmBundle\Helper\DealFilters;
 use MauticPlugin\MautomicCrmBundle\Helper\DealTimeline;
 use MauticPlugin\MautomicCrmBundle\Helper\DealViewTabs;
@@ -53,6 +56,10 @@ class DealController extends AbstractStandardFormController
 
     private RecordVisibility $recordVisibility;
 
+    private DealFileRepository $dealFileRepository;
+
+    private CrmSettings $crmSettings;
+
     #[Required]
     public function autowireDealController(
         DealModel $dealModel,
@@ -63,6 +70,8 @@ class DealController extends AbstractStandardFormController
         PipelineRepository $pipelineRepository,
         DealViewTabs $dealViewTabs,
         RecordVisibility $recordVisibility,
+        DealFileRepository $dealFileRepository,
+        CrmSettings $crmSettings,
     ): void {
         $this->dealModel = $dealModel;
         $this->taskModel = $taskModel;
@@ -72,6 +81,8 @@ class DealController extends AbstractStandardFormController
         $this->pipelineRepository = $pipelineRepository;
         $this->dealViewTabs = $dealViewTabs;
         $this->recordVisibility = $recordVisibility;
+        $this->dealFileRepository = $dealFileRepository;
+        $this->crmSettings = $crmSettings;
     }
 
     /**
@@ -160,9 +171,15 @@ class DealController extends AbstractStandardFormController
                 $taskRepo                        = $this->taskModel->getRepository();
                 $tasks                           = $taskRepo->findByDeal((int) $entity->getId());
 
+                $files = $this->dealFileRepository->findByDeal((int) $entity->getId());
+
                 /** @var Deal $entity */
                 $args['viewParameters']['tasks']    = array_filter($tasks, static fn (Task $task): bool => !$task->isCompleted());
-                $args['viewParameters']['timeline'] = $this->dealTimeline->getEntries($entity, $tasks);
+                $args['viewParameters']['timeline'] = $this->dealTimeline->getEntries($entity, $tasks, $files);
+
+                $args['viewParameters']['files']           = $files;
+                $args['viewParameters']['maxFileSize']     = $this->crmSettings->getMaxFileSize();
+                $args['viewParameters']['maxFileSizeText'] = DealFileStorage::formatSize($this->crmSettings->getMaxFileSize());
 
                 $pipeline = $entity->getPipeline();
                 if (null !== $pipeline) {
