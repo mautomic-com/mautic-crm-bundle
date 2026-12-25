@@ -69,6 +69,15 @@ return [
                 'method'       => 'POST',
                 'requirements' => ['dealId' => '\d+', 'fileId' => '\d+'],
             ],
+            'mautic_mautomic_crm_deal_export' => [
+                'path'       => '/mautomic/deals/export',
+                'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\DealExportController::indexAction',
+            ],
+            'mautic_mautomic_crm_deal_export_download' => [
+                'path'       => '/mautomic/deals/export/csv',
+                'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\DealExportController::downloadAction',
+                'method'     => 'POST',
+            ],
             'mautic_mautomic_crm_deal_view_save' => [
                 'path'       => '/mautomic/deals/views',
                 'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\DealViewController::saveAction',

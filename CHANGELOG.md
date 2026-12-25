@@ -6,6 +6,9 @@ Versions follow the git tags, which Packagist reads as releases.
 ## [Unreleased] (planned as 1.0.11-beta)
 
 ### Added
+- **Export** on the deal list: a CSV file with exactly the deals that are on the list, with the chosen columns: also custom
+  fields, people, source and lost reason. It opens correctly in Excel, also where the decimal separator is a comma, and no
+  value is run as a formula. Users need the new permission **Export of deals**; administrators have it (#70).
 - **Source** of a deal, filled in when the deal is created: the campaign that created it, otherwise the latest UTM source
   and medium of the primary contact. It can be changed in the deal form and nothing overwrites it. The dashboard shows
   **Won Deals by Source**, the deal list has a filter, and the API the field `source`. Existing deals start as

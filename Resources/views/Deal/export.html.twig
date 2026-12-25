@@ -1,0 +1,78 @@
+{# Export of the deal list. Needs views (name, query, active), query of the current one, count of deals and choices of columns. #}
+{% extends '@MauticCore/Default/content.html.twig' %}
+
+{% block mauticContent %}mautomic_crm_deal_export{% endblock %}
+
+{% block headerTitle %}{{ 'mautomic_crm.export.title'|trans({'%count%': count}) }}{% endblock %}
+
+{% block content %}
+  <form class="crm-export" id="deal-export-form" method="post" action="{{ path('mautic_mautomic_crm_deal_export_download', query) }}">
+      <div>
+          <label class="control-label" for="deal-export-view">{{ 'mautomic_crm.export.view'|trans }}</label>
+          <select id="deal-export-view" class="form-control not-chosen">
+              {% for view in views %}
+                  <option value="{{ path('mautic_mautomic_crm_deal_export', view.query) }}"{{ view.active ? ' selected' }}>{{ view.name }}</option>
+              {% endfor %}
+          </select>
+      </div>
+      <fieldset>
+          <legend class="control-label">{{ 'mautomic_crm.export.columns'|trans }}</legend>
+          <div class="crm-export__columns">
+              {% for key, name in choices %}
+                  <label><input type="checkbox" name="columns[]" value="{{ key }}" checked> {{ name }}</label>
+              {% endfor %}
+          </div>
+      </fieldset>
+      <div>
+          <label class="control-label" for="deal-export-separator">{{ 'mautomic_crm.export.separator'|trans }}</label>
+          <select id="deal-export-separator" name="separator" class="form-control not-chosen">
+              <option value="comma">{{ 'mautomic_crm.export.separator.comma'|trans }}</option>
+              <option value="semicolon">{{ 'mautomic_crm.export.separator.semicolon'|trans }}</option>
+          </select>
+      </div>
+      <div class="crm-export__actions">
+          <button type="submit" class="btn btn-primary btn-nospin"{{ count ? '' : ' disabled' }}>{{ 'mautomic_crm.export.download'|trans }}</button>
+          <a class="btn btn-tertiary" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_deal_index', query) }}">{{ 'mautic.core.form.cancel'|trans }}</a>
+      </div>
+  </form>
+  <style>
+      .crm-export { display: grid; gap: 20px; max-width: 720px; padding: 16px 0; }
+      .crm-export fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+      .crm-export legend { float: none; width: auto; margin: 0 0 6px; border: 0; font-size: inherit; }
+      .crm-export__columns { display: flex; flex-wrap: wrap; gap: 8px; }
+      .crm-export__columns label {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          margin: 0;
+          padding: 6px 10px;
+          border: 1px solid var(--border-subtle-01, #e0e0e0);
+          border-radius: var(--border-radius-md, 6px);
+          color: var(--text-secondary, #525252);
+          font-weight: normal;
+          cursor: pointer;
+      }
+      .crm-export__columns label:has(:checked) { background: var(--layer-01, #f4f4f4); color: var(--text-primary, #161616); }
+      .crm-export__columns input[type="checkbox"] { flex: none; margin: 0; }
+      .crm-export__actions { display: flex; gap: 8px; }
+  </style>
+  <script>
+      (function() {
+          var form = document.getElementById('deal-export-form');
+          var button = form.querySelector('button[type="submit"]');
+          var isEmpty = button.disabled;
+          document.getElementById('deal-export-view').addEventListener('change', function() {
+              window.location.href = this.value;
+          });
+          form.addEventListener('change', function() {
+              button.disabled = isEmpty || !form.querySelector('input[type="checkbox"]:checked');
+          });
+          // The choice depends on the person's computer, not on the deals
+          var separator = document.getElementById('deal-export-separator');
+          separator.value = window.localStorage.getItem('mautomicCrmSeparator') || 'comma';
+          separator.addEventListener('change', function() {
+              window.localStorage.setItem('mautomicCrmSeparator', separator.value);
+          });
+      })();
+  </script>
+{% endblock %}

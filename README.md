@@ -17,6 +17,7 @@ HubSpot-style CRM plugin for [Mautic](https://mautic.org/) 7 — deals, pipeline
 - **Deals**: Track revenue opportunities linked to a company, a pipeline stage, and several contacts, each with a role, and why they were lost; the list has filters, also by custom fields, and saves them as views, private or shared with the team
 - **Timeline**: Notes, stage changes, and completed tasks of a deal in one list, with who and when
 - **Source**: Every new deal knows the campaign or the UTM tags it came from, and the dashboard shows which sources bring won deals
+- **Export**: The deal list, a filtered one or a saved view, as a CSV file for Excel
 - **Files**: Quotes and contracts attached to a deal, visible only to people who may view it
 - **Tasks**: Action items with due dates, priorities, and user assignment
 - **Notes**: Log calls, meetings, and general notes on deals and contacts

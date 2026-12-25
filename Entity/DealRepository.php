@@ -50,6 +50,65 @@ class DealRepository extends CommonRepository
     }
 
     /**
+     * IDs of all deals on the list, in its order.
+     *
+     * @param array<string, mixed> $args   dealFilters, filter, orderBy and orderByDir, as in getEntities()
+     * @param int|null             $userId only deals of this user, or null for all
+     *
+     * @return int[]
+     */
+    public function getListIds(array $args, ?int $userId): array
+    {
+        $qb = $this->_em->createQueryBuilder()
+            ->select('d.id')
+            ->from(Deal::class, 'd')
+            ->leftJoin('d.category', 'c')
+            ->leftJoin('d.pipeline', 'p')
+            ->leftJoin('d.stage', 'st');
+
+        if (($args['dealFilters'] ?? null) instanceof DealFilters) {
+            $this->applyFilters($qb, $args['dealFilters']);
+        }
+
+        $this->addOwnerCondition($qb, $userId);
+        $this->buildClauses($qb, $args);
+
+        return $qb->addOrderBy('d.id', 'ASC')->getQuery()->getSingleColumnResult();
+    }
+
+    /**
+     * @param int[] $ids
+     *
+     * @return array<int, Deal> by ID, with everything an export needs
+     */
+    public function findForExport(array $ids): array
+    {
+        return $this->_em->createQueryBuilder()
+            ->select('d', 'p', 'st', 'o', 'co', 'c', 'lr', 'pe', 'pc')
+            ->from(Deal::class, 'd', 'd.id')
+            ->leftJoin('d.pipeline', 'p')
+            ->leftJoin('d.stage', 'st')
+            ->leftJoin('d.owner', 'o')
+            ->leftJoin('d.company', 'co')
+            ->leftJoin('d.contact', 'c')
+            ->leftJoin('d.lostReason', 'lr')
+            ->leftJoin('d.people', 'pe')
+            ->leftJoin('pe.contact', 'pc')
+            ->where('d.id IN (:ids)')
+            ->setParameter('ids', $ids)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * Lets go of all entities, so that work on many deals doesn't fill up the memory.
+     */
+    public function detachAll(): void
+    {
+        $this->_em->clear();
+    }
+
+    /**
      * @return array<array<string>>
      */
     protected function getDefaultOrder(): array
