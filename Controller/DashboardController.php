@@ -7,6 +7,7 @@ namespace MauticPlugin\MautomicCrmBundle\Controller;
 use Mautic\CoreBundle\Controller\CommonController;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
+use MauticPlugin\MautomicCrmBundle\Helper\CrmSettings;
 use MauticPlugin\MautomicCrmBundle\Helper\RecordVisibility;
 use MauticPlugin\MautomicCrmBundle\Helper\SalesGoals;
 use MauticPlugin\MautomicCrmBundle\Model\ForecastModel;
@@ -24,17 +25,21 @@ class DashboardController extends CommonController
 
     private SalesGoals $goals;
 
+    private CrmSettings $settings;
+
     #[Required]
     public function autowireDashboardController(
         ForecastModel $forecastModel,
         PipelineRepository $pipelineRepository,
         RecordVisibility $visibility,
         SalesGoals $goals,
+        CrmSettings $settings,
     ): void {
         $this->forecastModel      = $forecastModel;
         $this->pipelineRepository = $pipelineRepository;
         $this->visibility         = $visibility;
         $this->goals              = $goals;
+        $this->settings           = $settings;
     }
 
     public function indexAction(Request $request): Response
@@ -53,6 +58,7 @@ class DashboardController extends CommonController
         return $this->delegateView([
             'viewParameters' => [
                 'goals'          => $this->goals->getProgress($goalsView),
+                'hasAssistant'   => $this->settings->isAssistantOn(),
                 'goalsView'      => $goalsView,
                 'canEditGoals'   => $this->security->isGranted('mautomic_crm:goals:enable'),
                 'kpis'           => $this->forecastModel->getKpis($pipelineId, $currency),

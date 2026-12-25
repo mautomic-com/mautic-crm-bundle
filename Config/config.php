@@ -78,6 +78,16 @@ return [
                 'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\DealExportController::downloadAction',
                 'method'     => 'POST',
             ],
+            'mautic_mautomic_crm_assistant' => [
+                'path'       => '/mautomic/assistant',
+                'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\AssistantController::indexAction',
+            ],
+            'mautic_mautomic_crm_assistant_delete' => [
+                'path'         => '/mautomic/assistant/{keyId}/delete',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\AssistantController::deleteAction',
+                'method'       => 'POST',
+                'requirements' => ['keyId' => '\d+'],
+            ],
             'mautic_mautomic_crm_goal_index' => [
                 'path'       => '/mautomic/goals',
                 'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\GoalController::indexAction',
@@ -175,6 +185,12 @@ return [
             'mautic_mautomic_crm_lost_reason_action' => [
                 'path'       => '/mautomic-crm/settings/lost-reasons/{objectAction}/{objectId}',
                 'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\LostReasonController::executeAction',
+            ],
+        ],
+        'public' => [
+            'mautic_mautomic_crm_mcp' => [
+                'path'       => '/mautomic/mcp',
+                'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\McpController::handleAction',
             ],
         ],
         'api' => [

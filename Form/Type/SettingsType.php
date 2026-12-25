@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MautomicCrmBundle\Form\Type;
 
+use Mautic\CoreBundle\Form\Type\YesNoButtonGroupType;
 use MauticPlugin\MautomicCrmBundle\Helper\CrmSettings;
 use MauticPlugin\MautomicCrmBundle\Helper\DealFileStorage;
 use Symfony\Component\Form\AbstractType;
@@ -54,6 +55,11 @@ class SettingsType extends AbstractType
             'help'                        => 'mautomic_crm.settings.file_max_size.help',
             'help_translation_parameters' => ['%size%' => DealFileStorage::formatSize((int) UploadedFile::getMaxFilesize())],
             'constraints'                 => [new NotBlank(), new Range(['min' => 1, 'max' => 2000])],
+        ]);
+
+        $builder->add(CrmSettings::ASSISTANT, YesNoButtonGroupType::class, [
+            'label' => 'mautomic_crm.settings.assistant.on',
+            'data'  => (bool) ($options['data'][CrmSettings::ASSISTANT] ?? false),
         ]);
     }
 

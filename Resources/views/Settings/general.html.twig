@@ -15,6 +15,10 @@
                   <h4>{{ 'mautomic_crm.settings.files'|trans }}</h4>
                   {{ form_row(form.file_types) }}
                   {{ form_row(form.file_max_size) }}
+                  <h4 id="assistant">{{ 'mautomic_crm.settings.assistant'|trans }}</h4>
+                  <p>{{ 'mautomic_crm.settings.assistant.help'|trans }}</p>
+                  {{ form_row(form.assistant) }}
+                  <p><a href="{{ path('mautic_mautomic_crm_assistant') }}">{{ 'mautomic_crm.settings.assistant.keys'|trans }}</a></p>
                   <button type="submit" class="btn btn-primary">{{ 'mautic.core.form.save'|trans }}</button>
               {{ form_end(form) }}
           </div>
@@ -23,6 +27,7 @@
   <style>
       .crm-settings { max-width: 640px; }
       .crm-settings h4 { margin: 0 0 16px; }
+      .crm-settings #assistant { margin-top: 32px; }
       .crm-settings .help-text, .crm-settings .form-text { color: var(--text-secondary, #525252); font-size: 12px; }
       .crm-settings button { margin-top: 8px; }
   </style>

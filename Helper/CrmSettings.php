@@ -16,6 +16,9 @@ final class CrmSettings implements ResetInterface
     public const FILE_TYPES    = 'file_types';
     public const FILE_MAX_SIZE = 'file_max_size';
 
+    /** Whether assistants such as Claude may read the CRM with a key of a person */
+    public const ASSISTANT = 'assistant';
+
     /** What people chose in imports for names that aren't in Mautic: name in small letters => ID, 0 is nobody */
     public const IMPORT_USERS  = 'import_users';
     public const IMPORT_STAGES = 'import_stages';
@@ -23,6 +26,7 @@ final class CrmSettings implements ResetInterface
     private const DEFAULTS = [
         self::FILE_TYPES    => ['pdf', 'doc', 'docx', 'odt', 'xls', 'xlsx', 'ods', 'csv', 'ppt', 'pptx', 'odp', 'txt', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'zip', 'eml', 'msg'],
         self::FILE_MAX_SIZE => 10,
+        self::ASSISTANT     => false,
         self::IMPORT_USERS  => [],
         self::IMPORT_STAGES => [],
     ];
@@ -50,6 +54,11 @@ final class CrmSettings implements ResetInterface
     {
         $this->repository->saveValues(array_intersect_key($values, self::DEFAULTS));
         $this->values = null;
+    }
+
+    public function isAssistantOn(): bool
+    {
+        return (bool) $this->all()[self::ASSISTANT];
     }
 
     /**

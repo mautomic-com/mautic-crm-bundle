@@ -106,6 +106,19 @@ class Version_1_0_11 extends AbstractMigration
             {$this->foreignKey('mautomic_goals', 'user_id', 'users', 'CASCADE')}
         ) ".self::TABLE_OPTIONS);
 
+        $this->addSql("CREATE TABLE IF NOT EXISTS {$this->concatPrefix('mautomic_access_keys')} (
+            id INT UNSIGNED AUTO_INCREMENT NOT NULL,
+            user_id INT UNSIGNED NOT NULL,
+            name VARCHAR(191) NOT NULL,
+            hash VARCHAR(191) NOT NULL,
+            added_at DATETIME NOT NULL,
+            expires_at DATETIME NOT NULL,
+            last_used_at DATETIME DEFAULT NULL,
+            UNIQUE INDEX mautomic_access_key_uniq (hash),
+            PRIMARY KEY (id)
+            {$this->foreignKey('mautomic_access_keys', 'user_id', 'users', 'CASCADE')}
+        ) ".self::TABLE_OPTIONS);
+
         foreach (self::NEW_COLUMNS as $table => $columns) {
             foreach ($columns as $column => $definition) {
                 if (!in_array("{$table}.{$column}", $this->columns, true)) {

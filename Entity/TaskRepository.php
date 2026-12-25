@@ -18,6 +18,62 @@ class TaskRepository extends CommonRepository
     use OwnRecordsTrait;
 
     /**
+     * Tasks that match, the earliest due first and those without a date last.
+     *
+     * @param array{status?: string, from?: \DateTime, until?: \DateTime, owner?: int, deal?: int} $filters
+     * @param int|null                                                                             $userId  only tasks of this user, or null for all
+     *
+     * @return array{int, Task[]} number of all of them, and one page
+     */
+    public function search(array $filters, ?int $userId, int $limit, int $offset): array
+    {
+        $qb = $this->createQueryBuilder('t')->where('t.isPublished = :published')->setParameter('published', true);
+        foreach (['status' => 't.status = :status', 'from' => 't.dueDate >= :from', 'until' => 't.dueDate < :until', 'owner' => 't.owner = :owner', 'deal' => 't.deal = :deal'] as $name => $condition) {
+            if (isset($filters[$name])) {
+                $qb->andWhere($condition)->setParameter($name, $filters[$name]);
+            }
+        }
+        $this->addOwnerCondition($qb, $userId);
+
+        $total = (int) (clone $qb)->select('COUNT(t.id)')->getQuery()->getSingleScalarResult();
+        $tasks = $qb->select('t', 'd', 'c', 'o', 'CASE WHEN t.dueDate IS NULL THEN 1 ELSE 0 END AS HIDDEN isEmpty')
+            ->leftJoin('t.deal', 'd')
+            ->leftJoin('t.contact', 'c')
+            ->leftJoin('t.owner', 'o')
+            ->orderBy('isEmpty', 'ASC')
+            ->addOrderBy('t.dueDate', 'ASC')
+            ->addOrderBy('t.id', 'ASC')
+            ->setFirstResult($offset)
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+
+        return [$total, $tasks];
+    }
+
+    /**
+     * @param int[]    $dealIds
+     * @param int|null $userId  only tasks of this user, or null for all
+     *
+     * @return array<int, int> number of open tasks by the ID of the deal
+     */
+    public function countOpenByDeal(array $dealIds, ?int $userId): array
+    {
+        $qb = $this->createQueryBuilder('t')
+            ->select('IDENTITY(t.deal) AS deal, COUNT(t.id) AS cnt')
+            ->where('t.deal IN (:deals)')
+            ->andWhere('t.isPublished = :published')
+            ->andWhere('t.status = :status')
+            ->setParameter('deals', $dealIds)
+            ->setParameter('published', true)
+            ->setParameter('status', 'open')
+            ->groupBy('t.deal');
+        $this->addOwnerCondition($qb, $userId);
+
+        return array_map(intval(...), array_column($qb->getQuery()->getArrayResult(), 'cnt', 'deal'));
+    }
+
+    /**
      * @param array<string, mixed> $args
      */
     public function getEntities(array $args = [])

@@ -20,6 +20,9 @@
             </select>
         {% endif %}
     </form>
+    {% if hasAssistant %}
+        <a id="ask-claude" class="btn btn-tertiary" href="{{ path('mautic_mautomic_crm_assistant') }}"><i class="ri-chat-ai-line" aria-hidden="true"></i> {{ 'mautomic_crm.assistant.title'|trans }}</a>
+    {% endif %}
 {% endblock %}
 
 {% block content %}

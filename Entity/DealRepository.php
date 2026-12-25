@@ -79,6 +79,60 @@ class DealRepository extends CommonRepository
     }
 
     /**
+     * IDs of published deals that match, in the given order; deals without a value in that column come last.
+     *
+     * @param int|null $userId only deals of this user, or null for all
+     * @param string   $column of d
+     *
+     * @return int[]
+     */
+    public function findIds(DealFilters $filters, ?int $userId, ?string $search, string $column, string $direction): array
+    {
+        $qb = $this->_em->createQueryBuilder()
+            ->select('d.id', "CASE WHEN {$column} IS NULL THEN 1 ELSE 0 END AS HIDDEN isEmpty")
+            ->from(Deal::class, 'd')
+            ->leftJoin('d.stage', 'st')
+            ->where('d.isPublished = :published')
+            ->setParameter('published', true)
+            ->orderBy('isEmpty', 'ASC')
+            ->addOrderBy($column, $direction)
+            ->addOrderBy('d.id', 'DESC');
+
+        if (null !== $search) {
+            $qb->andWhere('d.name LIKE :search')->setParameter('search', '%'.addcslashes($search, '%_\\').'%');
+        }
+
+        $this->applyFilters($qb, $filters);
+        $this->addOwnerCondition($qb, $userId);
+
+        return array_map(intval(...), $qb->getQuery()->getSingleColumnResult());
+    }
+
+    /**
+     * @param int[] $ids
+     *
+     * @return array<int, array{currency: string, deals: int, value: float}> the most used currency first
+     */
+    public function sumByCurrency(array $ids): array
+    {
+        $rows = $this->_em->createQueryBuilder()
+            ->select("UPPER(COALESCE(d.currency, '')) AS currency, COUNT(d.id) AS deals, COALESCE(SUM(d.amount), 0) AS total")
+            ->from(Deal::class, 'd')
+            ->where('d.id IN (:ids)')
+            ->setParameter('ids', $ids)
+            ->groupBy('currency')
+            ->orderBy('deals', 'DESC')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map(static fn (array $row): array => [
+            'currency' => (string) $row['currency'],
+            'deals'    => (int) $row['deals'],
+            'value'    => (float) $row['total'],
+        ], $rows);
+    }
+
+    /**
      * @param int[] $ids
      *
      * @return array<int, Deal> by ID, with everything an export needs

@@ -6,6 +6,10 @@ Versions follow the git tags, which Packagist reads as releases.
 ## [Unreleased] (planned as 1.0.11-beta)
 
 ### Added
+- **Ask Claude**: connect Claude, or another assistant that speaks MCP, and ask it about deals, tasks, notes and the forecast.
+  It can only read, and only what the person who made the key may see. It is off by default; an administrator turns it on in
+  the CRM settings, and turning it off stops all keys at once. Keys are personal, work for 30, 90 or 365 days and can be
+  deleted. See [docs/assistant.md](docs/assistant.md) (#75).
 - **Stuck deals**: cards on the board show how many days a deal has been in its stage. A stage can have a limit in days,
   and a deal that reaches it gets a warning on the board, on the list and on its page. The new filter **Stuck** of the
   board and the list finds these deals. The dashboard has the average time in each stage and the number of stuck deals.

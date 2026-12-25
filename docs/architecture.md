@@ -47,6 +47,8 @@ exactly these filters. An owner `me` stands for whoever looks at the list. Views
 `DealStageChange::$fromSince`, so the time in a stage needs no look at other changes. `Deal::isStuck()` and
 `DealRepository::addStuckCondition()` must give the same answer.
 
+`AccessKey` lets an assistant read the CRM as its user, see [assistant.md](assistant.md).
+
 `Goal` is the goal of a person from one month on, until their next `Goal`. `SalesGoals` works out the goal of any period from
 them and compares it with `ForecastModel::getWonByPerson()`.
 
