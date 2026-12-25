@@ -226,7 +226,35 @@ class DealRepository extends CommonRepository
             $qb->andWhere('d.source = :source')->setParameter('source', $filters->source);
         }
 
+        if (null !== $filters->stuck) {
+            $this->addStuckCondition($qb);
+        }
+
         $this->applyCustomFields($qb, $filters->cf);
+    }
+
+    /**
+     * Only deals over the limit of their stage, see Deal::isStuck(). Needs the deal as d and its stage as st.
+     */
+    public function addStuckCondition(QueryBuilder $qb): void
+    {
+        $limits = $this->_em->createQueryBuilder()
+            ->select('DISTINCT s.dayLimit')
+            ->from(Stage::class, 's')
+            ->where('s.dayLimit IS NOT NULL')
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        // Days change at midnight of the user, so every limit is a moment to compare with
+        $conditions = [];
+        foreach (array_map(intval(...), $limits) as $limit) {
+            $conditions[] = "(st.dayLimit = {$limit} AND d.stageSince < :stuck{$limit})";
+            $qb->setParameter("stuck{$limit}", new \DateTime(sprintf('today -%d days', $limit - 1)));
+        }
+
+        $qb->andWhere([] === $conditions ? '1 = 0' : implode(' OR ', $conditions))
+            ->andWhere('st.type = :stuckType')
+            ->setParameter('stuckType', Stage::TYPE_OPEN);
     }
 
     /**

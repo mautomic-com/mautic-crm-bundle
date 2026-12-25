@@ -178,6 +178,31 @@
             {% endif %}
         </section>
 
+        <section class="crm-card" id="stage-times">
+            <h3>{{ 'mautomic_crm.dashboard.stage_times'|trans }}</h3>
+            {% if stageTimes is empty %}
+                <p class="text-muted">{{ 'mautomic_crm.dashboard.stage_times.none'|trans }}</p>
+            {% else %}
+                {% set highest = max(stageTimes|column('days')) %}
+                {% set names = stageTimes|column('pipeline')|reduce((names, name) => name in names ? names : names|merge([name]), []) %}
+                {% for pipeline in names %}
+                    {% if names|length > 1 %}<h4>{{ pipeline }}</h4>{% endif %}
+                    <dl class="crm-bars">
+                        {% for stage in stageTimes|filter(stage => stage.pipeline == pipeline) %}
+                            <dt>{{ stage.name }}<small>{{ 'mautomic_crm.dashboard.stage_deals'|trans({'%count%': stage.count}) }}{% if stage.limit %}, {{ 'mautomic_crm.stage.day_limit.short'|trans({'%count%': stage.limit}) }}{% endif %}</small></dt>
+                            <dd>
+                                <span class="crm-bars__bar" style="--share: {{ highest > 0 ? (stage.days / highest)|round(3) : 0 }}"></span>
+                                <span class="crm-bars__value">{{ 'mautomic_crm.deal.days'|trans({'%count%': stage.days}) }}</span>
+                            </dd>
+                        {% endfor %}
+                    </dl>
+                {% endfor %}
+            {% endif %}
+            {% if stuckDeals > 0 %}
+                <p class="crm-bars__total"><a href="{{ path('mautic_mautomic_crm_deal_index', {stuck: 1}|merge(pipelineId ? {pipeline: pipelineId} : {})) }}">{{ 'mautomic_crm.dashboard.stuck_deals'|trans({'%count%': stuckDeals}) }}</a></p>
+            {% endif %}
+        </section>
+
         <section class="crm-card" id="top-deals">
             <h3>{{ 'mautomic_crm.dashboard.top_deals'|trans }}</h3>
             {% if topDeals is empty %}

@@ -24,7 +24,7 @@ final readonly class DealFilters
     /** Deals whose source nobody knows. */
     public const UNKNOWN_SOURCE = '-';
 
-    private const BOARD = ['owner', 'company', 'close', 'from', 'to', 'min', 'max'];
+    private const BOARD = ['owner', 'company', 'close', 'from', 'to', 'min', 'max', 'stuck'];
 
     /**
      * @param array<array-key, string|array<string, string>> $cf custom fields: alias => value, or from and to
@@ -41,6 +41,7 @@ final readonly class DealFilters
         public ?string $min = null,
         public ?string $max = null,
         public ?string $source = null,
+        public ?string $stuck = null,
         public array $cf = [],
     ) {
     }
@@ -66,6 +67,7 @@ final readonly class DealFilters
             self::amount($query['min'] ?? null),
             self::amount($query['max'] ?? null),
             self::text($query['source'] ?? null),
+            self::oneOf($query['stuck'] ?? null, ['1']),
             self::customFields($query['cf'] ?? null, $fieldTypes),
         );
     }

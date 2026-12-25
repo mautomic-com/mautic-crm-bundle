@@ -11,6 +11,7 @@ use Mautic\ApiBundle\Serializer\Driver\ApiMetadataDriver;
 use Mautic\CoreBundle\Doctrine\Mapping\ClassMetadataBuilder;
 use Mautic\CoreBundle\Entity\FormEntity;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Valid;
 use Symfony\Component\Validator\Mapping\ClassMetadata;
 
 class Pipeline extends FormEntity
@@ -80,6 +81,8 @@ class Pipeline extends FormEntity
         $metadata->addPropertyConstraint('name', new NotBlank([
             'message' => 'mautomic_crm.pipeline.name.required',
         ]));
+
+        $metadata->addPropertyConstraint('stages', new Valid());
     }
 
     public static function loadApiMetadata(ApiMetadataDriver $metadata): void

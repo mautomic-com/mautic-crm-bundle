@@ -21,7 +21,10 @@ class Version_1_0_11 extends AbstractMigration
         'mautomic_deals' => [
             'source'      => 'VARCHAR(191) DEFAULT NULL',
             'external_id' => 'VARCHAR(191) DEFAULT NULL, ADD INDEX %prefix%mautomic_deal_external (external_id)',
+            'stage_since' => 'DATETIME DEFAULT NULL',
         ],
+        'mautomic_stages'             => ['day_limit' => 'INT DEFAULT NULL'],
+        'mautomic_deal_stage_changes' => ['from_since' => 'DATETIME DEFAULT NULL'],
         'mautomic_tasks' => ['external_id' => 'VARCHAR(191) DEFAULT NULL, ADD INDEX %prefix%mautomic_task_external (external_id)'],
         'mautomic_notes' => ['external_id' => 'VARCHAR(191) DEFAULT NULL, ADD INDEX %prefix%mautomic_note_external (external_id)'],
     ];
@@ -110,6 +113,24 @@ class Version_1_0_11 extends AbstractMigration
                 }
             }
         }
+
+        // Since when deals are in their stage, from the changes recorded so far. A deal without any is there since it was added.
+        $deals   = $this->concatPrefix('mautomic_deals');
+        $changes = $this->concatPrefix('mautomic_deal_stage_changes');
+        $this->addSql("UPDATE {$deals} d
+            LEFT JOIN (SELECT deal_id, MAX(changed_at) AS since FROM {$changes} GROUP BY deal_id) c ON c.deal_id = d.id
+            SET d.stage_since = COALESCE(c.since, d.date_added)
+            WHERE d.stage_since IS NULL");
+        $this->addSql("UPDATE {$changes} c
+            INNER JOIN {$deals} d ON d.id = c.deal_id
+            LEFT JOIN (
+                SELECT later.id, MAX(earlier.changed_at) AS since
+                FROM {$changes} later
+                INNER JOIN {$changes} earlier ON earlier.deal_id = later.deal_id AND earlier.id < later.id
+                GROUP BY later.id
+            ) p ON p.id = c.id
+            SET c.from_since = COALESCE(p.since, d.date_added)
+            WHERE c.from_since IS NULL");
     }
 
     private function foreignKey(string $table, string $column, string $references, string $onDelete): string

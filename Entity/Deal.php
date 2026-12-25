@@ -47,6 +47,9 @@ class Deal extends FormEntity
      */
     private ?\DateTimeInterface $closedAt = null;
 
+    /** When the deal came to its stage */
+    private ?\DateTimeInterface $stageSince = null;
+
     private ?LostReason $lostReason = null;
 
     private ?string $lostComment = null;
@@ -86,6 +89,7 @@ class Deal extends FormEntity
         $this->id         = null;
         $this->externalId = null;
         $this->closedAt   = null;
+        $this->stageSince = null;
 
         $people       = $this->people;
         $this->people = new ArrayCollection();
@@ -124,6 +128,8 @@ class Deal extends FormEntity
             ->columnName('close_date')
             ->nullable()
             ->build();
+
+        $builder->addNamedField('stageSince', 'datetime', 'stage_since', true);
 
         $builder->createField('closedAt', 'datetime')
             ->columnName('closed_at')
@@ -182,6 +188,7 @@ class Deal extends FormEntity
                 'externalId',
                 'closeDate',
                 'closedAt',
+                'stageSince',
                 'lostReason',
                 'lostComment',
                 'pipeline',
@@ -300,6 +307,42 @@ class Deal extends FormEntity
     public function getClosedAt(): ?\DateTimeInterface
     {
         return $this->closedAt;
+    }
+
+    public function getStageSince(): ?\DateTimeInterface
+    {
+        return $this->stageSince;
+    }
+
+    public function setStageSince(\DateTimeInterface $stageSince): self
+    {
+        $this->stageSince = $stageSince;
+
+        return $this;
+    }
+
+    /**
+     * Midnights since the deal came to its stage, in the time zone of the user. Closed deals don't count them.
+     */
+    public function getDaysInStage(\DateTimeImmutable $today = new \DateTimeImmutable('today')): ?int
+    {
+        if (null === $this->stageSince || Stage::TYPE_OPEN !== $this->stage?->getType()) {
+            return null;
+        }
+
+        $since = \DateTimeImmutable::createFromInterface($this->stageSince)->setTimezone($today->getTimezone())->setTime(0, 0);
+
+        return max(0, (int) $since->diff($today)->format('%r%a'));
+    }
+
+    /**
+     * Whether the deal has been in its stage for too long, see DealRepository::addStuckCondition() for the same in a query.
+     */
+    public function isStuck(): bool
+    {
+        $limit = $this->stage?->getDayLimit();
+
+        return null !== $limit && $this->getDaysInStage() >= $limit;
     }
 
     public function setClosedAt(?\DateTimeInterface $closedAt): self

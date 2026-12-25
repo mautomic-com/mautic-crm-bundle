@@ -27,6 +27,9 @@ class DealStageChange
 
     private \DateTimeInterface $changedAt;
 
+    /** When the deal had come to the stage it left */
+    private ?\DateTimeInterface $fromSince;
+
     private ?int $changedBy;
 
     private ?string $changedByUser;
@@ -44,6 +47,7 @@ class DealStageChange
         $this->fromName      = (string) $from->getName();
         $this->toName        = (string) $to->getName();
         $this->changedAt     = $now;
+        $this->fromSince     = $deal->getStageSince();
         $this->changedBy     = null === $campaign ? $user?->getId() : null;
         $this->changedByUser = $campaign ?? (null === $this->changedBy ? null : $user?->getName());
     }
@@ -72,6 +76,7 @@ class DealStageChange
         $builder->addNamedField('fromName', 'string', 'from_name');
         $builder->addNamedField('toName', 'string', 'to_name');
         $builder->addNamedField('changedAt', 'datetime', 'changed_at');
+        $builder->addNamedField('fromSince', 'datetime', 'from_since', true);
         $builder->addNamedField('changedBy', 'integer', 'changed_by', true);
         $builder->addNamedField('changedByUser', 'string', 'changed_by_user', true);
     }
@@ -104,6 +109,11 @@ class DealStageChange
     public function getToName(): string
     {
         return $this->toName;
+    }
+
+    public function getFromSince(): ?\DateTimeInterface
+    {
+        return $this->fromSince;
     }
 
     public function getChangedAt(): \DateTimeInterface

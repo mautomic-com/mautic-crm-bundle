@@ -74,6 +74,7 @@
                           }) }}
                           <div id="pipeline-board" class="crm-board"
                                data-count="{{ 'mautomic_crm.pipeline.board.deals_count'|trans({'%count%': '__COUNT__'})|e('html_attr') }}"
+                               data-today="{{ 'mautomic_crm.deal.days.today'|trans|e('html_attr') }}"
                                data-total="{{ 'mautomic_crm.pipeline.board.total_amount'|trans({'%amount%': '__AMOUNT__'})|e('html_attr') }}">
                               {% for stageId, column in boardData %}
                                   <div class="board-column crm-board__column{% if column.stage.type in ['won', 'lost'] %} crm-board__column--{{ column.stage.type }}{% endif %}" data-stage-id="{{ stageId }}">
@@ -85,6 +86,9 @@
                                                   &middot; {{ 'mautomic_crm.pipeline.board.total_amount'|trans({'%amount%': column.totalAmount|number_format(2)}) }}
                                               {% endif %}
                                           </div>
+                                          {% if column.stage.dayLimit and column.stage.type == 'open' %}
+                                              <div class="crm-board__limit">{{ 'mautomic_crm.stage.day_limit.short'|trans({'%count%': column.stage.dayLimit}) }}</div>
+                                          {% endif %}
                                       </div>
                                       <div class="board-drop-zone crm-board__cards" data-stage-id="{{ stageId }}" data-stage-type="{{ column.stage.type }}">
                                           {% for deal in column.deals %}
@@ -98,6 +102,7 @@
                                                           {{ deal.amount|number_format(2) }}{% if deal.currency %} {{ deal.currency }}{% endif %}
                                                       </div>
                                                   {% endif %}
+                                                  <div class="crm-board__card-meta crm-board__card-days">{{ include('@MautomicCrm/Deal/_days.html.twig', {'deal': deal}, with_context = false) }}</div>
                                                   {% if deal.contact %}
                                                       <div class="crm-board__card-meta">
                                                           <i class="ri-user-line" aria-hidden="true"></i>
@@ -135,6 +140,7 @@
                                       <th>{{ 'mautomic_crm.stage.name'|trans }}</th>
                                       <th>{{ 'mautomic_crm.stage.order'|trans }}</th>
                                       <th>{{ 'mautomic_crm.stage.probability'|trans }}</th>
+                                      <th>{{ 'mautomic_crm.stage.day_limit'|trans }}</th>
                                       <th>{{ 'mautomic_crm.stage.type'|trans }}</th>
                                   </tr>
                               </thead>
@@ -144,6 +150,7 @@
                                       <td>{{ stage.name }}</td>
                                       <td>{{ stage.order }}</td>
                                       <td>{{ stage.probability }}%</td>
+                                      <td>{{ stage.dayLimit ?? '-' }}</td>
                                       <td>{{ ('mautomic_crm.stage.type.' ~ stage.type)|trans }}</td>
                                   </tr>
                               {% endfor %}
@@ -196,7 +203,8 @@
           font-size: 13px;
           font-weight: 600;
       }
-      .crm-board__meta {
+      .crm-board__meta,
+      .crm-board__limit {
           margin-top: 2px;
           color: var(--text-secondary, #525252);
           font-size: 12px;
@@ -250,6 +258,9 @@
           margin-top: 4px;
           color: var(--text-secondary, #525252);
           font-size: 12px;
+      }
+      .crm-board__card-days:empty {
+          display: none;
       }
       .crm-board__empty {
           margin: 20px 0;
@@ -353,6 +364,10 @@
 
               var nextCard = card.nextElementSibling;
               zone.appendChild(card);
+              // The days start again in the new stage
+              var days = card.querySelector('.crm-board__card-days');
+              var daysBefore = Array.from(days.childNodes);
+              days.textContent = zone.dataset.stageType === 'open' ? board.dataset.today : '';
               refresh(source);
               refresh(zone);
 
@@ -360,6 +375,7 @@
 
               function putBack() {
                   source.insertBefore(card, nextCard && nextCard.parentNode === source ? nextCard : null);
+                  days.replaceChildren.apply(days, daysBefore);
                   refresh(source);
                   refresh(zone);
               }
@@ -369,6 +385,7 @@
                   var target = board.querySelector('.board-drop-zone[data-stage-id="' + Number(answer.stageId) + '"]');
                   if (!target || target === zone) return;
                   target.appendChild(card);
+                  days.textContent = target.dataset.stageType === 'open' ? board.dataset.today : '';
                   refresh(zone);
                   refresh(target);
               }

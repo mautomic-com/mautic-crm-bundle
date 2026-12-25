@@ -156,6 +156,9 @@ class DealModel extends FormModel
             $now = new \DateTime();
             $entity->updateClosing($now);
             $stageChange = $this->recordStageChange($entity, $now);
+            if (null !== $stageChange || null === $entity->getStageSince()) {
+                $entity->setStageSince($now);
+            }
         }
 
         parent::saveEntity($entity, $unlock);

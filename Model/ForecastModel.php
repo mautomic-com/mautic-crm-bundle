@@ -8,6 +8,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\DealStageChange;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use MauticPlugin\MautomicCrmBundle\Helper\RecordVisibility;
 
@@ -243,6 +244,52 @@ class ForecastModel
         }
 
         return $sums;
+    }
+
+    /**
+     * How long deals stayed in the open stages they left in the last 12 months, in the order of the stages.
+     *
+     * @return array<int, array{id: int, name: string, pipeline: string, limit: int|null, count: int, days: float}>
+     */
+    public function getStageTimes(?int $pipelineId, string $currency): array
+    {
+        $rows = $this->deals($pipelineId, $currency)
+            ->select('fs.id, fs.name, fs.dayLimit, fs.order AS stageOrder, p.id AS pipelineId, p.name AS pipeline, COUNT(c.id) AS cnt, AVG(DATE_DIFF(c.changedAt, c.fromSince)) AS days')
+            ->innerJoin(DealStageChange::class, 'c', 'WITH', 'c.deal = d')
+            ->innerJoin('c.fromStage', 'fs')
+            ->innerJoin('fs.pipeline', 'p')
+            ->andWhere('fs.pipeline = d.pipeline')
+            ->andWhere('fs.type = :open')
+            ->andWhere('c.fromSince IS NOT NULL')
+            ->andWhere('c.changedAt >= :start')
+            ->setParameter('open', Stage::TYPE_OPEN)
+            ->setParameter('start', \DateTime::createFromImmutable(self::getYearStart()))
+            ->groupBy('fs.id, fs.name, fs.dayLimit, fs.order, p.id, p.name')
+            ->orderBy('p.name', 'ASC')
+            ->addOrderBy('p.id', 'ASC')
+            ->addOrderBy('fs.order', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map(static fn (array $row): array => [
+            'id'       => (int) $row['id'],
+            'name'     => (string) $row['name'],
+            'pipeline' => (string) $row['pipeline'],
+            'limit'    => $row['dayLimit'],
+            'count'    => (int) $row['cnt'],
+            'days'     => round((float) $row['days'], 1),
+        ], $rows);
+    }
+
+    /**
+     * Open deals over the limit of their stage, in all currencies.
+     */
+    public function countStuckDeals(?int $pipelineId): int
+    {
+        $qb = $this->deals($pipelineId, null)->select('COUNT(d.id)');
+        $this->dealRepository->addStuckCondition($qb);
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
     }
 
     /**

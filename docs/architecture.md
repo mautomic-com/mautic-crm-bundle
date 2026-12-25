@@ -43,6 +43,10 @@ the deals of a contact, look at the people (`DealContactRepository::isOnDeal()`)
 same array. So a view has no state of its own: its tab is a link with its filters, and the tab is active when the list has
 exactly these filters. An owner `me` stands for whoever looks at the list. Views never widen what a user may see.
 
+`Deal::$stageSince` is when the deal came to its stage. `DealModel::saveEntity()` sets it and copies the old value to
+`DealStageChange::$fromSince`, so the time in a stage needs no look at other changes. `Deal::isStuck()` and
+`DealRepository::addStuckCondition()` must give the same answer.
+
 `Goal` is the goal of a person from one month on, until their next `Goal`. `SalesGoals` works out the goal of any period from
 them and compares it with `ForecastModel::getWonByPerson()`.
 

@@ -1,0 +1,10 @@
+{# How long the deal has been in its stage, with a warning after the limit of the stage. Needs deal; closed deals have none. #}
+{% set days = deal.daysInStage %}
+{% if days is not null %}
+    {% set text = days == 0 ? 'mautomic_crm.deal.days.today'|trans : 'mautomic_crm.deal.days'|trans({'%count%': days}) %}
+    {% if deal.isStuck %}
+        <span class="label label-danger crm-days--stuck"><i class="ri-alarm-warning-line" aria-hidden="true"></i> {{ 'mautomic_crm.deal.days.over'|trans({'%days%': text, '%limit%': deal.stage.dayLimit}) }}</span>
+    {% else %}
+        <i class="ri-time-line" aria-hidden="true"></i> {{ text }}
+    {% endif %}
+{% endif %}

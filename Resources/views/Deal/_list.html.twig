@@ -85,6 +85,7 @@
                     </td>
                     <td class="visible-md visible-lg">
                         {% if item.stage %}{{ item.stage.name }}{% endif %}
+                        {% if item.isStuck %}<div>{{ include('@MautomicCrm/Deal/_days.html.twig', {'deal': item}, with_context = false) }}</div>{% endif %}
                     </td>
                     <td class="visible-md visible-lg">
                         {% if item.owner %}{{ item.owner.name }}{% endif %}

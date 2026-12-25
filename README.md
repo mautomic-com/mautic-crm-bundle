@@ -17,6 +17,7 @@ HubSpot-style CRM plugin for [Mautic](https://mautic.org/) 7 — deals, pipeline
 - **Deals**: Track revenue opportunities linked to a company, a pipeline stage, and several contacts, each with a role, and why they were lost; the list has filters, also by custom fields, and saves them as views, private or shared with the team
 - **Timeline**: Notes, stage changes, and completed tasks of a deal in one list, with who and when
 - **Source**: Every new deal knows the campaign or the UTM tags it came from, and the dashboard shows which sources bring won deals
+- **Stuck deals**: Days in the stage on every card, a limit for each stage and a warning when a deal reaches it
 - **Goals**: What each person should win in a month, quarter or year, and how much is missing
 - **Import**: Deals from a CSV file of HubSpot, Excel or another CRM, with a preview before anything is saved
 - **Move from HubSpot**: Deals, tasks and notes with their authors and dates; see the [guide](docs/hubspot.md)
@@ -170,6 +171,18 @@ an update, as in a container without a volume there, choose another one in `conf
 ```php
 'mautomic_crm_files_dir' => '/srv/crm-files',
 ```
+
+## Stuck Deals
+
+Every card on the board shows how many days the deal has been in its stage. In the form of the pipeline each stage can have a
+**limit in days**. A deal that has been there for as many days gets a warning, and the filter **Stuck** on the board and the deal
+list finds it. Days change at midnight in the user's time zone. Moving the deal to another stage starts them again; editing it
+doesn't. Won and lost deals have no days.
+
+The dashboard shows the average time in each stage, from the deals that left it in the last 12 months.
+
+The days are counted from what is known: a deal from a file came to its stage on the day of the import, and a deal that hasn't
+moved since version 1.0.8, the first one to record stage changes, on the day it was added.
 
 ## Sales Goals
 
