@@ -120,6 +120,11 @@ class ImportController extends CommonController
             }
 
             if ('import' === $request->request->get('task')) {
+                if ($import->getOptions()->isHubSpot) {
+                    // Step 2 of the move shows them
+                    $import->setOptions($import->getOptions()->with(['people' => $this->runner->preview($import)->people]));
+                    $this->imports->saveEntity($import);
+                }
                 $this->imports->start($import);
             } else {
                 $this->saveOptions($request, $import);
@@ -332,7 +337,8 @@ class ImportController extends CommonController
     private function getImport(int $importId): Import
     {
         $import = $this->imports->find($importId) ?? throw $this->createNotFoundException();
-        if ($import->getAddedBy() !== (int) $this->user->getId() && !$this->user->isAdmin()) {
+        $isShared = $import->getOptions()->isHubSpot && $this->security->isGranted('mautomic_crm:settings:edit');
+        if ($import->getAddedBy() !== (int) $this->user->getId() && !$this->user->isAdmin() && !$isShared) {
             $this->throwAccessDenied();
         }
         $this->checkAccess($import->getType());

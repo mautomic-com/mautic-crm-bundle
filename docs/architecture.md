@@ -66,6 +66,7 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Campaign builder | "Create task" and "Move deal" actions | `EventListener/CampaignDealActionSubscriber.php` |
 | Campaign builder | "Deal stage changed" decision, for the primary contact or everyone on the deal | `EventListener/CampaignStageDecisionSubscriber.php` |
 | Deal list | Import of a CSV file: `ImportRunner` reads it in parts, a `RecordImporter` for each kind of record checks and saves a row, `Records` finds what the rows refer to | `Import/`, `Controller/ImportController.php`, `Command/ImportCommand.php` |
+| CRM settings | "Move from HubSpot": the same imports in the right order, marked with `ImportOptions::$isHubSpot` | `Controller/HubSpotController.php` |
 | Pipeline settings | "Add to campaign" on a stage | `EventListener/StageCampaignSubscriber.php` |
 | Contact page | **CRM** tab: deals, open tasks, latest notes; the buttons open the forms with `?contactId=` | `EventListener/ContactTabSubscriber.php`, `Controller/PrefillTrait.php` |
 | Company page (Mautic 7.3+) | **Deals** tab: totals per currency, open deals, won and lost deals; the button opens the form with `?companyId=` | `EventListener/CompanyTabSubscriber.php`, `Controller/PrefillTrait.php` |

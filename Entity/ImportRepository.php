@@ -25,6 +25,17 @@ class ImportRepository extends CommonRepository
     }
 
     /**
+     * @return Import[] files of the move from HubSpot by whoever, the newest first
+     */
+    public function findHubSpot(string $type): array
+    {
+        return array_values(array_filter(
+            $this->findBy(['type' => $type], ['id' => 'DESC']),
+            static fn (Import $import): bool => $import->getOptions()->isHubSpot
+        ));
+    }
+
+    /**
      * @return Import[] files for which nobody clicked Import, and finished ones, from before this day
      */
     public function findOld(\DateTime $before): array

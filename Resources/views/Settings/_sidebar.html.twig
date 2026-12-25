@@ -20,4 +20,10 @@
             {{ 'mautomic_crm.lost_reason.list'|trans }}
         </a>
     </li>
+    <li class="list-group-item {% if activeTab == 'hubspot' %}in active{% endif %}">
+        <a href="{{ path('mautic_mautomic_crm_hubspot') }}" class="list-group-item-text steps" data-toggle="ajax">
+            <i class="ri-truck-line mr-xs"></i>
+            {{ 'mautomic_crm.hubspot'|trans }}
+        </a>
+    </li>
 </ul>

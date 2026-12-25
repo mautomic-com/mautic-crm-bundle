@@ -23,6 +23,9 @@ final class ImportPreview
 
     public int $warned = 0;
 
+    /** Rows with an error because their deal isn't in Mautic. */
+    public int $withoutDeal = 0;
+
     /** @var array<int, string[]> row => messages, only the first ones */
     public array $errors = [];
 
@@ -35,6 +38,9 @@ final class ImportPreview
      * @var array<string, array<array-key, array{name: string, id: int|null, rows: int}>>
      */
     public array $choices = ['stage' => [], 'user' => []];
+
+    /** @var array<array-key, array{name: string, id: int}> owners or authors in the file, and the users of Mautic */
+    public array $people = [];
 
     public function getReady(): int
     {
@@ -49,7 +55,12 @@ final class ImportPreview
             ++$this->choices[$kind][$key]['rows'];
         }
 
+        if (null !== $row->person) {
+            $this->people[ImportOptions::key($row->person['name'])] = $row->person;
+        }
+
         if ([] !== $row->errors) {
+            $this->withoutDeal += (int) $row->isDealMissing;
             if (++$this->failed <= self::SHOWN) {
                 $this->errors[$number] = $row->errors;
             }

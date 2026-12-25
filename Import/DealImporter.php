@@ -128,6 +128,7 @@ final class DealImporter extends RecordImporter
 
     public function check(ImportRow $row, ImportOptions $options): void
     {
+        $row->key = $row->has('external_id') ? ImportOptions::key($row->get('external_id')) : null;
         $this->findRecord($row);
         if (null === $row->recordId && !$row->has('name')) {
             $row->errors[] = $this->trans('error.no_name');

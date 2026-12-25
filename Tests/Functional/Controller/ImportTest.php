@@ -11,16 +11,13 @@ use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\Import;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
+use MauticPlugin\MautomicCrmBundle\Tests\Functional\ImportTrait;
 use MauticPlugin\MautomicCrmBundle\Tests\Functional\RecordsTrait;
 use MauticPlugin\MautomicCrmBundle\Tests\Functional\UsersTrait;
-use Symfony\Component\DomCrawler\Crawler;
-use Symfony\Component\DomCrawler\Form;
-use Symfony\Component\Filesystem\Filesystem;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 class ImportTest extends MauticMysqlTestCase
 {
+    use ImportTrait;
     use RecordsTrait;
     use UsersTrait;
 
@@ -32,14 +29,11 @@ class ImportTest extends MauticMysqlTestCase
         "104","Broken amount","Lead","2027-03-01","a lot","","","","x"
         CSV;
 
-    private string $folder;
-
     private Pipeline $pipeline;
 
     protected function setUp(): void
     {
-        $this->folder                                 = sys_get_temp_dir().'/crm-imports-'.bin2hex(random_bytes(4));
-        $this->configParams['mautomic_crm_files_dir'] = $this->folder;
+        $this->setUpImport();
         parent::setUp();
 
         $this->pipeline = $this->createPipeline();
@@ -48,7 +42,7 @@ class ImportTest extends MauticMysqlTestCase
 
     protected function beforeTearDown(): void
     {
-        (new Filesystem())->remove($this->folder);
+        $this->removeImportFolder();
     }
 
     public function testDealsFromHubSpot(): void
@@ -174,6 +168,19 @@ class ImportTest extends MauticMysqlTestCase
         $this->assertSame('admin', $this->em->find(User::class, $this->deals()['Website for Acme']->getCreatedBy())?->getUserIdentifier());
     }
 
+    public function testTheCommandReadsTimesInTheTimeZoneOfThePerson(): void
+    {
+        $this->createDeal('Website', $this->pipeline);
+        $admin = $this->em->getRepository(User::class)->findOneBy(['username' => 'admin']);
+        $this->em->persist($admin->setTimezone('Asia/Tokyo'));
+        $this->em->flush();
+        $page = $this->upload("Title,Deal,Due date\nCall,Website,2027-01-05 09:30", 'tasks');
+        $this->send($page->filter('#import-options')->form(), 'import');
+        $this->testSymfonyCommand('mautomic:import');
+
+        $this->assertSame('2027-01-05 00:30:00', $this->connection->fetchOne('SELECT due_date FROM '.MAUTIC_TABLE_PREFIX.'mautomic_tasks'));
+    }
+
     public function testPermissions(): void
     {
         $hers = $this->createDeal('Hers', $this->pipeline, 'Lead', $this->createUser('anna', self::OWN));
@@ -197,82 +204,5 @@ class ImportTest extends MauticMysqlTestCase
         $this->loginAs($this->createUser('reader', ['mautomic_crm:deals' => ['viewown']]));
         $this->client->request('GET', '/s/mautomic/imports/deals');
         $this->assertSame(403, $this->client->getResponse()->getStatusCode());
-    }
-
-    private function upload(string $csv, string $type = 'deals'): Crawler
-    {
-        $this->em->clear();
-        $page  = $this->client->request('GET', '/s/mautomic/imports/'.$type);
-        $this->assertResponseIsSuccessful();
-        $path = (string) tempnam(sys_get_temp_dir(), 'crm');
-        file_put_contents($path, $csv);
-
-        $this->client->followRedirects(false);
-        $this->client->request('POST', (string) $page->filter('#import-upload')->attr('action'), ['_token' => $page->filter('#import-upload [name=_token]')->attr('value')], ['file' => new UploadedFile($path, 'export.csv', 'text/csv', null, true)]);
-        $page = $this->client->followRedirect();
-        $this->client->followRedirects(true);
-        $this->assertResponseIsSuccessful();
-
-        return $page;
-    }
-
-    /**
-     * @param string $task the button: update or import
-     */
-    private function send(Form $form, string $task): Crawler
-    {
-        return $this->client->request('POST', $form->getUri(), ['task' => $task] + $form->getPhpValues());
-    }
-
-    /**
-     * Clicks Import and does what the page with the progress does.
-     */
-    private function import(Crawler $page): Crawler
-    {
-        $form = $page->filter('#import-options')->form();
-        $page = $this->send($form, 'import');
-        $this->assertSame('running', $page->filter('#import-result')->attr('data-status'));
-
-        $this->setCsrfHeader();
-        $this->client->request('POST', $form->getUri().'/run', ['_token' => $form['_token']->getValue()]);
-        $this->assertResponseIsSuccessful();
-        $answer = json_decode((string) $this->client->getResponse()->getContent(), true);
-        $this->assertTrue($answer['done'], (string) $this->client->getResponse()->getContent());
-        $this->assertSame($answer['total'], $answer['processed']);
-
-        return $this->client->request('GET', $form->getUri());
-    }
-
-    /**
-     * @return string[]
-     */
-    private function counts(Crawler $page): array
-    {
-        return $page->filter('.crm-import__counts dd')->each(static fn (Crawler $count): string => $count->text());
-    }
-
-    /**
-     * @return array<string, Deal>
-     */
-    private function deals(): array
-    {
-        $this->em->clear();
-        $deals = [];
-        foreach ($this->em->getRepository(Deal::class)->findBy([], ['id' => 'ASC']) as $deal) {
-            $deals[(string) $deal->getName()] = $deal;
-        }
-
-        return $deals;
-    }
-
-    private function download(?string $url): string
-    {
-        $this->client->request('GET', (string) $url);
-        $this->assertResponseIsSuccessful();
-
-        $response = $this->client->getResponse();
-        $this->assertInstanceOf(BinaryFileResponse::class, $response);
-
-        return $response->getFile()->getContent();
     }
 }

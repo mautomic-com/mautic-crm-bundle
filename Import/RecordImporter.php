@@ -128,6 +128,7 @@ abstract class RecordImporter implements ResetInterface
         if (null === $id || null !== $chosen) {
             $row->choices['user'] = ['name' => $name, 'id' => $chosen];
         }
+        $row->person = ['name' => $name, 'id' => (int) $id];
         if ($id > 0) {
             $row->data[$field] = $id;
         }
@@ -163,7 +164,8 @@ abstract class RecordImporter implements ResetInterface
             }
         }
 
-        $row->errors[] = $this->trans(false === $found ? 'error.deal_unclear' : 'error.deal', ['%name%' => $name ?: implode(', ', $ids)]);
+        $row->isDealMissing = null === $found;
+        $row->errors[]      = $this->trans(false === $found ? 'error.deal_unclear' : 'error.deal', ['%name%' => $name ?: implode(', ', $ids)]);
     }
 
     /**

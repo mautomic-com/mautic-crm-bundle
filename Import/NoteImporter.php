@@ -20,7 +20,7 @@ final class NoteImporter extends RecordImporter
 
     private RecordVisibility $visibility;
 
-    /** @var array<array-key, list<array{id: int, user: int}>> */
+    /** @var array<array-key, list<array{id: int, user: int, deal: int}>> notes by the ID from the other system */
     private array $known = [];
 
     #[Required]
@@ -78,19 +78,11 @@ final class NoteImporter extends RecordImporter
     {
         $this->loadDeals($rows);
         $this->loadContacts($rows, ['contact']);
-        $this->known = $this->notes->findImported('externalId', array_values(array_map(self::getId(...), $rows)));
+        $this->known = $this->notes->findImportedNotes(array_values(array_map(self::getId(...), $rows)));
     }
 
     public function check(ImportRow $row, ImportOptions $options): void
     {
-        $note = $this->known[mb_strtolower(self::getId($row))][0] ?? null;
-        if (null !== $note) {
-            $row->recordId = $note['id'];
-            if (!$this->visibility->isAllowed('edit', 'notes', $note['user'])) {
-                $row->errors[] = $this->trans('error.no_access');
-            }
-        }
-
         $row->data['text'] = ValueParser::text($row->get('text'));
         if ('' === $row->data['text']) {
             $row->errors[] = $this->trans('error.no_text');
@@ -102,6 +94,21 @@ final class NoteImporter extends RecordImporter
         $this->findContact($row);
         if ([] === $row->errors && !isset($row->data['deal']) && !isset($row->data['contact'])) {
             $row->errors[] = $this->trans('error.no_deal');
+        }
+
+        // A note of several deals has a row for each of them, and becomes a note on each of them
+        $deal     = $row->data['deal'] ?? 0;
+        $id       = ImportOptions::key(self::getId($row));
+        $row->key = $id.' '.$deal;
+        foreach ($this->known[$id] ?? [] as $note) {
+            if ($note['deal'] === $deal || 0 === $note['deal'] || 0 === $deal) {
+                $row->recordId = $note['id'];
+                if (!$this->visibility->isAllowed('edit', 'notes', $note['user'])) {
+                    $row->errors[] = $this->trans('error.no_access');
+                }
+
+                break;
+            }
         }
     }
 
@@ -139,7 +146,9 @@ final class NoteImporter extends RecordImporter
 
         // Not through the model: it would make whoever imports the author of notes without one
         $this->notes->saveEntity($note);
-        $this->known[mb_strtolower(self::getId($row))] = [['id' => (int) $note->getId(), 'user' => (int) $note->getCreatedBy()]];
+        if (null === $row->recordId) {
+            $this->known[ImportOptions::key(self::getId($row))][] = ['id' => (int) $note->getId(), 'user' => (int) $note->getCreatedBy(), 'deal' => (int) $note->getDeal()?->getId()];
+        }
 
         return (int) $note->getId();
     }

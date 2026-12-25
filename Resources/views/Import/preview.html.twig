@@ -71,6 +71,9 @@
 
           {% if preview.errors is not empty %}
               <h4>{{ 'mautomic_crm.import.rows_with_errors'|trans }}</h4>
+              {% if preview.withoutDeal %}
+                  <p id="import-without-deal">{{ ('mautomic_crm.import.without_deal.' ~ type)|trans({'%count%': preview.withoutDeal}) }}</p>
+              {% endif %}
               <ul class="crm-import__rows" id="import-row-errors">
                   {% for row, messages in preview.errors %}
                       <li>{{ 'mautomic_crm.import.row'|trans({'%row%': row}) }}: {{ messages|join(' ') }}</li>

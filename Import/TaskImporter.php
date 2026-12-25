@@ -97,7 +97,8 @@ final class TaskImporter extends RecordImporter
 
     public function check(ImportRow $row, ImportOptions $options): void
     {
-        $task = $this->known[mb_strtolower(self::getId($row))][0] ?? null;
+        $row->key = ImportOptions::key(self::getId($row));
+        $task     = $this->known[$row->key][0] ?? null;
         if (null !== $task) {
             $row->recordId = $task['id'];
             if (!$this->visibility->isAllowed('edit', 'tasks', $task['user'])) {
@@ -161,7 +162,7 @@ final class TaskImporter extends RecordImporter
         }
 
         $this->taskModel->saveEntity($task);
-        $this->known[mb_strtolower(self::getId($row))] = [['id' => (int) $task->getId(), 'user' => (int) $task->getPermissionUser()]];
+        $this->known[(string) $row->key] = [['id' => (int) $task->getId(), 'user' => (int) $task->getPermissionUser()]];
 
         return (int) $task->getId();
     }

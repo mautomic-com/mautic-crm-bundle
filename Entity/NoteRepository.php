@@ -5,14 +5,33 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Entity;
 
 use Mautic\CoreBundle\Entity\CommonRepository;
-use MauticPlugin\MautomicCrmBundle\Helper\ImportedRecordsTrait;
 
 /**
  * @extends CommonRepository<Note>
  */
 class NoteRepository extends CommonRepository
 {
-    use ImportedRecordsTrait;
+    /**
+     * @param list<string> $externalIds
+     *
+     * @return array<array-key, list<array{id: int, user: int, deal: int}>> notes by the ID in small letters
+     */
+    public function findImportedNotes(array $externalIds): array
+    {
+        $rows = $this->createQueryBuilder('n')
+            ->select('n.id', 'n.externalId', 'n.createdBy AS user', 'IDENTITY(n.deal) AS deal')
+            ->where('n.externalId IN (:ids)')
+            ->setParameter('ids', $externalIds)
+            ->orderBy('n.id')
+            ->getQuery()
+            ->getArrayResult();
+        $notes = [];
+        foreach ($rows as $row) {
+            $notes[mb_strtolower($row['externalId'])][] = ['id' => (int) $row['id'], 'user' => (int) $row['user'], 'deal' => (int) $row['deal']];
+        }
+
+        return $notes;
+    }
 
     public function getTableAlias(): string
     {

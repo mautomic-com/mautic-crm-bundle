@@ -109,10 +109,9 @@ class ImportRunner
                 $importer->check($row, $options);
 
                 // The second row about the same record finds it already there
-                $id       = $row->get('external_id');
-                $isUpdate = null !== $row->recordId || ('' !== $id && isset($seen[$id]));
-                if ([] === $row->errors && '' !== $id) {
-                    $seen[$id] = true;
+                $isUpdate = null !== $row->recordId || (null !== $row->key && isset($seen[$row->key]));
+                if ([] === $row->errors && null !== $row->key) {
+                    $seen[$row->key] = true;
                 }
 
                 $preview->add($number, $row, $isUpdate);

@@ -13,13 +13,14 @@ use Symfony\Component\DependencyInjection\Attribute\Exclude;
 final readonly class ImportOptions
 {
     /**
-     * @param array<int, string>    $mapping    number of the column => field, without the columns to leave out
-     * @param int|null              $pipeline   for deals without one
-     * @param string|null           $currency   for amounts without one
-     * @param bool                  $isDayFirst whether 03/04/2027 is the 3rd of April
-     * @param array<array-key, int> $stages     name in the file, see key() => stage
-     * @param array<array-key, int> $users      name in the file, see key() => user, or 0 for nobody
-     * @param bool                  $isHubSpot  a step of "Move from HubSpot"
+     * @param array<int, string>                             $mapping    number of the column => field, without the columns to leave out
+     * @param int|null                                       $pipeline   for deals without one
+     * @param string|null                                    $currency   for amounts without one
+     * @param bool                                           $isDayFirst whether 03/04/2027 is the 3rd of April
+     * @param array<array-key, int>                          $stages     name in the file, see key() => stage
+     * @param array<array-key, int>                          $users      name in the file, see key() => user, or 0 for nobody
+     * @param array<array-key, array{name: string, id: int}> $people     owners and authors in an imported file
+     * @param bool                                           $isHubSpot  a step of "Move from HubSpot"
      */
     public function __construct(
         public array $mapping = [],
@@ -29,6 +30,7 @@ final readonly class ImportOptions
         public array $stages = [],
         public array $users = [],
         public bool $isHubSpot = false,
+        public array $people = [],
     ) {
     }
 

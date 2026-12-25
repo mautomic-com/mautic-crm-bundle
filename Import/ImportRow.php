@@ -24,6 +24,15 @@ final class ImportRow
     /** @var array<string, mixed> values ready to be saved, by field */
     public array $data = [];
 
+    /** Rows with the same key are about the same record. */
+    public ?string $key = null;
+
+    /** @var array{name: string, id: int}|null owner or author, and the user of Mautic; 0 is nobody */
+    public ?array $person = null;
+
+    /** Whether it is about a deal that isn't in Mautic. */
+    public bool $isDealMissing = false;
+
     /** @var array<string, array{name: string, id: int|null}> stage or user that isn't in Mautic, and what to use instead */
     public array $choices = [];
 

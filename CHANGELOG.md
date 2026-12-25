@@ -6,6 +6,10 @@ Versions follow the git tags, which Packagist reads as releases.
 ## [Unreleased] (planned as 1.0.11-beta)
 
 ### Added
+- **Move from HubSpot** in CRM settings: deals, people, tasks and notes, one step after another. HubSpot users are matched
+  to users of Mautic, notes keep their author and date, completed tasks their completion date. Every step has a report with
+  what was skipped and why, for example notes of deals that weren't imported. Doing a step again creates nothing twice. The
+  guide is in `docs/hubspot.md` (#72).
 - **Import** on the deal list: a CSV file from HubSpot, Excel or another CRM. The columns of HubSpot are recognised, others
   can be chosen. Before anything is saved, a preview shows how many deals are new, how many will be updated and which rows
   have errors; stages and people that aren't in Mautic can be matched there. People are found by email address and companies

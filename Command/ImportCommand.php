@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MautomicCrmBundle\Command;
 
+use Mautic\CoreBundle\Helper\CoreParametersHelper;
+use Mautic\CoreBundle\Helper\UserHelper;
 use Mautic\UserBundle\Security\UserTokenSetter;
 use MauticPlugin\MautomicCrmBundle\Entity\Import;
 use MauticPlugin\MautomicCrmBundle\Entity\ImportRepository;
@@ -27,6 +29,8 @@ class ImportCommand extends Command
         private ImportRepository $imports,
         private ImportRunner $runner,
         private UserTokenSetter $userTokenSetter,
+        private UserHelper $userHelper,
+        private CoreParametersHelper $parameters,
     ) {
         parent::__construct();
     }
@@ -35,11 +39,14 @@ class ImportCommand extends Command
     {
         $io     = new SymfonyStyle($input, $output);
         $failed = false;
+        $zone   = date_default_timezone_get();
 
         foreach ($this->imports->findRunningIds() as $id) {
             while (null !== ($import = $this->imports->reload($id)) && Import::STATUS_RUNNING === $import->getStatus()) {
                 // The records belong to whoever started the import, with this person's permissions
                 $this->userTokenSetter->setUser($import->getAddedBy());
+                // As in the browser, 9:30 in the file is 9:30 for this person
+                date_default_timezone_set($this->userHelper->getUser()?->getTimezone() ?: $this->parameters->get('default_timezone') ?: 'UTC');
                 try {
                     if (!$this->runner->run($import, self::SECONDS)) {
                         $io->info(sprintf('%s is being imported by somebody else.', $import->getName()));
@@ -62,6 +69,8 @@ class ImportCommand extends Command
                 $io->success(sprintf('%s: %d created, %d updated, %d skipped.', $import->getName(), $import->getCreated(), $import->getUpdated(), $import->getSkipped()));
             }
         }
+
+        date_default_timezone_set($zone);
 
         return $failed ? Command::FAILURE : Command::SUCCESS;
     }

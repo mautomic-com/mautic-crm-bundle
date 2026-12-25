@@ -152,6 +152,10 @@ return [
                 'path'       => '/mautomic-crm/settings',
                 'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\SettingsController::indexAction',
             ],
+            'mautic_mautomic_crm_hubspot' => [
+                'path'       => '/mautomic-crm/settings/hubspot',
+                'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\HubSpotController::indexAction',
+            ],
             'mautic_mautomic_crm_deal_field_index' => [
                 'path'       => '/mautomic-crm/settings/deal-fields/{page}',
                 'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\DealFieldController::indexAction',
