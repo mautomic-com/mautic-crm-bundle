@@ -6,6 +6,10 @@ Versions follow the git tags, which Packagist reads as releases.
 ## [Unreleased] (planned as 1.0.11-beta)
 
 ### Added
+- **Source** of a deal, filled in when the deal is created: the campaign that created it, otherwise the latest UTM source
+  and medium of the primary contact. It can be changed in the deal form and nothing overwrites it. The dashboard shows
+  **Won Deals by Source**, the deal list has a filter, and the API the field `source`. Existing deals start as
+  "Unknown" (#69).
 - **Files** on the deal page: drop them there or choose them from disk. Each has its name, size, author and date, and is
   on the timeline. Only people who may view the deal can download them, and they are deleted together with the deal. They are
   stored in `var/mautomic_crm/files` of your Mautic, or in the folder set as `mautomic_crm_files_dir` in

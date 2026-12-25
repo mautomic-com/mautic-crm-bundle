@@ -159,7 +159,30 @@ class DealRepository extends CommonRepository
                 ->setParameter(substr($condition, strpos($condition, ':') + 1), $value);
         }
 
+        if (DealFilters::UNKNOWN_SOURCE === $filters->source) {
+            $qb->andWhere('d.source IS NULL');
+        } elseif (null !== $filters->source) {
+            $qb->andWhere('d.source = :source')->setParameter('source', $filters->source);
+        }
+
         $this->applyCustomFields($qb, $filters->cf);
+    }
+
+    /**
+     * Sources of the deals, in alphabetical order.
+     *
+     * @param int|null $userId only deals of this user, or null for all
+     *
+     * @return string[]
+     */
+    public function getSourceChoices(?int $userId): array
+    {
+        return $this->createChoicesQueryBuilder(null, $userId)
+            ->select('DISTINCT d.source')
+            ->andWhere('d.source IS NOT NULL')
+            ->orderBy('d.source', 'ASC')
+            ->getQuery()
+            ->getSingleColumnResult();
     }
 
     /**

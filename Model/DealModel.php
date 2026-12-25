@@ -20,6 +20,7 @@ use MauticPlugin\MautomicCrmBundle\Event\DealStageChangedEvent;
 use MauticPlugin\MautomicCrmBundle\Event\DealStageEnteredEvent;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealType;
 use MauticPlugin\MautomicCrmBundle\Helper\DealFileStorage;
+use MauticPlugin\MautomicCrmBundle\Helper\DealSource;
 use MauticPlugin\MautomicCrmBundle\MautomicCrmEvents;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -41,6 +42,8 @@ class DealModel extends FormModel
 
     private DealFileStorage $fileStorage;
 
+    private DealSource $dealSource;
+
     /** Set while a campaign saves a deal */
     private ?string $campaignName = null;
 
@@ -51,12 +54,14 @@ class DealModel extends FormModel
         StageRepository $stageRepository,
         DealStageChangeRepository $stageChangeRepository,
         DealFileStorage $fileStorage,
+        DealSource $dealSource,
     ): void {
         $this->dealRepository = $dealRepository;
         $this->pipelineRepository = $pipelineRepository;
         $this->stageRepository = $stageRepository;
         $this->stageChangeRepository = $stageChangeRepository;
         $this->fileStorage = $fileStorage;
+        $this->dealSource = $dealSource;
     }
 
     public function getActionRouteBase(): string
@@ -139,6 +144,10 @@ class DealModel extends FormModel
             $clearedPrimary = $entity->getClearedPrimary();
             if (null !== $clearedPrimary) {
                 $this->takeOffDeal($entity, $clearedPrimary);
+            }
+
+            if ($isNew && null === $entity->getSource()) {
+                $entity->setSource($this->dealSource->detect($entity->getContact(), $this->campaignName));
             }
 
             $now = new \DateTime();

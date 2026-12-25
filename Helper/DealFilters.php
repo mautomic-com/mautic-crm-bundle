@@ -21,6 +21,9 @@ final readonly class DealFilters
     /** The user who looks at the list, so that a shared view shows everyone their own deals. */
     public const ME = 'me';
 
+    /** Deals whose source nobody knows. */
+    public const UNKNOWN_SOURCE = '-';
+
     private const BOARD = ['owner', 'company', 'close', 'from', 'to', 'min', 'max'];
 
     /**
@@ -37,6 +40,7 @@ final readonly class DealFilters
         public ?string $to = null,
         public ?string $min = null,
         public ?string $max = null,
+        public ?string $source = null,
         public array $cf = [],
     ) {
     }
@@ -61,6 +65,7 @@ final readonly class DealFilters
             null === $close ? self::date($query['to'] ?? null) : null,
             self::amount($query['min'] ?? null),
             self::amount($query['max'] ?? null),
+            self::text($query['source'] ?? null),
             self::customFields($query['cf'] ?? null, $fieldTypes),
         );
     }
@@ -149,6 +154,11 @@ final readonly class DealFilters
         return false !== $date && $date->format('Y-m-d') === $value ? $value : null;
     }
 
+    private static function text(mixed $value): ?string
+    {
+        return is_string($value) && '' !== trim($value) ? mb_substr(trim($value), 0, 191) : null;
+    }
+
     private static function amount(mixed $value): ?string
     {
         return is_string($value) && 1 === preg_match('/^\d{1,13}(\.\d{1,2})?$/D', $value) ? $value : null;
@@ -172,7 +182,7 @@ final readonly class DealFilters
                 'number'  => self::range($value, self::number(...)),
                 'date'    => self::range($value, self::date(...)),
                 'boolean' => self::oneOf($value, ['0', '1']),
-                default   => is_string($value) && '' !== trim($value) ? mb_substr(trim($value), 0, 191) : null,
+                default   => self::text($value),
             };
         }
 

@@ -33,6 +33,8 @@ class Deal extends FormEntity
 
     private ?string $currency = null;
 
+    private ?string $source = null;
+
     /**
      * When the deal is planned to close.
      */
@@ -111,6 +113,7 @@ class Deal extends FormEntity
             ->build();
 
         $builder->addNullableField('currency', 'string');
+        $builder->addNullableField('source', 'string');
 
         $builder->createField('closeDate', 'date')
             ->columnName('close_date')
@@ -170,6 +173,7 @@ class Deal extends FormEntity
             ->addProperties([
                 'description',
                 'currency',
+                'source',
                 'closeDate',
                 'closedAt',
                 'lostReason',
@@ -224,6 +228,23 @@ class Deal extends FormEntity
     {
         $this->isChanged('amount', $amount);
         $this->amount = $amount;
+
+        return $this;
+    }
+
+    /**
+     * Where the deal came from; null means unknown. See Helper\DealSource.
+     */
+    public function getSource(): ?string
+    {
+        return $this->source;
+    }
+
+    public function setSource(?string $source): self
+    {
+        $source = trim((string) $source) ?: null;
+        $this->isChanged('source', $source);
+        $this->source = $source;
 
         return $this;
     }

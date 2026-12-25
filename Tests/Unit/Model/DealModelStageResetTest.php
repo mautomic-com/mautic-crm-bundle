@@ -18,6 +18,7 @@ use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use MauticPlugin\MautomicCrmBundle\Entity\StageRepository;
 use MauticPlugin\MautomicCrmBundle\Helper\DealFileStorage;
+use MauticPlugin\MautomicCrmBundle\Helper\DealSource;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -71,6 +72,7 @@ class DealModelStageResetTest extends TestCase
             $this->stageRepository,
             $this->createMock(DealStageChangeRepository::class),
             $this->createMock(DealFileStorage::class),
+            $this->createMock(DealSource::class),
         );
     }
 

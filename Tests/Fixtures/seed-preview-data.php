@@ -185,6 +185,7 @@ $dealData = [
 ];
 
 $deals       = [];
+$sources     = ['google / cpc', 'Spring webinar (campaign)', 'newsletter / email', 'Spring webinar (campaign)', null];
 $conn        = $em->getConnection();
 $lostReasons = $em->getRepository(MauticPlugin\MautomicCrmBundle\Entity\LostReason::class)->findBy([], ['order' => 'ASC']);
 foreach ($dealData as $dd) {
@@ -201,6 +202,7 @@ foreach ($dealData as $dd) {
     $deal->setOwner($adminUser);
     $deal->setCloseDate(new DateTime($dd['closeDate']));
     $deal->setIsPublished(true);
+    $deal->setSource($sources[count($deals) % count($sources)]);
     if ('lost' === $stages[$dd['stageIdx']]->getType() && [] !== $lostReasons) {
         $deal->setLostReason($lostReasons[count($deals) % count($lostReasons)]);
     }

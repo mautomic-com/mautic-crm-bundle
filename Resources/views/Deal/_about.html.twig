@@ -15,6 +15,10 @@
                 <th scope="row">{{ 'mautomic_crm.deal.pipeline'|trans }}</th>
                 <td>{{ item.pipeline.name }}</td>
             </tr>
+            <tr id="deal-source">
+                <th scope="row">{{ 'mautomic_crm.deal.source'|trans }}</th>
+                <td>{{ item.source ?? 'mautomic_crm.deal.source.unknown'|trans }}</td>
+            </tr>
             {% for field in customFields|default([]) %}
                 {% set value = customFieldValues[field.alias] ?? '' %}
                 {% if value is not same as('') %}

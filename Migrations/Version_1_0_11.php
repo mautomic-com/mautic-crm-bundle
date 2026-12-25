@@ -8,17 +8,26 @@ use Doctrine\DBAL\Schema\Schema;
 use Mautic\IntegrationsBundle\Migration\AbstractMigration;
 
 /**
- * Adds CRM settings and files of deals.
+ * Adds CRM settings, files of deals and the source of a deal.
  *
  * MySQL can't roll back an ALTER TABLE, so every step is safe to run again after a failure in between.
  */
 class Version_1_0_11 extends AbstractMigration
 {
+    private bool $hasSource = false;
+
     private const TABLE_OPTIONS = 'DEFAULT CHARACTER SET utf8mb4 COLLATE `utf8mb4_unicode_ci` ENGINE = InnoDB ROW_FORMAT = DYNAMIC';
 
     protected function isApplicable(Schema $schema): bool
     {
-        return $schema->hasTable($this->concatPrefix('mautomic_deals'));
+        $deals = $this->concatPrefix('mautomic_deals');
+        if (!$schema->hasTable($deals)) {
+            return false;
+        }
+
+        $this->hasSource = $schema->getTable($deals)->hasColumn('source');
+
+        return true;
     }
 
     protected function up(): void
@@ -43,6 +52,10 @@ class Version_1_0_11 extends AbstractMigration
             PRIMARY KEY (id)
             {$this->foreignKey('mautomic_deal_files', 'deal_id', 'mautomic_deals', 'CASCADE')}
         ) ".self::TABLE_OPTIONS);
+
+        if (!$this->hasSource) {
+            $this->addSql("ALTER TABLE {$this->concatPrefix('mautomic_deals')} ADD source VARCHAR(191) DEFAULT NULL");
+        }
     }
 
     private function foreignKey(string $table, string $column, string $references, string $onDelete): string

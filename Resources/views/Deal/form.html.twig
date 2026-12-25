@@ -35,9 +35,15 @@
                 <div class="col-md-6">{{ form_row(form.lostComment) }}</div>
             </div>
             <div class="row">
-                <div class="col-md-4">{{ form_row(form.closeDate) }}</div>
-                <div class="col-md-4">{{ form_row(form.owner) }}</div>
-                <div class="col-md-4">{{ form_row(form.category) }}</div>
+                <div class="col-md-6">{{ form_row(form.closeDate) }}</div>
+                <div class="col-md-6">{{ form_row(form.owner) }}</div>
+            </div>
+            <div class="row">
+                <div class="col-md-6">
+                    {{ form_row(form.source) }}
+                    <datalist id="deal-sources">{% for source in sources|default([]) %}<option value="{{ source }}"></option>{% endfor %}</datalist>
+                </div>
+                <div class="col-md-6">{{ form_row(form.category) }}</div>
             </div>
             {% set customFieldNames = [] %}
             {% for child in form %}

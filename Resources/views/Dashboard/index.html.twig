@@ -54,6 +54,7 @@
     .crm-bars__bar { flex: none; width: calc((100% - 96px) * var(--share)); height: 16px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--crm-chart, #2a78d6); }
     .crm-bars__bar--lost { background: var(--support-error, #da1e28); }
     .crm-bars__value { flex: none; white-space: nowrap; }
+    .crm-bars__total { margin: 12px 0 0; padding-top: 8px; border-top: 1px solid var(--border-subtle, #e0e0e0); color: var(--text-secondary, #525252); }
     .crm-months { display: flex; align-items: flex-end; gap: 6px; height: 190px; margin: 0; padding: 0; list-style: none; }
     .crm-months li { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; font-size: 11px; color: var(--text-secondary, #525252); }
     .crm-months__bar { width: 100%; max-width: 24px; min-height: 1px; border-radius: 4px 4px 0 0; background: var(--crm-chart, #2a78d6); }
@@ -126,6 +127,32 @@
                     </li>
                 {% endfor %}
             </ol>
+        </section>
+
+        <section class="crm-card" id="won-by-source">
+            <h3>{{ 'mautomic_crm.dashboard.won_by_source'|trans }}</h3>
+            {% if sources is empty %}
+                <p class="text-muted">{{ 'mautomic_crm.dashboard.no_sources'|trans }}</p>
+            {% else %}
+                {% set highest = max(sources|column('value')) %}
+                {% set rest = sources|slice(8) %}
+                {% set shown = sources|slice(0, 8)|map(source => source|merge({name: source.name ?? 'mautomic_crm.deal.source.unknown'|trans})) %}
+                {% if rest is not empty %}
+                    {% set value = rest|column('value')|reduce((sum, part) => sum + part, 0) %}
+                    {% set highest = max(highest, value) %}
+                    {% set shown = shown|merge([{name: 'mautomic_crm.dashboard.other_sources'|trans({'%count%': rest|length}), count: rest|column('count')|reduce((sum, part) => sum + part, 0), value: value}]) %}
+                {% endif %}
+                <dl class="crm-bars">
+                    {% for source in shown %}
+                        <dt>{{ source.name }}<small>{{ 'mautomic_crm.dashboard.stage_deals'|trans({'%count%': source.count}) }}</small></dt>
+                        <dd>
+                            <span class="crm-bars__bar" style="--share: {{ highest > 0 ? (source.value / highest)|round(3) : 0 }}"></span>
+                            <span class="crm-bars__value">{{ ui.money(source.value, currency) }}</span>
+                        </dd>
+                    {% endfor %}
+                </dl>
+                <p class="crm-bars__total">{{ 'mautomic_crm.dashboard.total'|trans({'%count%': 'mautomic_crm.dashboard.stage_deals'|trans({'%count%': sources|column('count')|reduce((sum, part) => sum + part, 0)}), '%value%': ui.money(sources|column('value')|reduce((sum, part) => sum + part, 0), currency)}) }}</p>
+            {% endif %}
         </section>
 
         <section class="crm-card" id="at-risk-deals">

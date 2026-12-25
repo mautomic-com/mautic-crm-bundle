@@ -149,7 +149,7 @@ class ForecastModel
      */
     public function getRevenueOverTime(?int $pipelineId, string $currency): array
     {
-        $start = new \DateTimeImmutable('first day of this month midnight -11 months');
+        $start = self::getYearStart();
         $rows  = $this->deals($pipelineId, $currency, Stage::TYPE_WON)
             ->select('d.closedAt, d.amount')
             ->andWhere('d.closedAt >= :start')
@@ -172,6 +172,39 @@ class ForecastModel
         }
 
         return array_values($months);
+    }
+
+    /**
+     * Where the deals won in the last 12 months came from, the highest value first. The sum is the sum of getRevenueOverTime().
+     *
+     * @return array<int, array{name: string|null, count: int, value: float}> a null name means an unknown source
+     */
+    public function getWonBySource(?int $pipelineId, string $currency): array
+    {
+        $rows = $this->deals($pipelineId, $currency, Stage::TYPE_WON)
+            ->select('d.source AS name, COUNT(d.id) AS cnt, COALESCE(SUM(d.amount), 0) AS total')
+            ->andWhere('d.closedAt >= :start')
+            ->setParameter('start', \DateTime::createFromImmutable(self::getYearStart()))
+            ->groupBy('d.source')
+            ->orderBy('total', 'DESC')
+            ->addOrderBy('cnt', 'DESC')
+            ->addOrderBy('d.source', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map(static fn (array $row): array => [
+            'name'  => $row['name'],
+            'count' => (int) $row['cnt'],
+            'value' => (float) $row['total'],
+        ], $rows);
+    }
+
+    /**
+     * The last 12 months, this one included.
+     */
+    private static function getYearStart(): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable('first day of this month midnight -11 months');
     }
 
     /**
@@ -295,6 +328,7 @@ class ForecastModel
             'funnel'            => array_map(static fn (array $stage): array => array_intersect_key($stage, array_flip(['name', 'count', 'value', 'probability'])), $byStage),
             'revenue_over_time' => $this->getRevenueOverTime($pipelineId, $currency),
             'deals_by_stage'    => $byStage,
+            'won_by_source'     => $this->getWonBySource($pipelineId, $currency),
         ];
     }
 

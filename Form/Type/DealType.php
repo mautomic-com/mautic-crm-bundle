@@ -85,6 +85,18 @@ class DealType extends AbstractType
             'required'   => false,
         ]);
 
+        $builder->add('source', TextType::class, [
+            'label'      => 'mautomic_crm.deal.source',
+            'label_attr' => ['class' => 'control-label'],
+            'attr'       => [
+                'class'       => 'form-control',
+                'maxlength'   => 191,
+                'list'        => 'deal-sources',
+                'placeholder' => null === ($options['data'] ?? null)?->getId() ? 'mautomic_crm.deal.source.auto' : 'mautomic_crm.deal.source.unknown',
+            ],
+            'required'   => false,
+        ]);
+
         $builder->add('closeDate', DateType::class, [
             'label'      => 'mautomic_crm.deal.close_date',
             'label_attr' => ['class' => 'control-label'],

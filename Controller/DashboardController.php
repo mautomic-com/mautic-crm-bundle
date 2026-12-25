@@ -50,6 +50,7 @@ class DashboardController extends CommonController
                 'atRiskDeals'    => $this->forecastModel->getAtRiskDeals($pipelineId, $currency),
                 'topDeals'       => $this->forecastModel->getTopDeals($pipelineId, $currency),
                 'recentDeals'    => $this->forecastModel->getRecentDeals($pipelineId, $currency),
+                'sources'        => $this->forecastModel->getWonBySource($pipelineId, $currency),
                 'lostReasons'    => $this->forecastModel->getLostReasons($pipelineId, $currency),
                 'pipelines'      => $this->pipelineRepository->findBy(['isPublished' => true], ['name' => 'ASC']),
                 'pipelineId'     => $pipelineId,

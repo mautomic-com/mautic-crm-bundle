@@ -136,6 +136,7 @@ class DealController extends AbstractStandardFormController
                 'unknown'   => 'mautomic_crm.deal.filter.unknown',
                 'owners'    => [DealFilters::ME => $this->translator->trans('mautomic_crm.deal.filter.me')] + $deals->getOwnerChoices(null, $userId),
                 'companies' => $deals->getCompanyChoices(null, $userId),
+                'sources'   => $deals->getSourceChoices($userId),
                 'periods'   => DealFilters::CLOSE_PERIODS,
                 'pipelines' => $this->pipelineRepository->findBy(['isPublished' => true], ['name' => 'ASC']),
                 'statuses'  => DealFilters::STATUSES,
@@ -162,6 +163,10 @@ class DealController extends AbstractStandardFormController
 
         if ('index' === $action) {
             return $this->addFilterArguments($args);
+        }
+
+        if (\in_array($action, ['new', 'edit'], true)) {
+            $args['viewParameters']['sources'] = $this->dealModel->getRepository()->getSourceChoices($this->recordVisibility->onlyOf('deals'));
         }
 
         if ('view' === $action) {
