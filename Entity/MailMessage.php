@@ -107,6 +107,13 @@ class MailMessage
         return $this->thread;
     }
 
+    public function setThread(MailThread $thread): self
+    {
+        $this->thread = $thread;
+
+        return $this;
+    }
+
     public function getMailbox(): Mailbox
     {
         return $this->mailbox;

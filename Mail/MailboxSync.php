@@ -177,6 +177,15 @@ class MailboxSync
         $this->linker->link($thread, $from['email'] === $mailbox->getEmail() ? '' : $from['email']);
         $this->threads->saveEntity($thread);
         $this->messages->saveEntity($message);
+
+        $other = $this->messages->findThreadOfAnswers($message);
+        if (null !== $other) {
+            foreach ($this->messages->findByThread($other) as $answer) {
+                $this->messages->saveEntity($answer->setThread($thread));
+            }
+            $this->threads->saveEntity($thread->merge($other));
+            $this->threads->deleteEntity($other);
+        }
         $this->messages->detachEntity($message);
 
         return true;

@@ -40,6 +40,20 @@ class MailMessageRepository extends CommonRepository
     }
 
     /**
+     * Another conversation that starts with an answer to this message.
+     */
+    public function findThreadOfAnswers(MailMessage $message): ?MailThread
+    {
+        foreach ($this->findBy(['mailbox' => $message->getMailbox(), 'rootHash' => $message->getHash()]) as $answer) {
+            if ($answer->getThread() !== $message->getThread()) {
+                return $answer->getThread();
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * @return MailMessage[] the oldest first
      */
     public function findByThread(MailThread $thread): array

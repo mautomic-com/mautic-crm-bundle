@@ -102,6 +102,25 @@ final class InboxTest extends MauticMysqlTestCase
         $this->assertTrue($this->threads()['Offer']->isRead());
     }
 
+    public function testMessageInTheMiddleJoinsTheConversation(): void
+    {
+        $mailbox = $this->createMailbox();
+        // Some programs name only the message they answer, and ours is read last
+        $this->putMail(1, 'a1@client.test', 'anna@client.test', 'Question', 'How much?', date: '-3 hours');
+        $this->putMail(2, 'a3@client.test', 'anna@client.test', 'Re: Question', 'Great!', ['In-Reply-To' => '<a2@example.com>']);
+        $this->putMail(1, 'a2@example.com', 'sales@example.com', 'Re: Question', '100', ['To' => 'anna@client.test', 'In-Reply-To' => '<a1@client.test>'], 'Sent', '-2 hours');
+
+        $this->assertSame(3, $this->sync($mailbox));
+        $this->assertSame(1, $this->em->getRepository(MailThread::class)->count([]));
+        $page = $this->openThread('Question');
+        $this->assertSame(['How much?', '100', 'Great!'], $page->filter('.crm-message__text')->each(static fn (Crawler $text): string => trim($text->text())));
+        $thread = $this->threads()['Question'];
+        $this->assertTrue($thread->isOpen());
+        $this->assertFalse($thread->isAnswered());
+        $this->assertSame('Great!', $thread->getSnippet());
+        $this->assertSame(0, $this->sync($mailbox));
+    }
+
     public function testMessageOfAStrangerCanDoNothing(): void
     {
         $mailbox = $this->createMailbox();

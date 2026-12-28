@@ -166,6 +166,26 @@ class MailThread
         return $this;
     }
 
+    /**
+     * Joins the other half of this conversation, when the message between them comes last.
+     */
+    public function merge(self $other): self
+    {
+        $this->owner ??= $other->owner;
+        $this->contact ??= $other->contact;
+        $this->deal ??= $other->deal;
+
+        if ($other->lastMessageAt >= $this->lastMessageAt) {
+            $this->lastMessageAt = $other->lastMessageAt;
+            $this->isAnswered    = $other->isAnswered;
+            $this->snippet       = $other->snippet;
+            $this->status        = $other->status;
+            $this->isRead        = $other->isRead;
+        }
+
+        return $this;
+    }
+
     public function isOpen(): bool
     {
         return self::OPEN === $this->status;
