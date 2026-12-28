@@ -79,4 +79,30 @@ class DealFieldControllerTest extends MauticMysqlTestCase
         $deleted = $this->em->getRepository(DealField::class)->find($fieldId);
         $this->assertNull($deleted);
     }
+
+    public function testAnAliasThatWouldBreakTheDealFormIsRefused(): void
+    {
+        $this->assertStringContainsString('without accents', $this->saveField('Lead source', 'lead source'));
+        $this->assertStringContainsString('without accents', $this->saveField('Source', 'źródło'));
+        $this->saveField('Source', 'source');
+        $this->assertStringContainsString('Another field has this alias', $this->saveField('Other source', 'source'));
+
+        $this->saveField('Źródło leada', '');
+        $aliases = array_map(static fn (DealField $field): ?string => $field->getAlias(), $this->em->getRepository(DealField::class)->findBy([], ['id' => 'ASC']));
+        $this->assertSame(['source', 'zrodlo_leada'], $aliases);
+
+        $this->client->request(Request::METHOD_GET, '/s/mautomic/deals/new');
+        $this->assertResponseIsSuccessful();
+    }
+
+    private function saveField(string $label, string $alias): string
+    {
+        $form = $this->client->request(Request::METHOD_GET, '/s/mautomic-crm/settings/deal-fields/new')->selectButton('Save')->form([
+            'deal_field[label]' => $label,
+            'deal_field[alias]' => $alias,
+            'deal_field[type]'  => 'text',
+        ]);
+
+        return $this->client->submit($form)->filter('body')->text();
+    }
 }

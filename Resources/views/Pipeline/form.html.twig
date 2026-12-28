@@ -36,6 +36,7 @@
 
             <div class="pa-md">
                 <h4>{{ 'mautomic_crm.pipeline.stages'|trans }}</h4>
+                <div class="has-error" id="pipeline-stages-error">{{ form_errors(form.stages) }}</div>
                 <div id="pipeline-stages-container"
                      data-prototype="{{ form_widget(form.stages.vars.prototype)|e('html_attr') }}"
                      {# After the highest one: the rows are numbered with the IDs of the stages, and a used number would overwrite that stage #}
@@ -43,20 +44,22 @@
                     <table class="table table-striped" id="stages-table">
                         <thead>
                             <tr>
-                                <th style="width: 28%">{{ 'mautomic_crm.stage.name'|trans }}</th>
+                                <th style="width: 24%">{{ 'mautomic_crm.stage.name'|trans }}</th>
                                 <th style="width: 10%">{{ 'mautomic_crm.stage.order'|trans }}</th>
-                                <th style="width: 13%">{{ 'mautomic_crm.stage.probability'|trans }}</th>
-                                <th style="width: 14%">{{ 'mautomic_crm.stage.type'|trans }}</th>
-                                <th style="width: 28%">{{ 'mautomic_crm.stage.campaign'|trans }}</th>
-                                <th style="width: 7%"></th>
+                                <th style="width: 12%">{{ 'mautomic_crm.stage.probability'|trans }}</th>
+                                <th style="width: 11%">{{ 'mautomic_crm.stage.day_limit'|trans }}</th>
+                                <th style="width: 13%">{{ 'mautomic_crm.stage.type'|trans }}</th>
+                                <th style="width: 24%">{{ 'mautomic_crm.stage.campaign'|trans }}</th>
+                                <th style="width: 6%"></th>
                             </tr>
                         </thead>
                         <tbody id="stages-list">
                             {% for stage in form.stages %}
                                 <tr class="stage-row">
-                                    <td>{{ form_widget(stage.name, {'attr': {'class': 'form-control'}}) }}</td>
+                                    <td>{{ form_widget(stage.name, {'attr': {'class': 'form-control'}}) }}{{ form_errors(stage.name) }}</td>
                                     <td>{{ form_widget(stage.order, {'attr': {'class': 'form-control'}}) }}</td>
-                                    <td>{{ form_widget(stage.probability, {'attr': {'class': 'form-control'}}) }}</td>
+                                    <td>{{ form_widget(stage.probability, {'attr': {'class': 'form-control'}}) }}{{ form_errors(stage.probability) }}</td>
+                                    <td>{{ form_widget(stage.dayLimit, {'attr': {'class': 'form-control'}}) }}{{ form_errors(stage.dayLimit) }}</td>
                                     <td>{{ form_widget(stage.type, {'attr': {'class': 'form-control'}}) }}</td>
                                     <td>
                                         {{ form_widget(stage.campaign, {'attr': {'class': 'form-control', 'aria-label': 'mautomic_crm.stage.campaign'|trans}}) }}{{ form_errors(stage.campaign) }}
@@ -71,6 +74,7 @@
                             {% endfor %}
                         </tbody>
                     </table>
+                    <p class="text-muted">{{ 'mautomic_crm.stage.day_limit.help'|trans }}</p>
                     <p class="text-muted">{{ 'mautomic_crm.stage.campaign.help'|trans }}</p>
                     <a href="javascript:void(0);" class="btn btn-primary btn-sm btn-nospin" onclick="MautomicCrm.addStage();">
                         <i class="ri-add-line"></i> {{ 'mautomic_crm.pipeline.stage.add'|trans }}
@@ -101,6 +105,7 @@
           tr.innerHTML = '<td>' + MautomicCrm.extractField(newRow, 'name') + '</td>'
               + '<td>' + MautomicCrm.extractField(newRow, 'order') + '</td>'
               + '<td>' + MautomicCrm.extractField(newRow, 'probability') + '</td>'
+              + '<td>' + MautomicCrm.extractField(newRow, 'dayLimit') + '</td>'
               + '<td>' + MautomicCrm.extractField(newRow, 'type') + '</td>'
               + '<td>' + MautomicCrm.extractField(newRow, 'campaign')
               + '<div class="crm-stage-people" hidden>' + MautomicCrm.extractField(newRow, 'allPeople') + '</div></td>'

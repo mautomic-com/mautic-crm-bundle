@@ -6,12 +6,119 @@ namespace MauticPlugin\MautomicCrmBundle\Entity;
 
 use Doctrine\ORM\QueryBuilder;
 use Mautic\CoreBundle\Entity\CommonRepository;
+use MauticPlugin\MautomicCrmBundle\Helper\ImportedRecordsTrait;
+use MauticPlugin\MautomicCrmBundle\Helper\OwnRecordsTrait;
 
 /**
  * @extends CommonRepository<Task>
  */
 class TaskRepository extends CommonRepository
 {
+    use ImportedRecordsTrait;
+    use OwnRecordsTrait;
+
+    /** Tabs of the task list, the first one is open at first */
+    public const SHOW = ['open', 'mine', 'overdue', 'completed'];
+
+    /**
+     * Tasks that match, the earliest due first and those without a date last.
+     *
+     * @param array{status?: string, from?: \DateTime, until?: \DateTime, owner?: int, deal?: int} $filters
+     * @param int|null                                                                             $userId  only tasks of this user, or null for all
+     *
+     * @return array{int, Task[]} number of all of them, and one page
+     */
+    public function search(array $filters, ?int $userId, int $limit, int $offset): array
+    {
+        $qb = $this->createQueryBuilder('t')->where('t.isPublished = :published')->setParameter('published', true);
+        foreach (['status' => 't.status = :status', 'from' => 't.dueDate >= :from', 'until' => 't.dueDate < :until', 'owner' => 't.owner = :owner', 'deal' => 't.deal = :deal'] as $name => $condition) {
+            if (isset($filters[$name])) {
+                $qb->andWhere($condition)->setParameter($name, $filters[$name]);
+            }
+        }
+        $this->addOwnerCondition($qb, $userId);
+
+        $total = (int) (clone $qb)->select('COUNT(t.id)')->getQuery()->getSingleScalarResult();
+        $tasks = $qb->select('t', 'd', 'c', 'o', 'CASE WHEN t.dueDate IS NULL THEN 1 ELSE 0 END AS HIDDEN isEmpty')
+            ->leftJoin('t.deal', 'd')
+            ->leftJoin('t.contact', 'c')
+            ->leftJoin('t.owner', 'o')
+            ->orderBy('isEmpty', 'ASC')
+            ->addOrderBy('t.dueDate', 'ASC')
+            ->addOrderBy('t.id', 'ASC')
+            ->setFirstResult($offset)
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+
+        return [$total, $tasks];
+    }
+
+    /**
+     * @param int[]    $dealIds
+     * @param int|null $userId  only tasks of this user, or null for all
+     *
+     * @return array<int, int> number of open tasks by the ID of the deal
+     */
+    public function countOpenByDeal(array $dealIds, ?int $userId): array
+    {
+        $qb = $this->createQueryBuilder('t')
+            ->select('IDENTITY(t.deal) AS deal, COUNT(t.id) AS cnt')
+            ->where('t.deal IN (:deals)')
+            ->andWhere('t.isPublished = :published')
+            ->andWhere('t.status = :status')
+            ->setParameter('deals', $dealIds)
+            ->setParameter('published', true)
+            ->setParameter('status', 'open')
+            ->groupBy('t.deal');
+        $this->addOwnerCondition($qb, $userId);
+
+        return array_map(intval(...), array_column($qb->getQuery()->getArrayResult(), 'cnt', 'deal'));
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     */
+    public function getEntities(array $args = [])
+    {
+        $alias = $this->getTableAlias();
+        $qb    = $this->_em->createQueryBuilder()
+            ->select($alias)
+            ->from(Task::class, $alias, $alias.'.id');
+
+        $qb->leftJoin($alias.'.owner', 'o')
+            ->leftJoin($alias.'.deal', 'd')
+            ->leftJoin($alias.'.contact', 'c');
+        if (empty($args['iterable_mode'])) {
+            $qb->addSelect('o', 'd', 'c');
+        }
+
+        if (isset($args['taskShow'])) {
+            $this->addShownCondition($qb, $args['taskShow'], $args['taskUser']);
+        }
+
+        if ('t.dueDate' === ($args['orderBy'] ?? null)) {
+            // Tasks without a date come last, whatever the direction
+            $qb->addSelect('CASE WHEN t.dueDate IS NULL THEN 1 ELSE 0 END AS HIDDEN hasNoDate')->orderBy('hasNoDate', 'ASC');
+        }
+
+        $args       = $this->limitToOwner($qb, $args);
+        $args['qb'] = $qb;
+
+        return parent::getEntities($args);
+    }
+
+    private function addShownCondition(QueryBuilder $qb, string $show, int $userId): void
+    {
+        $qb->andWhere('t.status = :shownStatus')->setParameter('shownStatus', 'completed' === $show ? 'completed' : 'open');
+        if ('mine' === $show) {
+            $qb->andWhere('t.owner = :shownOwner')->setParameter('shownOwner', $userId);
+        }
+        if ('overdue' === $show) {
+            $qb->andWhere('t.dueDate < :shownNow')->setParameter('shownNow', new \DateTime());
+        }
+    }
+
     public function getTableAlias(): string
     {
         return 't';
@@ -34,7 +141,7 @@ class TaskRepository extends CommonRepository
      */
     protected function addCatchAllWhereClause($q, $filter): array
     {
-        return $this->addStandardCatchAllWhereClause($q, $filter, ['t.title']);
+        return $this->addStandardCatchAllWhereClause($q, $filter, ['t.title', 'd.name', 'c.firstname', 'c.lastname', 'c.email']);
     }
 
     /**
@@ -75,7 +182,8 @@ class TaskRepository extends CommonRepository
     {
         return $this->createQueryBuilder('t')
             ->addSelect('o', 'd', 'c')
-            ->leftJoin('t.owner', 'o')
+            // Without an owner there is nobody to remind yet
+            ->join('t.owner', 'o')
             ->leftJoin('t.deal', 'd')
             ->leftJoin('t.contact', 'c')
             ->where('t.reminderDate IS NOT NULL')
@@ -165,11 +273,11 @@ class TaskRepository extends CommonRepository
     /**
      * Open tasks linked to the contact directly or through a deal; tasks without a due date come last.
      *
-     * @param int|null $createdBy only tasks created by this user, or null for all
+     * @param int|null $userId only tasks of this user, or null for all
      *
      * @return Task[]
      */
-    public function findOpenTasksForContact(int $contactId, ?int $createdBy = null): array
+    public function findOpenTasksForContact(int $contactId, ?int $userId = null): array
     {
         $qb = $this->createQueryBuilder('t')
             ->addSelect('d', 'o')
@@ -184,10 +292,7 @@ class TaskRepository extends CommonRepository
             ->addOrderBy('t.dueDate', 'ASC')
             ->addOrderBy('t.id', 'ASC');
 
-        if (null !== $createdBy) {
-            $qb->andWhere('t.createdBy = :createdBy')
-                ->setParameter('createdBy', $createdBy);
-        }
+        $this->addOwnerCondition($qb, $userId);
 
         return $qb->getQuery()->getResult();
     }

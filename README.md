@@ -4,22 +4,46 @@ HubSpot-style CRM plugin for [Mautic](https://mautic.org/) 7 — deals, pipeline
 
 ## Screenshots
 
-![Sales Dashboard](docs/images/dashboard.png)
-*Sales Dashboard — KPI cards, pipeline funnel, revenue trends, at-risk deals, and recent activity*
+![Pipeline board with deals in stages](docs/images/pipeline.png)
+*Pipeline board: drag deals between stages, see their days in the stage, and spot the stuck ones*
 
-![Pipeline Board View](docs/images/pipeline.png)
-*Pipeline Board View — Kanban-style deal management with drag-and-drop stages*
+![Sales dashboard with goals and charts](docs/images/dashboard.png)
+*Dashboard: goals of the team, open pipeline by stage, won deals per month, top deals, and why deals were lost*
+
+![Deal page with tasks, files, people and timeline](docs/images/deal.png)
+*Deal page: stages, tasks, files, people with their roles, and one timeline with emails, notes and stage changes*
+
+![Shared inbox of the team](docs/images/inbox.png)
+*Inbox: the mailbox of your team, with the deal and the owner of every conversation*
+
+![Conversation with a customer](docs/images/inbox-conversation.png)
+*Conversation: read and answer emails next to the deal they belong to*
+
+![Task list](docs/images/tasks.png)
+*Tasks: completed with one click, with the deal and the person they are about*
+
+The people, companies and amounts in the screenshots are made up.
 
 ## Features
 
-- **Sales Dashboard**: KPI cards (open deals, weighted forecast, win rate, avg deal size, avg sales cycle), Chart.js charts (pipeline funnel, revenue over time, deals by stage), at-risk deals, top deals, and recent activity tables with pipeline filtering
+- **Sales Dashboard**: open deals, weighted forecast, win rate, average deal size and sales cycle, open pipeline by stage, won deals per month, at-risk and top deals, and why deals were lost — by pipeline and currency
 - **Pipelines & Stages**: Configurable sales pipelines with ordered stages, probabilities, and win/loss types — includes Kanban board view with filters by owner, company, close date and amount
 - **Deals**: Track revenue opportunities linked to a company, a pipeline stage, and several contacts, each with a role, and why they were lost; the list has filters, also by custom fields, and saves them as views, private or shared with the team
 - **Timeline**: Notes, stage changes, and completed tasks of a deal in one list, with who and when
-- **Tasks**: Action items with due dates, priorities, and user assignment
+- **Source**: Every new deal knows the campaign or the UTM tags it came from, and the dashboard shows which sources bring won deals
+- **Inbox**: The mailbox of your team in the CRM: assign, answer, and turn messages into deals ([how to connect](docs/inbox.md))
+- **Ask Claude**: Claude and other assistants can answer questions about your CRM, without changing anything ([how to connect](docs/assistant.md))
+- **Stuck deals**: Days in the stage on every card, a limit for each stage and a warning when a deal reaches it
+- **Goals**: What each person should win in a month, quarter or year, and how much is missing
+- **Import**: Deals from a CSV file of HubSpot, Excel or another CRM, with a preview before anything is saved
+- **Move from HubSpot**: Deals, tasks and notes with their authors and dates; see the [guide](docs/hubspot.md)
+- **Export**: The deal list, a filtered one or a saved view, as a CSV file for Excel
+- **Files**: Quotes and contracts attached to a deal, visible only to people who may view it
+- **Tasks**: Action items with due dates, priorities, and user assignment, completed with one click
+- **Search**: Deals and tasks in Mautic's search, also by company and contact
 - **Notes**: Log calls, meetings, and general notes on deals and contacts
 - **Campaign Integration**: Create deals automatically from Mautic campaign workflows, and react when a deal moves to a chosen stage
-- **Permissions**: Full role-based access control (view own, edit own, etc.)
+- **Permissions**: Full role-based access control. A deal, task or task queue belongs to its owner, or to its creator when nobody owns it
 - **REST API**: Full CRUD API for deals, pipelines, tasks, and forecast data
 
 ## Campaign Integration: Create Deal Action
@@ -33,14 +57,14 @@ The plugin adds a **Create Deal** action to Mautic's campaign builder. When a co
 3. **Add the "Create Deal" action** from the action menu in the campaign builder
 
 ![Campaign Builder](docs/images/campaign-builder.png)
-*Campaign builder showing a segment source connected to the Create Deal action*
+*A campaign that creates a deal for webinar guests, then gives a different task when the deal reaches a stage and when it does not*
 
 ### Configuring the Create Deal Action
 
 The action form lets you configure all deal properties:
 
 ![Create Deal Action Form](docs/images/campaign-create-deal-form.png)
-*Create Deal action configuration form in the campaign builder*
+*The form of the Create deal action*
 
 | Field | Required | Description |
 |-------|----------|-------------|
@@ -152,6 +176,79 @@ Two more actions work with a deal of the contact:
 
 Together with **Deal stage changed**, a deal can go through several stages on its own. Campaigns make the same move of a deal
 (for example from "Proposal" to "Negotiation") only once until a person moves the deal, so they can't move it in circles.
+
+## Files on Deals
+
+On the deal page, drop files on **Files** or choose them from disk. Only users who may view the deal can download them, and
+there is no public address. **CRM Settings > General** has the allowed file types and the largest size.
+
+Files are kept in `var/mautomic_crm/files` in the folder of your Mautic. Add it to your backups. If this folder doesn't survive
+an update, as in a container without a volume there, choose another one in `config/local.php`, outside the public folder:
+
+```php
+'mautomic_crm_files_dir' => '/srv/crm-files',
+```
+
+## Stuck Deals
+
+Every card on the board shows how many days the deal has been in its stage. In the form of the pipeline each stage can have a
+**limit in days**. A deal that has been there for as many days gets a warning, and the filter **Stuck** on the board and the deal
+list finds it. Days change at midnight in the user's time zone. Moving the deal to another stage starts them again; editing it
+doesn't. Won and lost deals have no days.
+
+The dashboard shows the average time in each stage, from the deals that left it in the last 12 months.
+
+The days are counted from what is known: a deal from a file came to its stage on the day of the import, and a deal that hasn't
+moved since version 1.0.8, the first one to record stage changes, on the day it was added.
+
+## Sales Goals
+
+**CRM > Dashboard > Set goals** (the permission **Setting sales goals**) has one goal for each person: an amount for every month,
+quarter or year. A new goal starts in the current month, and earlier months keep the goal they had. The first goal of a person
+also counts for the months before it, so that a quarter or a year is complete.
+
+The dashboard compares it with the deals won in the chosen period, by the day they were won:
+
+- A deal counts for its owner, or for its creator when nobody owns it.
+- **Expected from open deals** is the value of open deals with a close date before the end of the period, including late ones,
+  each weighted by the probability of its stage.
+- A quarter has three monthly goals, and a month a third of a quarterly one.
+- Deals in another currency than the goal are mentioned, but not added.
+- Whoever may view only their own deals sees only their own goal.
+
+## Inbox
+
+**CRM > Inbox** has all messages of the mailboxes connected in **CRM Settings > Mailboxes**. [docs/inbox.md](docs/inbox.md)
+explains how to connect Gmail, Google Workspace and others, and who sees what. A cron job reads the mailboxes also when nobody
+has the inbox open:
+
+```bash
+*/5 * * * * php /path/to/mautic/bin/console mautomic:mailboxes:sync
+```
+
+## Import of Deals
+
+**CRM > Deals > Import** takes a CSV file. Its first row has the names of the columns; the names HubSpot uses are recognised,
+and for others you choose what they are. Then you see a preview:
+
+- **New**, **To update** and **Errors**, with the reason for every row that can't be imported.
+- **Match stages** and **Match users**: for names that don't exist in Mautic. The choices are remembered for the next files.
+- **Update preview** after a change. Nothing is saved until you click **Import**.
+
+Good to know:
+
+- Map the ID of the deals ("Record ID" in HubSpot). With it, importing the file again updates the deals; without it, they
+  are created again. A file from **Export** has the "Mautomic deal ID", so you can change deals in Excel and import them back.
+- An empty cell never deletes a value.
+- People are matched by email address and companies by name. Missing ones are created if you may create contacts.
+- A won or lost deal is closed on "Closed on", or on its close date, not today. Campaigns don't start for imported deals.
+- Rows with errors are skipped and can be downloaded with the reason, corrected and imported.
+
+The import runs while its page is open. To finish imports whose page was closed, add a cron job:
+
+```bash
+*/5 * * * * php /path/to/mautic/bin/console mautomic:import
+```
 
 ## Requirements
 

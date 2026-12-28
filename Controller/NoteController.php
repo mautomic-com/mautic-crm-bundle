@@ -7,6 +7,7 @@ namespace MauticPlugin\MautomicCrmBundle\Controller;
 use Mautic\CoreBundle\Controller\AbstractStandardFormController;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\Note;
+use MauticPlugin\MautomicCrmBundle\Helper\RecordVisibility;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use MauticPlugin\MautomicCrmBundle\Model\NoteModel;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -23,13 +24,17 @@ class NoteController extends AbstractStandardFormController
 
     private DealModel $dealModel;
 
+    private RecordVisibility $visibility;
+
     #[Required]
     public function autowireNoteController(
         NoteModel $noteModel,
         DealModel $dealModel,
+        RecordVisibility $visibility,
     ): void {
         $this->noteModel = $noteModel;
         $this->dealModel = $dealModel;
+        $this->visibility = $visibility;
     }
 
     protected function getTemplateBase(): string
@@ -72,7 +77,7 @@ class NoteController extends AbstractStandardFormController
 
         if ($dealId > 0) {
             $deal = $this->dealModel->getEntity($dealId);
-            if ($deal instanceof Deal) {
+            if ($deal instanceof Deal && $this->visibility->canOpen('deals', $deal)) {
                 $entity->setDeal($deal);
                 if (null !== $deal->getContact()) {
                     $entity->setContact($deal->getContact());
@@ -121,6 +126,10 @@ class NoteController extends AbstractStandardFormController
             ]);
         }
 
+        if (!$this->visibility->canChange('notes', $entity)) {
+            $this->throwAccessDenied();
+        }
+
         $dealId = (int) $request->query->get('dealId', '0');
         $action = $this->generateUrl('mautic_mautomic_crm_note_action', [
             'objectAction' => 'edit',
@@ -161,7 +170,12 @@ class NoteController extends AbstractStandardFormController
 
         $dealId = (int) $request->query->get('dealId', '0');
 
-        if (null !== $entity) {
+        if (null !== $entity && !$this->visibility->canDelete('notes', $entity)) {
+            $this->throwAccessDenied();
+        }
+
+        // Only after a click on the button: a link must never delete anything
+        if (null !== $entity && $request->isMethod(Request::METHOD_POST)) {
             $this->noteModel->deleteEntity($entity);
         }
 

@@ -11,10 +11,14 @@ use Mautic\ApiBundle\Serializer\Driver\ApiMetadataDriver;
 use Mautic\CoreBundle\Doctrine\Mapping\ClassMetadataBuilder;
 use Mautic\CoreBundle\Entity\FormEntity;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Valid;
 use Symfony\Component\Validator\Mapping\ClassMetadata;
 
 class Pipeline extends FormEntity
 {
+    /** Mautic asks for the permission "mautomic_crm:export:enable" with it */
+    public const ENTITY_NAME = 'mautomic_crm';
+
     private ?int $id = null;
 
     private ?string $name = null;
@@ -35,7 +39,16 @@ class Pipeline extends FormEntity
 
     public function __clone()
     {
-        $this->id = null;
+        $this->id        = null;
+        $this->isDefault = false;
+
+        $stages       = $this->stages;
+        $this->stages = new ArrayCollection();
+        foreach ($stages as $stage) {
+            $copy = clone $stage;
+            $copy->setPipeline($this);
+            $this->stages->add($copy);
+        }
 
         parent::__clone();
     }
@@ -68,6 +81,8 @@ class Pipeline extends FormEntity
         $metadata->addPropertyConstraint('name', new NotBlank([
             'message' => 'mautomic_crm.pipeline.name.required',
         ]));
+
+        $metadata->addPropertyConstraint('stages', new Valid());
     }
 
     public static function loadApiMetadata(ApiMetadataDriver $metadata): void

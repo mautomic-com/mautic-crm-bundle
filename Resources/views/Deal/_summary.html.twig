@@ -7,7 +7,7 @@
     </div>
     <div>
         <dt>{{ 'mautomic_crm.deal.close_date'|trans }}</dt>
-        <dd>{{ item.closeDate ? item.closeDate|date('Y-m-d') : '-' }}</dd>
+        <dd>{{ item.closeDate ? include('@MautomicCrm/Deal/_close_date.html.twig', {'deal': item}, with_context = false) : '-' }}</dd>
     </div>
     {% if outcome %}
         <div id="deal-closed-at">

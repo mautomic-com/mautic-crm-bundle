@@ -19,8 +19,8 @@
     {{- include('@MauticCore/Helper/page_actions.html.twig', {
         'item': item,
         'templateButtons': {
-            'edit': securityHasEntityAccess(permissions['mautomic_crm:tasks:editown'], permissions['mautomic_crm:tasks:editother'], item.createdBy),
-            'delete': securityHasEntityAccess(permissions['mautomic_crm:tasks:deleteown'], permissions['mautomic_crm:tasks:deleteother'], item.createdBy),
+            'edit': securityHasEntityAccess(permissions['mautomic_crm:tasks:editown'], permissions['mautomic_crm:tasks:editother'], item.permissionUser),
+            'delete': securityHasEntityAccess(permissions['mautomic_crm:tasks:deleteown'], permissions['mautomic_crm:tasks:deleteother'], item.permissionUser),
         },
         'routeBase': 'mautic_mautomic_crm_task_queue',
         'langVar': 'mautomic_crm.task_queue',
@@ -60,7 +60,7 @@
           </table>
 
           <h4 class="mt-lg mb-sm">{{ 'mautomic_crm.task_queue.items'|trans }}</h4>
-          {% if item.items|length > 0 %}
+          {% if queueItems|length > 0 %}
               <table class="table table-hover">
                   <thead>
                   <tr>
@@ -73,9 +73,9 @@
                   </tr>
                   </thead>
                   <tbody>
-                  {% for queueItem in item.items %}
+                  {% for queueItem in queueItems %}
                       <tr class="{{ queueItem.status == 'completed' ? 'text-muted' : '' }}{{ queueItem.status == 'skipped' ? 'text-warning' : '' }}">
-                          <td>{{ queueItem.itemOrder }}</td>
+                          <td>{{ loop.index }}</td>
                           <td>
                               {% if queueItem.task %}
                                   <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_action', {'objectAction': 'view', 'objectId': queueItem.task.id}) }}">

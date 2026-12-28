@@ -1,0 +1,45 @@
+{# Choice of a file to import. Needs type, isHubSpot, fields, maxSize and imports: the latest ones of this type. #}
+{% extends '@MauticCore/Default/content.html.twig' %}
+
+{% block mauticContent %}mautomic_crm_import{% endblock %}
+
+{% block headerTitle %}{{ ('mautomic_crm.import.title.' ~ type)|trans }}{% endblock %}
+
+{% block content %}
+  <div class="crm-import">
+      <p>{{ ('mautomic_crm.import.intro.' ~ type)|trans }}</p>
+      <form id="import-upload" method="post" enctype="multipart/form-data" action="{{ path('mautic_mautomic_crm_import_index', {'type': type}|merge(isHubSpot ? {'hubspot': 1} : {})) }}">
+          <input type="hidden" name="_token" value="{{ csrf_token(constant('MauticPlugin\\MautomicCrmBundle\\Controller\\ImportController::CSRF_TOKEN_ID')) }}">
+          <label class="control-label" for="import-file">{{ 'mautomic_crm.import.file'|trans }}</label>
+          <input type="file" id="import-file" name="file" accept=".csv,.txt,text/csv" class="form-control" required>
+          <p class="crm-import__help">{{ 'mautomic_crm.import.file.help'|trans({'%size%': maxSize}) }}</p>
+          <div class="crm-import__actions">
+              <button type="submit" class="btn btn-primary btn-nospin">{{ 'mautomic_crm.import.continue'|trans }}</button>
+              <a class="btn btn-tertiary" data-toggle="ajax" href="{{ isHubSpot ? path('mautic_mautomic_crm_hubspot') : path(type == 'tasks' ? 'mautic_mautomic_crm_task_index' : 'mautic_mautomic_crm_deal_index') }}">{{ 'mautic.core.form.cancel'|trans }}</a>
+          </div>
+      </form>
+
+      <h4>{{ 'mautomic_crm.import.fields'|trans }}</h4>
+      <p class="crm-import__help">{{ 'mautomic_crm.import.fields.help'|trans }}</p>
+      <p class="crm-import__fields">{% for name in fields %}<span>{{ name }}</span>{% endfor %}</p>
+
+      {% if imports is not empty %}
+          <h4>{{ 'mautomic_crm.import.latest'|trans }}</h4>
+          <div class="crm-import__scroll">
+              <table class="table" id="latest-imports">
+                  <tbody>
+                  {% for import in imports %}
+                      <tr>
+                          <td><a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_import_file', {'importId': import.id}) }}">{{ import.name }}</a></td>
+                          <td>{{ dateToText(import.addedAt) }}</td>
+                          <td>{{ ('mautomic_crm.import.status.' ~ import.status)|trans }}</td>
+                          <td>{% if import.status != 'new' %}{{ 'mautomic_crm.import.counts'|trans({'%created%': import.created|number_format, '%updated%': import.updated|number_format, '%skipped%': import.skipped|number_format}) }}{% endif %}</td>
+                      </tr>
+                  {% endfor %}
+                  </tbody>
+              </table>
+          </div>
+      {% endif %}
+  </div>
+  {{ include('@MautomicCrm/Import/_style.html.twig') }}
+{% endblock %}

@@ -4,15 +4,41 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MautomicCrmBundle\Entity;
 
+use Doctrine\ORM\AbstractQuery;
 use Doctrine\ORM\QueryBuilder;
 use Mautic\CoreBundle\Entity\CommonRepository;
 use MauticPlugin\MautomicCrmBundle\Helper\DealFilters;
+use MauticPlugin\MautomicCrmBundle\Helper\ImportedRecordsTrait;
+use MauticPlugin\MautomicCrmBundle\Helper\OwnRecordsTrait;
 
 /**
  * @extends CommonRepository<Deal>
  */
 class DealRepository extends CommonRepository
 {
+    use ImportedRecordsTrait;
+    use OwnRecordsTrait;
+
+    private const SEARCHED = ['d.name', 'dealCompany.name', 'dealContact.firstname', 'dealContact.lastname', 'dealContact.email'];
+
+    /**
+     * The currency most deals have, for a new one.
+     */
+    public function getUsualCurrency(): ?string
+    {
+        $row = $this->createQueryBuilder('d')
+            ->select('d.currency, COUNT(d.id) AS HIDDEN deals')
+            ->where("d.currency IS NOT NULL AND d.currency <> ''")
+            ->groupBy('d.currency')
+            ->orderBy('deals', 'DESC')
+            ->addOrderBy('d.currency', 'ASC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return $row['currency'] ?? null;
+    }
+
     public function getTableAlias(): string
     {
         return 'd';
@@ -30,19 +56,144 @@ class DealRepository extends CommonRepository
             ->select($alias)
             ->from(Deal::class, $alias, $alias.'.id');
 
+        $this->joinListed($q);
         if (empty($args['iterable_mode'])) {
-            $q->leftJoin($alias.'.category', 'c');
-            $q->leftJoin($alias.'.pipeline', 'p');
-            $q->leftJoin($alias.'.stage', 'st');
+            // Whatever the list shows, or every row would ask for it
+            $q->addSelect('p', 'st', 'dealOwner', 'dealContact', 'dealCompany')
+                ->leftJoin($alias.'.owner', 'dealOwner');
         }
 
         if (($args['dealFilters'] ?? null) instanceof DealFilters) {
             $this->applyFilters($q, $args['dealFilters']);
         }
 
+        $args       = $this->limitToOwner($q, $args);
         $args['qb'] = $q;
 
         return parent::getEntities($args);
+    }
+
+    /**
+     * What a list of deals can be sorted by and searched in.
+     */
+    private function joinListed(QueryBuilder $qb): void
+    {
+        $qb->leftJoin('d.category', 'c')
+            ->leftJoin('d.pipeline', 'p')
+            ->leftJoin('d.stage', 'st')
+            ->leftJoin('d.contact', 'dealContact')
+            ->leftJoin('d.company', 'dealCompany');
+    }
+
+    /**
+     * IDs of all deals on the list, in its order.
+     *
+     * @param array<string, mixed> $args   dealFilters, filter, orderBy and orderByDir, as in getEntities()
+     * @param int|null             $userId only deals of this user, or null for all
+     *
+     * @return int[]
+     */
+    public function getListIds(array $args, ?int $userId): array
+    {
+        $qb = $this->_em->createQueryBuilder()
+            ->select('d.id')
+            ->from(Deal::class, 'd');
+        $this->joinListed($qb);
+
+        if (($args['dealFilters'] ?? null) instanceof DealFilters) {
+            $this->applyFilters($qb, $args['dealFilters']);
+        }
+
+        $this->addOwnerCondition($qb, $userId);
+        $this->buildClauses($qb, $args);
+
+        return $qb->addOrderBy('d.id', 'ASC')->getQuery()->getSingleColumnResult();
+    }
+
+    /**
+     * IDs of published deals that match, in the given order; deals without a value in that column come last.
+     *
+     * @param int|null $userId only deals of this user, or null for all
+     * @param string   $column of d
+     *
+     * @return int[]
+     */
+    public function findIds(DealFilters $filters, ?int $userId, ?string $search, string $column, string $direction): array
+    {
+        $qb = $this->_em->createQueryBuilder()
+            ->select('d.id', "CASE WHEN {$column} IS NULL THEN 1 ELSE 0 END AS HIDDEN isEmpty")
+            ->from(Deal::class, 'd')
+            ->where('d.isPublished = :published')
+            ->setParameter('published', true)
+            ->orderBy('isEmpty', 'ASC')
+            ->addOrderBy($column, $direction)
+            ->addOrderBy('d.id', 'DESC');
+
+        $this->joinListed($qb);
+        if (null !== $search) {
+            $qb->andWhere(implode(' LIKE :search OR ', self::SEARCHED).' LIKE :search')->setParameter('search', '%'.addcslashes($search, '%_\\').'%');
+        }
+
+        $this->applyFilters($qb, $filters);
+        $this->addOwnerCondition($qb, $userId);
+
+        return array_map(intval(...), $qb->getQuery()->getSingleColumnResult());
+    }
+
+    /**
+     * @param int[] $ids
+     *
+     * @return array<int, array{currency: string, deals: int, value: float}> the most used currency first
+     */
+    public function sumByCurrency(array $ids): array
+    {
+        $rows = $this->_em->createQueryBuilder()
+            ->select("UPPER(COALESCE(d.currency, '')) AS currency, COUNT(d.id) AS deals, COALESCE(SUM(d.amount), 0) AS total")
+            ->from(Deal::class, 'd')
+            ->where('d.id IN (:ids)')
+            ->setParameter('ids', $ids)
+            ->groupBy('currency')
+            ->orderBy('deals', 'DESC')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map(static fn (array $row): array => [
+            'currency' => (string) $row['currency'],
+            'deals'    => (int) $row['deals'],
+            'value'    => (float) $row['total'],
+        ], $rows);
+    }
+
+    /**
+     * @param int[] $ids
+     *
+     * @return array<int, Deal> by ID, with everything an export needs
+     */
+    public function findForExport(array $ids): array
+    {
+        return $this->_em->createQueryBuilder()
+            ->select('d', 'p', 'st', 'o', 'co', 'c', 'lr', 'pe', 'pc')
+            ->from(Deal::class, 'd', 'd.id')
+            ->leftJoin('d.pipeline', 'p')
+            ->leftJoin('d.stage', 'st')
+            ->leftJoin('d.owner', 'o')
+            ->leftJoin('d.company', 'co')
+            ->leftJoin('d.contact', 'c')
+            ->leftJoin('d.lostReason', 'lr')
+            ->leftJoin('d.people', 'pe')
+            ->leftJoin('pe.contact', 'pc')
+            ->where('d.id IN (:ids)')
+            ->setParameter('ids', $ids)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * Lets go of all entities, so that work on many deals doesn't fill up the memory.
+     */
+    public function detachAll(): void
+    {
+        $this->_em->clear();
     }
 
     /**
@@ -62,7 +213,7 @@ class DealRepository extends CommonRepository
      */
     protected function addCatchAllWhereClause($q, $filter): array
     {
-        return $this->addStandardCatchAllWhereClause($q, $filter, ['d.name']);
+        return $this->addStandardCatchAllWhereClause($q, $filter, self::SEARCHED);
     }
 
     /**
@@ -105,15 +256,18 @@ class DealRepository extends CommonRepository
     }
 
     /**
+     * @param int|null $userId only deals of this user, or null for all
+     *
      * @return Deal[]
      */
-    public function getDealsForBoard(int $pipelineId, ?DealFilters $filters = null): array
+    public function getDealsForBoard(int $pipelineId, ?DealFilters $filters = null, ?int $userId = null): array
     {
         $qb = $this->_em->createQueryBuilder()
-            ->select('d', 'st', 'c', 'o')
+            ->select('d', 'st', 'c', 'co', 'o')
             ->from(Deal::class, 'd')
             ->leftJoin('d.stage', 'st')
             ->leftJoin('d.contact', 'c')
+            ->leftJoin('d.company', 'co')
             ->leftJoin('d.owner', 'o')
             ->where('d.pipeline = :pipelineId')
             ->andWhere('d.isPublished = :published')
@@ -125,6 +279,8 @@ class DealRepository extends CommonRepository
         if (null !== $filters) {
             $this->applyFilters($qb, $filters);
         }
+
+        $this->addOwnerCondition($qb, $userId);
 
         return $qb->getQuery()->getResult();
     }
@@ -151,7 +307,69 @@ class DealRepository extends CommonRepository
                 ->setParameter(substr($condition, strpos($condition, ':') + 1), $value);
         }
 
+        if (DealFilters::UNKNOWN_SOURCE === $filters->source) {
+            $qb->andWhere('d.source IS NULL');
+        } elseif (null !== $filters->source) {
+            $qb->andWhere('d.source = :source')->setParameter('source', $filters->source);
+        }
+
+        if (null !== $filters->stuck) {
+            $this->addStuckCondition($qb);
+        }
+
         $this->applyCustomFields($qb, $filters->cf);
+    }
+
+    public function getPipelineName(int $dealId): string
+    {
+        return (string) $this->createQueryBuilder('d')
+            ->select('p.name')
+            ->join('d.pipeline', 'p')
+            ->where('d.id = :id')
+            ->setParameter('id', $dealId)
+            ->getQuery()
+            ->getOneOrNullResult(AbstractQuery::HYDRATE_SINGLE_SCALAR);
+    }
+
+    /**
+     * Only deals over the limit of their stage, see Deal::isStuck(). Needs the deal as d and its stage as st.
+     */
+    public function addStuckCondition(QueryBuilder $qb): void
+    {
+        $limits = $this->_em->createQueryBuilder()
+            ->select('DISTINCT s.dayLimit')
+            ->from(Stage::class, 's')
+            ->where('s.dayLimit IS NOT NULL')
+            ->getQuery()
+            ->getSingleColumnResult();
+
+        // Days change at midnight of the user, so every limit is a moment to compare with
+        $conditions = [];
+        foreach (array_map(intval(...), $limits) as $limit) {
+            $conditions[] = "(st.dayLimit = {$limit} AND d.stageSince < :stuck{$limit})";
+            $qb->setParameter("stuck{$limit}", new \DateTime(sprintf('today -%d days', $limit - 1)));
+        }
+
+        $qb->andWhere([] === $conditions ? '1 = 0' : implode(' OR ', $conditions))
+            ->andWhere('st.type = :stuckType')
+            ->setParameter('stuckType', Stage::TYPE_OPEN);
+    }
+
+    /**
+     * Sources of the deals, in alphabetical order.
+     *
+     * @param int|null $userId only deals of this user, or null for all
+     *
+     * @return string[]
+     */
+    public function getSourceChoices(?int $userId): array
+    {
+        return $this->createChoicesQueryBuilder(null, $userId)
+            ->select('DISTINCT d.source')
+            ->andWhere('d.source IS NOT NULL')
+            ->orderBy('d.source', 'ASC')
+            ->getQuery()
+            ->getSingleColumnResult();
     }
 
     /**
@@ -199,9 +417,12 @@ class DealRepository extends CommonRepository
         }
     }
 
-    public function countDealsForBoard(int $pipelineId): int
+    /**
+     * @param int|null $userId only deals of this user, or null for all
+     */
+    public function countDealsForBoard(int $pipelineId, ?int $userId = null): int
     {
-        return (int) $this->createChoicesQueryBuilder($pipelineId)
+        return (int) $this->createChoicesQueryBuilder($pipelineId, $userId)
             ->select('COUNT(d.id)')
             ->getQuery()
             ->getSingleScalarResult();
@@ -210,13 +431,13 @@ class DealRepository extends CommonRepository
     /**
      * Owners to filter by, by ID: those of the deals on a board, or of all deals on the list.
      *
-     * @param int|null $createdBy only deals created by this user, or null for all
+     * @param int|null $userId only deals of this user, or null for all
      *
      * @return array<int, string>
      */
-    public function getOwnerChoices(?int $pipelineId = null, ?int $createdBy = null): array
+    public function getOwnerChoices(?int $pipelineId = null, ?int $userId = null): array
     {
-        $rows = $this->createChoicesQueryBuilder($pipelineId, $createdBy)
+        $rows = $this->createChoicesQueryBuilder($pipelineId, $userId)
             ->select('DISTINCT o.id, o.firstName, o.lastName')
             ->innerJoin('d.owner', 'o')
             ->orderBy('o.firstName', 'ASC')
@@ -233,13 +454,13 @@ class DealRepository extends CommonRepository
     /**
      * Companies to filter by, by ID: those of the deals on a board, or of all deals on the list.
      *
-     * @param int|null $createdBy only deals created by this user, or null for all
+     * @param int|null $userId only deals of this user, or null for all
      *
      * @return array<int, string>
      */
-    public function getCompanyChoices(?int $pipelineId = null, ?int $createdBy = null): array
+    public function getCompanyChoices(?int $pipelineId = null, ?int $userId = null): array
     {
-        $rows = $this->createChoicesQueryBuilder($pipelineId, $createdBy)
+        $rows = $this->createChoicesQueryBuilder($pipelineId, $userId)
             ->select('DISTINCT co.id, co.name')
             ->innerJoin('d.company', 'co')
             ->orderBy('co.name', 'ASC')
@@ -252,7 +473,7 @@ class DealRepository extends CommonRepository
     /**
      * The board has only published deals, the list has all of them.
      */
-    private function createChoicesQueryBuilder(?int $pipelineId, ?int $createdBy = null): QueryBuilder
+    private function createChoicesQueryBuilder(?int $pipelineId, ?int $userId = null): QueryBuilder
     {
         $qb = $this->_em->createQueryBuilder()->from(Deal::class, 'd');
 
@@ -263,10 +484,7 @@ class DealRepository extends CommonRepository
                 ->setParameter('published', true);
         }
 
-        if (null !== $createdBy) {
-            $qb->andWhere('d.createdBy = :createdBy')
-                ->setParameter('createdBy', $createdBy);
-        }
+        $this->addOwnerCondition($qb, $userId);
 
         return $qb;
     }
@@ -274,41 +492,41 @@ class DealRepository extends CommonRepository
     /**
      * Published deals the contact is on, open ones first.
      *
-     * @param int|null $createdBy only deals created by this user, or null for all
+     * @param int|null $userId only deals of this user, or null for all
      *
      * @return Deal[]
      */
-    public function findForContactPage(int $contactId, ?int $createdBy = null): array
+    public function findForContactPage(int $contactId, ?int $userId = null): array
     {
-        return $this->findLinked('contact', $contactId, $createdBy);
+        return $this->findLinked('contact', $contactId, $userId);
     }
 
     /**
      * Published deals of a company, open ones first.
      *
-     * @param int|null $createdBy only deals created by this user, or null for all
+     * @param int|null $userId only deals of this user, or null for all
      *
      * @return Deal[]
      */
-    public function findForCompanyPage(int $companyId, ?int $createdBy = null): array
+    public function findForCompanyPage(int $companyId, ?int $userId = null): array
     {
-        return $this->findLinked('company', $companyId, $createdBy);
+        return $this->findLinked('company', $companyId, $userId);
     }
 
     /**
-     * @param int|null $createdBy only deals created by this user, or null for all
+     * @param int|null $userId only deals of this user, or null for all
      */
-    public function countOpenDealsForContact(int $contactId, ?int $createdBy = null): int
+    public function countOpenDealsForContact(int $contactId, ?int $userId = null): int
     {
-        return $this->countOpenLinked('contact', $contactId, $createdBy);
+        return $this->countOpenLinked('contact', $contactId, $userId);
     }
 
     /**
-     * @param int|null $createdBy only deals created by this user, or null for all
+     * @param int|null $userId only deals of this user, or null for all
      */
-    public function countOpenDealsForCompany(int $companyId, ?int $createdBy = null): int
+    public function countOpenDealsForCompany(int $companyId, ?int $userId = null): int
     {
-        return $this->countOpenLinked('company', $companyId, $createdBy);
+        return $this->countOpenLinked('company', $companyId, $userId);
     }
 
     /**
@@ -338,9 +556,9 @@ class DealRepository extends CommonRepository
      *
      * @return Deal[]
      */
-    private function findLinked(string $link, int $id, ?int $createdBy): array
+    private function findLinked(string $link, int $id, ?int $userId): array
     {
-        return $this->createLinkedQueryBuilder($link, $id, $createdBy)
+        return $this->createLinkedQueryBuilder($link, $id, $userId)
             ->addSelect('st', 'p', 'o', 'c')
             ->addSelect("CASE WHEN st.type = 'open' THEN 0 ELSE 1 END AS HIDDEN isClosed")
             ->leftJoin('d.pipeline', 'p')
@@ -356,9 +574,9 @@ class DealRepository extends CommonRepository
     /**
      * @param 'contact'|'company' $link
      */
-    private function countOpenLinked(string $link, int $id, ?int $createdBy): int
+    private function countOpenLinked(string $link, int $id, ?int $userId): int
     {
-        return (int) $this->createLinkedQueryBuilder($link, $id, $createdBy)
+        return (int) $this->createLinkedQueryBuilder($link, $id, $userId)
             ->select('COUNT(d.id)')
             ->andWhere('st.type = :open')
             ->setParameter('open', 'open')
@@ -369,7 +587,7 @@ class DealRepository extends CommonRepository
     /**
      * @param 'contact'|'company' $link
      */
-    private function createLinkedQueryBuilder(string $link, int $id, ?int $createdBy): QueryBuilder
+    private function createLinkedQueryBuilder(string $link, int $id, ?int $userId): QueryBuilder
     {
         $qb = $this->createQueryBuilder('d')
             ->leftJoin('d.stage', 'st')
@@ -378,10 +596,7 @@ class DealRepository extends CommonRepository
             ->setParameter('linkedId', $id)
             ->setParameter('published', true);
 
-        if (null !== $createdBy) {
-            $qb->andWhere('d.createdBy = :createdBy')
-                ->setParameter('createdBy', $createdBy);
-        }
+        $this->addOwnerCondition($qb, $userId);
 
         return $qb;
     }

@@ -1,0 +1,84 @@
+{% extends '@MauticCore/Default/content.html.twig' %}
+
+{% block mauticContent %}mautomic_crm_mailbox{% endblock %}
+
+{% block headerTitle %}
+  {{- entity.id ? 'mautomic_crm.mailbox.edit'|trans({'%name%': entity.name}) : 'mautomic_crm.mailbox.new'|trans -}}
+{% endblock %}
+
+{% block content %}
+  {{ form_start(form) }}
+    <div class="box-layout" id="mailbox-form">
+        <div class="col-md-9 height-auto bdr-r pa-md">
+            <div class="row">
+                <div class="col-md-6">{{ form_row(form.email) }}</div>
+                <div class="col-md-6">{{ form_row(form.newPassword) }}</div>
+            </div>
+            <div class="alert alert-info" id="mailbox-google" hidden>
+                {{ 'mautomic_crm.mailbox.google.help'|trans }}
+                <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">{{ 'mautomic_crm.mailbox.google.link'|trans }}</a>
+            </div>
+            <div class="alert alert-warning" id="mailbox-microsoft" hidden>{{ 'mautomic_crm.mailbox.error.microsoft'|trans }}</div>
+            <div class="row">
+                <div class="col-md-6">{{ form_row(form.name) }}</div>
+                <div class="col-md-6">{{ form_row(form.since) }}</div>
+            </div>
+            <h4 class="mt-lg mb-sm">{{ 'mautomic_crm.mailbox.servers'|trans }}</h4>
+            <p>
+                <button type="button" class="btn btn-tertiary btn-sm btn-nospin" id="mailbox-use-google">{{ 'mautomic_crm.mailbox.use_google'|trans }}</button>
+                <span class="text-muted">{{ 'mautomic_crm.mailbox.servers.help'|trans }}</span>
+            </p>
+            <div class="row">
+                {% for kind in ['imap', 'smtp'] %}
+                    <div class="col-md-6">
+                        {{ form_row(form[kind ~ 'Host']) }}
+                        <div class="row">
+                            <div class="col-xs-5">{{ form_row(form[kind ~ 'Port']) }}</div>
+                            <div class="col-xs-7">{{ form_row(form[kind ~ 'Security']) }}</div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+            <div class="row">
+                <div class="col-md-6">{{ form_row(form.username) }}</div>
+            </div>
+        </div>
+        <div class="col-md-3 height-auto">
+            <div class="pr-lg pl-lg pt-md pb-md">
+                {{ form_row(form.isPublished) }}
+                <p class="text-muted">{{ 'mautomic_crm.mailbox.privacy'|trans }}</p>
+            </div>
+        </div>
+    </div>
+  {{ form_end(form) }}
+  <script>
+      (function() {
+          var field = function(name) { return document.getElementById('mailbox_' + name); };
+          var guessed = '';
+          function set(name, value) {
+              field(name).value = value;
+              // Mautic draws its own select
+              if (window.mQuery) mQuery(field(name)).trigger('chosen:updated');
+          }
+          function useServers(imap, smtp) {
+              set('imapHost', imap); set('imapPort', 993); set('imapSecurity', 'ssl');
+              set('smtpHost', smtp); set('smtpPort', 465); set('smtpSecurity', 'ssl');
+              guessed = imap;
+              showHelp();
+          }
+          function showHelp() {
+              document.getElementById('mailbox-google').hidden = !/(^|\.)(gmail|googlemail|google)\.com$/i.test(field('imapHost').value);
+              document.getElementById('mailbox-microsoft').hidden = !/(^|\.)(outlook|office365|office|hotmail|live|microsoft)\.com$/i.test(field('imapHost').value);
+          }
+          field('email').addEventListener('change', function() {
+              var domain = (field('email').value.split('@')[1] || '').trim().toLowerCase();
+              if (!domain || field('imapHost').value && field('imapHost').value !== guessed) return;
+              if (/^(gmail|googlemail)\.com$/.test(domain)) useServers('imap.gmail.com', 'smtp.gmail.com');
+              else useServers('imap.' + domain, 'smtp.' + domain);
+          });
+          field('imapHost').addEventListener('input', showHelp);
+          document.getElementById('mailbox-use-google').addEventListener('click', function() { useServers('imap.gmail.com', 'smtp.gmail.com'); });
+          showHelp();
+      })();
+  </script>
+{% endblock %}

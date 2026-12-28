@@ -35,9 +35,15 @@
                 <div class="col-md-6">{{ form_row(form.lostComment) }}</div>
             </div>
             <div class="row">
-                <div class="col-md-4">{{ form_row(form.closeDate) }}</div>
-                <div class="col-md-4">{{ form_row(form.owner) }}</div>
-                <div class="col-md-4">{{ form_row(form.category) }}</div>
+                <div class="col-md-6">{{ form_row(form.closeDate) }}</div>
+                <div class="col-md-6">{{ form_row(form.owner) }}</div>
+            </div>
+            <div class="row">
+                <div class="col-md-6">
+                    {{ form_row(form.source) }}
+                    <datalist id="deal-sources">{% for source in sources|default([]) %}<option value="{{ source }}"></option>{% endfor %}</datalist>
+                </div>
+                <div class="col-md-6">{{ form_row(form.category) }}</div>
             </div>
             {% set customFieldNames = [] %}
             {% for child in form %}
@@ -73,7 +79,25 @@
               var option = stage.options[stage.selectedIndex];
               fields.hidden = !option || option.dataset.type !== 'lost';
           }
-          update();
+          // The stages of the chosen pipeline only
+          var pipeline = document.getElementById('deal_pipeline');
+          function limitStages() {
+              var first = null;
+              Array.from(stage.options).forEach(function(option) {
+                  if (!option.value) return;
+                  var isOther = option.dataset.pipeline !== pipeline.value;
+                  option.disabled = isOther;
+                  option.hidden = isOther;
+                  option.parentNode.hidden = isOther;
+                  if (!isOther && !first) first = option;
+              });
+              var chosen = stage.options[stage.selectedIndex];
+              if (first && (!chosen || chosen.disabled)) stage.value = first.value;
+              mQuery(stage).trigger('chosen:updated');
+              update();
+          }
+          mQuery(pipeline).on('change', limitStages);
+          limitStages();
           // Mautic's select fires jQuery events, which addEventListener doesn't get
           mQuery(stage).on('change', update);
       })();

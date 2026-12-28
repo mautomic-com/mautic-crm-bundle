@@ -1,0 +1,66 @@
+{# Files of a deal. Needs item (the deal), files, canEdit, maxFileSize in bytes and maxFileSizeText. #}
+{% set token = csrf_token(constant('MauticPlugin\\MautomicCrmBundle\\Controller\\DealFileController::CSRF_TOKEN_ID')) %}
+<section class="crm-section" id="deal-files">
+    <div class="crm-section__header">
+        <h4>{{ 'mautomic_crm.deal.files'|trans }}{% if files is not empty %} ({{ files|length }}){% endif %}</h4>
+    </div>
+    {% for file in files %}
+        <div class="crm-file">
+            <div class="crm-file__name">
+                <strong>{{ file.name }}</strong>
+                <div class="text-muted">{{ [file.sizeText, file.addedByUser, dateToText(file.addedAt, 'local', 'Y-m-d H:i:s', true)]|filter(part => part)|join(' · ') }}</div>
+            </div>
+            <a class="btn btn-tertiary btn-sm btn-nospin" href="{{ path('mautic_mautomic_crm_deal_file_download', {dealId: item.id, fileId: file.id}) }}" download aria-label="{{ 'mautomic_crm.deal.file.download'|trans }}: {{ file.name }}">{{ 'mautomic_crm.deal.file.download'|trans }}</a>
+            {% if canEdit %}
+                <form method="post" action="{{ path('mautic_mautomic_crm_deal_file_delete', {dealId: item.id, fileId: file.id}) }}" onsubmit="return confirm({{ 'mautomic_crm.deal.file.confirm_delete'|trans({'%name%': file.name})|json_encode|e('html_attr') }})">
+                    <input type="hidden" name="_token" value="{{ token }}">
+                    <button type="submit" class="btn btn-ghost btn-sm btn-nospin" title="{{ 'mautomic_crm.deal.file.delete'|trans }}" aria-label="{{ 'mautomic_crm.deal.file.delete'|trans }}: {{ file.name }}"><i class="ri-delete-bin-line" aria-hidden="true"></i></button>
+                </form>
+            {% endif %}
+        </div>
+    {% else %}
+        {% if not canEdit %}<p class="text-muted">{{ 'mautomic_crm.deal.files.empty'|trans }}</p>{% endif %}
+    {% endfor %}
+    {% if canEdit %}
+        <form method="post" enctype="multipart/form-data" id="deal-file-add" action="{{ path('mautic_mautomic_crm_deal_file_add', {dealId: item.id}) }}" data-max-size="{{ maxFileSize }}" data-too-large="{{ 'mautomic_crm.deal.file.too_large'|trans({'%size%': maxFileSizeText}, 'flashes')|e('html_attr') }}">
+            <input type="hidden" name="_token" value="{{ token }}">
+            <label class="crm-file-drop">
+                <input type="file" name="files[]" multiple>
+                <span>{{ 'mautomic_crm.deal.file.drop'|trans }}</span>
+            </label>
+            <p class="text-danger" role="alert" hidden></p>
+        </form>
+        <script>
+            (function() {
+                var form = document.getElementById('deal-file-add');
+                var input = form.querySelector('input[type="file"]');
+                var drop = form.querySelector('.crm-file-drop');
+                var message = form.querySelector('[role="alert"]');
+                function send() {
+                    if (!input.files.length) return;
+                    var large = Array.prototype.find.call(input.files, function(file) { return file.size > Number(form.dataset.maxSize); });
+                    message.hidden = !large;
+                    if (large) {
+                        message.textContent = form.dataset.tooLarge.replace('%name%', large.name);
+                        input.value = '';
+                        return;
+                    }
+                    drop.classList.add('crm-file-drop--sending');
+                    drop.querySelector('span').textContent = {{ 'mautomic_crm.deal.file.sending'|trans|json_encode|raw }};
+                    form.submit();
+                }
+                input.addEventListener('change', send);
+                ['dragenter', 'dragover'].forEach(function(type) {
+                    drop.addEventListener(type, function(event) { event.preventDefault(); drop.classList.add('crm-file-drop--over'); });
+                });
+                ['dragleave', 'drop'].forEach(function(type) {
+                    drop.addEventListener(type, function(event) { event.preventDefault(); drop.classList.remove('crm-file-drop--over'); });
+                });
+                drop.addEventListener('drop', function(event) {
+                    input.files = event.dataTransfer.files;
+                    send();
+                });
+            })();
+        </script>
+    {% endif %}
+</section>

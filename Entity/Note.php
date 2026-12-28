@@ -24,9 +24,12 @@ class Note extends FormEntity
 
     private ?Lead $contact = null;
 
+    private ?string $externalId = null;
+
     public function __clone()
     {
-        $this->id = null;
+        $this->id         = null;
+        $this->externalId = null;
 
         parent::__clone();
     }
@@ -37,11 +40,13 @@ class Note extends FormEntity
 
         $builder->setTable('mautomic_notes')
             ->setCustomRepositoryClass(NoteRepository::class)
+            ->addIndex(['external_id'], 'mautomic_note_external')
             ->addIndex(['note_type'], 'mautomic_note_type');
 
         $builder->addId();
 
         $builder->addField('text', 'text');
+        $builder->addNamedField('externalId', 'string', 'external_id', true);
 
         $builder->createField('type', 'string')
             ->columnName('note_type')
@@ -76,6 +81,22 @@ class Note extends FormEntity
         return $this->id;
     }
 
+    /**
+     * ID of this record in the system it was imported from.
+     */
+    public function getExternalId(): ?string
+    {
+        return $this->externalId;
+    }
+
+    public function setExternalId(?string $externalId): self
+    {
+        $this->isChanged('externalId', $externalId);
+        $this->externalId = $externalId;
+
+        return $this;
+    }
+
     public function getName(): ?string
     {
         return mb_substr($this->text ?? '', 0, 50);
@@ -99,8 +120,12 @@ class Note extends FormEntity
         return $this->type;
     }
 
-    public function setType(string $type): self
+    /**
+     * @param string|null $type null, which the API sends for a missing value, means general
+     */
+    public function setType(?string $type): self
     {
+        $type ??= 'general';
         $this->isChanged('type', $type);
         $this->type = $type;
 

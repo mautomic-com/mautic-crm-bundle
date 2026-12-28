@@ -76,7 +76,7 @@ final class DashboardSubscriber extends MainDashboardSubscriber
             'title'   => (string) $task->getTitle(),
             'period'  => $period,
             'due'     => $task->getDueDate(),
-            'canOpen' => $this->visibility->canOpen('tasks', $task->getCreatedBy()),
+            'canOpen' => $this->visibility->canOpen('tasks', $task),
         ];
     }
 }

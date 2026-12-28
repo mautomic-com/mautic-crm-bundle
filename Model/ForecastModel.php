@@ -5,289 +5,318 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Model;
 
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\QueryBuilder;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
+use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\DealStageChange;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
+use MauticPlugin\MautomicCrmBundle\Helper\RecordVisibility;
 
+/**
+ * The numbers of the sales dashboard and the forecast API.
+ *
+ * They cover only the deals the current user may see, and only one currency at a time: adding euros to dollars
+ * would give a number that means nothing. A deal without a currency counts under ''.
+ */
 class ForecastModel
 {
     public function __construct(
         private EntityManagerInterface $em,
+        private DealRepository $dealRepository,
+        private RecordVisibility $visibility,
     ) {
     }
 
     /**
-     * @return array{count: int, value: float}
+     * Currencies of the deals with the number of deals in each, the most used one first.
+     *
+     * @return array<string, int>
      */
-    public function getOpenDeals(?int $pipelineId = null): array
+    public function getCurrencies(?int $pipelineId = null): array
     {
-        $qb = $this->em->createQueryBuilder()
-            ->select('COUNT(d.id) as cnt, COALESCE(SUM(d.amount), 0) as total')
-            ->from(Deal::class, 'd')
-            ->innerJoin('d.stage', 'st')
-            ->where('st.type = :open')
-            ->andWhere('d.isPublished = :published')
-            ->setParameter('open', 'open')
-            ->setParameter('published', true);
+        $rows = $this->deals($pipelineId, null)
+            ->select("UPPER(COALESCE(d.currency, '')) AS code, COUNT(d.id) AS cnt")
+            ->groupBy('code')
+            ->orderBy('cnt', 'DESC')
+            ->addOrderBy('code', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
 
-        if (null !== $pipelineId) {
-            $qb->andWhere('d.pipeline = :pipelineId')
-                ->setParameter('pipelineId', $pipelineId);
+        $currencies = [];
+        foreach ($rows as $row) {
+            $currencies[(string) $row['code']] = (int) $row['cnt'];
         }
 
-        $row = $qb->getQuery()->getSingleResult();
+        return $currencies;
+    }
+
+    /**
+     * The requested currency if there are deals in it, otherwise the most used one.
+     *
+     * @param array<string, int> $currencies from getCurrencies()
+     */
+    public function chooseCurrency(array $currencies, ?string $requested): string
+    {
+        $requested = null === $requested ? null : strtoupper($requested);
+
+        return null !== $requested && isset($currencies[$requested]) ? $requested : (string) array_key_first($currencies);
+    }
+
+    /**
+     * @return array{count: int, value: float, weighted: float}
+     */
+    public function getOpenDeals(?int $pipelineId, string $currency): array
+    {
+        $row = $this->deals($pipelineId, $currency, Stage::TYPE_OPEN)
+            ->select('COUNT(d.id) AS cnt, COALESCE(SUM(d.amount), 0) AS total, COALESCE(SUM(d.amount * st.probability / 100), 0) AS weighted')
+            ->getQuery()
+            ->getSingleResult();
 
         return [
-            'count' => (int) $row['cnt'],
-            'value' => (float) $row['total'],
+            'count'    => (int) $row['cnt'],
+            'value'    => (float) $row['total'],
+            'weighted' => (float) $row['weighted'],
         ];
     }
 
     /**
-     * Weighted forecast = SUM(deal.amount * stage.probability / 100).
-     */
-    public function getWeightedForecast(?int $pipelineId = null): float
-    {
-        $qb = $this->em->createQueryBuilder()
-            ->select('COALESCE(SUM(d.amount * st.probability / 100), 0) as forecast')
-            ->from(Deal::class, 'd')
-            ->innerJoin('d.stage', 'st')
-            ->where('st.type = :open')
-            ->andWhere('d.isPublished = :published')
-            ->setParameter('open', 'open')
-            ->setParameter('published', true);
-
-        if (null !== $pipelineId) {
-            $qb->andWhere('d.pipeline = :pipelineId')
-                ->setParameter('pipelineId', $pipelineId);
-        }
-
-        return (float) $qb->getQuery()->getSingleScalarResult();
-    }
-
-    /**
+     * Deals won or lost this month.
+     *
      * @return array{count: int, value: float}
      */
-    public function getWonThisMonth(?int $pipelineId = null): array
+    public function getClosedThisMonth(string $type, ?int $pipelineId, string $currency): array
     {
-        return $this->getClosedByType('won', $pipelineId);
+        $row = $this->deals($pipelineId, $currency, $type)
+            ->select('COUNT(d.id) AS cnt, COALESCE(SUM(d.amount), 0) AS total')
+            ->andWhere('d.closedAt >= :monthStart')
+            ->setParameter('monthStart', new \DateTime('first day of this month midnight'))
+            ->getQuery()
+            ->getSingleResult();
+
+        return ['count' => (int) $row['cnt'], 'value' => (float) $row['total']];
     }
 
-    /**
-     * @return array{count: int, value: float}
-     */
-    public function getLostThisMonth(?int $pipelineId = null): array
+    public function getAvgDealSize(?int $pipelineId, string $currency): float
     {
-        return $this->getClosedByType('lost', $pipelineId);
-    }
-
-    public function getWinRate(?int $pipelineId = null): float
-    {
-        $won   = $this->getWonThisMonth($pipelineId);
-        $lost  = $this->getLostThisMonth($pipelineId);
-        $total = $won['count'] + $lost['count'];
-
-        if (0 === $total) {
-            return 0.0;
-        }
-
-        return round($won['count'] / $total * 100, 1);
-    }
-
-    public function getAvgDealSize(?int $pipelineId = null): float
-    {
-        $qb = $this->em->createQueryBuilder()
-            ->select('COALESCE(AVG(d.amount), 0) as avg_size')
-            ->from(Deal::class, 'd')
-            ->innerJoin('d.stage', 'st')
-            ->where('st.type = :won')
-            ->andWhere('d.isPublished = :published')
-            ->setParameter('won', 'won')
-            ->setParameter('published', true);
-
-        if (null !== $pipelineId) {
-            $qb->andWhere('d.pipeline = :pipelineId')
-                ->setParameter('pipelineId', $pipelineId);
-        }
-
-        return (float) $qb->getQuery()->getSingleScalarResult();
+        return (float) $this->deals($pipelineId, $currency, Stage::TYPE_WON)
+            ->select('COALESCE(AVG(d.amount), 0)')
+            ->getQuery()
+            ->getSingleScalarResult();
     }
 
     /**
      * Average days from creation to winning the deal.
      */
-    public function getAvgSalesCycle(?int $pipelineId = null): float
+    public function getAvgSalesCycle(?int $pipelineId, string $currency): float
     {
-        $conn = $this->em->getConnection();
-        $sql  = "SELECT AVG(DATEDIFF(d.closed_at, d.date_added)) as avg_days
-                 FROM {$this->table(Deal::class)} d
-                 INNER JOIN {$this->table(Stage::class)} st ON d.stage_id = st.id
-                 WHERE st.stage_type = :stageType
-                 AND d.is_published = :published";
-
-        $params = ['stageType' => 'won', 'published' => 1];
-
-        if (null !== $pipelineId) {
-            $sql .= ' AND d.pipeline_id = :pipelineId';
-            $params['pipelineId'] = $pipelineId;
-        }
-
-        $result = $conn->fetchOne($sql, $params);
-
-        return round((float) $result, 1);
+        return round((float) $this->deals($pipelineId, $currency, Stage::TYPE_WON)
+            ->select('AVG(DATE_DIFF(d.closedAt, d.dateAdded))')
+            ->getQuery()
+            ->getSingleScalarResult(), 1);
     }
 
     /**
-     * Pipeline funnel: conversion by stages.
+     * Deals by stage: count and value per stage, in the order of the pipelines and their stages.
      *
-     * @return array<int, array{name: string, count: int, value: float, probability: int}>
+     * @return array<int, array{id: int, name: string, pipeline: string, type: string, probability: int, count: int, value: float}>
      */
-    public function getFunnelData(?int $pipelineId = null): array
+    public function getDealsByStage(?int $pipelineId, string $currency): array
     {
-        $qb = $this->em->createQueryBuilder()
-            ->select('st.name, st.probability, st.order as stageOrder, COUNT(d.id) as cnt, COALESCE(SUM(d.amount), 0) as total')
-            ->from(Deal::class, 'd')
-            ->innerJoin('d.stage', 'st')
-            ->where('d.isPublished = :published')
-            ->setParameter('published', true)
-            ->groupBy('st.id, st.name, st.probability, st.order')
-            ->orderBy('st.order', 'ASC');
+        $rows = $this->deals($pipelineId, $currency)
+            ->select('st.id, st.name, st.type, st.probability, st.order AS stageOrder, p.name AS pipeline, COUNT(d.id) AS cnt, COALESCE(SUM(d.amount), 0) AS total')
+            ->innerJoin('st.pipeline', 'p')
+            ->groupBy('st.id, st.name, st.type, st.probability, st.order, p.id, p.name')
+            ->orderBy('p.name', 'ASC')
+            ->addOrderBy('p.id', 'ASC')
+            ->addOrderBy('st.order', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
 
-        if (null !== $pipelineId) {
-            $qb->andWhere('d.pipeline = :pipelineId')
-                ->setParameter('pipelineId', $pipelineId);
-        }
-
-        $rows   = $qb->getQuery()->getResult();
-        $result = [];
-
-        foreach ($rows as $row) {
-            $result[] = [
-                'name'        => (string) $row['name'],
-                'count'       => (int) $row['cnt'],
-                'value'       => (float) $row['total'],
-                'probability' => (int) $row['probability'],
-            ];
-        }
-
-        return $result;
+        return array_map(static fn (array $row): array => [
+            'id'          => (int) $row['id'],
+            'name'        => (string) $row['name'],
+            'pipeline'    => (string) $row['pipeline'],
+            'type'        => (string) $row['type'],
+            'probability' => (int) $row['probability'],
+            'count'       => (int) $row['cnt'],
+            'value'       => (float) $row['total'],
+        ], $rows);
     }
 
     /**
-     * Revenue over time: won revenue per month for the last 12 months.
+     * Won revenue per month for the last 12 months.
      *
      * @return array<int, array{month: string, revenue: float, count: int}>
      */
-    public function getRevenueOverTime(?int $pipelineId = null): array
+    public function getRevenueOverTime(?int $pipelineId, string $currency): array
     {
-        $conn = $this->em->getConnection();
+        $start = self::getYearStart();
+        $rows  = $this->deals($pipelineId, $currency, Stage::TYPE_WON)
+            ->select('d.closedAt, d.amount')
+            ->andWhere('d.closedAt >= :start')
+            ->setParameter('start', \DateTime::createFromImmutable($start))
+            ->getQuery()
+            ->getArrayResult();
 
-        $sql = "SELECT DATE_FORMAT(d.closed_at, '%Y-%m') as month,
-                       COALESCE(SUM(d.amount), 0) as revenue,
-                       COUNT(d.id) as cnt
-                FROM {$this->table(Deal::class)} d
-                INNER JOIN {$this->table(Stage::class)} st ON d.stage_id = st.id
-                WHERE st.stage_type = :stageType
-                AND d.is_published = :published
-                AND d.closed_at >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)";
-
-        $params = ['stageType' => 'won', 'published' => 1];
-
-        if (null !== $pipelineId) {
-            $sql .= ' AND d.pipeline_id = :pipelineId';
-            $params['pipelineId'] = $pipelineId;
-        }
-
-        $sql .= " GROUP BY DATE_FORMAT(d.closed_at, '%Y-%m')
-                   ORDER BY month ASC";
-
-        $rows   = $conn->fetchAllAssociative($sql, $params);
-        $result = [];
-
-        // Fill missing months with zeroes
-        $now   = new \DateTimeImmutable('first day of this month');
-        $start = $now->modify('-11 months');
-
-        $monthMap = [];
-        foreach ($rows as $row) {
-            $monthMap[$row['month']] = $row;
-        }
-
+        // Grouped here and not in the database, which keeps UTC: a deal won just after midnight belongs to the new month
+        $months = [];
         for ($i = 0; $i < 12; ++$i) {
-            $monthKey = $start->modify("+{$i} months")->format('Y-m');
-            $result[] = [
-                'month'   => $monthKey,
-                'revenue' => isset($monthMap[$monthKey]) ? (float) $monthMap[$monthKey]['revenue'] : 0.0,
-                'count'   => isset($monthMap[$monthKey]) ? (int) $monthMap[$monthKey]['cnt'] : 0,
-            ];
+            $month          = $start->modify("+{$i} months")->format('Y-m');
+            $months[$month] = ['month' => $month, 'revenue' => 0.0, 'count' => 0];
         }
-
-        return $result;
-    }
-
-    /**
-     * Deals by stage: count and value per stage.
-     *
-     * @return array<int, array{name: string, count: int, value: float, type: string}>
-     */
-    public function getDealsByStage(?int $pipelineId = null): array
-    {
-        $qb = $this->em->createQueryBuilder()
-            ->select('st.name, st.type, st.order as stageOrder, COUNT(d.id) as cnt, COALESCE(SUM(d.amount), 0) as total')
-            ->from(Deal::class, 'd')
-            ->innerJoin('d.stage', 'st')
-            ->where('d.isPublished = :published')
-            ->setParameter('published', true)
-            ->groupBy('st.id, st.name, st.type, st.order')
-            ->orderBy('st.order', 'ASC');
-
-        if (null !== $pipelineId) {
-            $qb->andWhere('d.pipeline = :pipelineId')
-                ->setParameter('pipelineId', $pipelineId);
-        }
-
-        $rows   = $qb->getQuery()->getResult();
-        $result = [];
-
         foreach ($rows as $row) {
-            $result[] = [
-                'name'  => (string) $row['name'],
-                'count' => (int) $row['cnt'],
-                'value' => (float) $row['total'],
-                'type'  => (string) $row['type'],
-            ];
+            $month = $row['closedAt']->format('Y-m');
+            if (isset($months[$month])) {
+                $months[$month]['revenue'] += (float) $row['amount'];
+                ++$months[$month]['count'];
+            }
         }
 
-        return $result;
+        return array_values($months);
     }
 
     /**
-     * At-risk deals: close_date in past, still open.
+     * Where the deals won in the last 12 months came from, the highest value first. The sum is the sum of getRevenueOverTime().
+     *
+     * @return array<int, array{name: string|null, count: int, value: float}> a null name means an unknown source
+     */
+    public function getWonBySource(?int $pipelineId, string $currency): array
+    {
+        $rows = $this->deals($pipelineId, $currency, Stage::TYPE_WON)
+            ->select('d.source AS name, COUNT(d.id) AS cnt, COALESCE(SUM(d.amount), 0) AS total')
+            ->andWhere('d.closedAt >= :start')
+            ->setParameter('start', \DateTime::createFromImmutable(self::getYearStart()))
+            ->groupBy('d.source')
+            ->orderBy('total', 'DESC')
+            ->addOrderBy('cnt', 'DESC')
+            ->addOrderBy('d.source', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map(static fn (array $row): array => [
+            'name'  => $row['name'],
+            'count' => (int) $row['cnt'],
+            'value' => (float) $row['total'],
+        ], $rows);
+    }
+
+    /**
+     * What everybody won in a period, see getPermissionUser() of the deal for whose deal it is.
+     *
+     * @return array<int, array<string, float>> person => currency => value
+     */
+    public function getWonByPerson(\DateTimeInterface $from, \DateTimeInterface $until): array
+    {
+        return $this->sumByPerson($this->deals(null, null, Stage::TYPE_WON)
+            ->select('SUM(d.amount) AS total')
+            ->andWhere('d.closedAt >= :from')
+            ->andWhere('d.closedAt < :until')
+            ->setParameter('from', \DateTime::createFromInterface($from))
+            ->setParameter('until', \DateTime::createFromInterface($until)));
+    }
+
+    /**
+     * Open deals planned to close before this day, weighted by the probability of their stage.
+     *
+     * @return array<int, array<string, float>> person => currency => value
+     */
+    public function getWeightedByPerson(\DateTimeInterface $until): array
+    {
+        return $this->sumByPerson($this->deals(null, null, Stage::TYPE_OPEN)
+            ->select('SUM(d.amount * st.probability / 100) AS total')
+            ->andWhere('d.closeDate < :until')
+            ->setParameter('until', $until->format('Y-m-d')));
+    }
+
+    /**
+     * @return array<int, array<string, float>>
+     */
+    private function sumByPerson(QueryBuilder $qb): array
+    {
+        $rows = $qb->addSelect('COALESCE(IDENTITY(d.owner), d.createdBy) AS person', "UPPER(COALESCE(d.currency, '')) AS code")
+            ->groupBy('person', 'code')
+            ->getQuery()
+            ->getArrayResult();
+
+        $sums = [];
+        foreach ($rows as $row) {
+            $sums[(int) $row['person']][(string) $row['code']] = (float) $row['total'];
+        }
+
+        return $sums;
+    }
+
+    /**
+     * How long deals stayed in the open stages they left in the last 12 months, in the order of the stages.
+     *
+     * @return array<int, array{id: int, name: string, pipeline: string, limit: int|null, count: int, days: float}>
+     */
+    public function getStageTimes(?int $pipelineId, string $currency): array
+    {
+        $rows = $this->deals($pipelineId, $currency)
+            ->select('fs.id, fs.name, fs.dayLimit, fs.order AS stageOrder, p.id AS pipelineId, p.name AS pipeline, COUNT(c.id) AS cnt, AVG(DATE_DIFF(c.changedAt, c.fromSince)) AS days')
+            ->innerJoin(DealStageChange::class, 'c', 'WITH', 'c.deal = d')
+            ->innerJoin('c.fromStage', 'fs')
+            ->innerJoin('fs.pipeline', 'p')
+            ->andWhere('fs.pipeline = d.pipeline')
+            ->andWhere('fs.type = :open')
+            ->andWhere('c.fromSince IS NOT NULL')
+            ->andWhere('c.changedAt >= :start')
+            ->setParameter('open', Stage::TYPE_OPEN)
+            ->setParameter('start', \DateTime::createFromImmutable(self::getYearStart()))
+            ->groupBy('fs.id, fs.name, fs.dayLimit, fs.order, p.id, p.name')
+            ->orderBy('p.name', 'ASC')
+            ->addOrderBy('p.id', 'ASC')
+            ->addOrderBy('fs.order', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
+
+        return array_map(static fn (array $row): array => [
+            'id'       => (int) $row['id'],
+            'name'     => (string) $row['name'],
+            'pipeline' => (string) $row['pipeline'],
+            'limit'    => $row['dayLimit'],
+            'count'    => (int) $row['cnt'],
+            'days'     => round((float) $row['days'], 1),
+        ], $rows);
+    }
+
+    /**
+     * Open deals over the limit of their stage, in all currencies.
+     */
+    public function countStuckDeals(?int $pipelineId): int
+    {
+        $qb = $this->deals($pipelineId, null)->select('COUNT(d.id)');
+        $this->dealRepository->addStuckCondition($qb);
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    /**
+     * The last 12 months, this one included.
+     */
+    private static function getYearStart(): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable('first day of this month midnight -11 months');
+    }
+
+    /**
+     * At-risk deals: still open after their close date.
      *
      * @return Deal[]
      */
-    public function getAtRiskDeals(?int $pipelineId = null, int $limit = 20): array
+    public function getAtRiskDeals(?int $pipelineId, string $currency, int $limit = 10): array
     {
-        $qb = $this->em->createQueryBuilder()
-            ->select('d', 'st', 'p', 'o')
-            ->from(Deal::class, 'd')
-            ->innerJoin('d.stage', 'st')
-            ->innerJoin('d.pipeline', 'p')
+        return $this->deals($pipelineId, $currency, Stage::TYPE_OPEN)
+            ->select('d', 'st', 'o')
             ->leftJoin('d.owner', 'o')
-            ->where('st.type = :open')
             ->andWhere('d.closeDate < :today')
-            ->andWhere('d.isPublished = :published')
-            ->setParameter('open', 'open')
-            ->setParameter('today', new \DateTime('today'))
-            ->setParameter('published', true)
+            ->setParameter('today', new \DateTime('today'), 'date')
             ->orderBy('d.closeDate', 'ASC')
-            ->setMaxResults($limit);
-
-        if (null !== $pipelineId) {
-            $qb->andWhere('d.pipeline = :pipelineId')
-                ->setParameter('pipelineId', $pipelineId);
-        }
-
-        return $qb->getQuery()->getResult();
+            ->addOrderBy('d.id', 'ASC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
     }
 
     /**
@@ -295,77 +324,32 @@ class ForecastModel
      *
      * @return Deal[]
      */
-    public function getTopDeals(?int $pipelineId = null, int $limit = 10): array
+    public function getTopDeals(?int $pipelineId, string $currency, int $limit = 10): array
     {
-        $qb = $this->em->createQueryBuilder()
-            ->select('d', 'st', 'p', 'o')
-            ->from(Deal::class, 'd')
-            ->innerJoin('d.stage', 'st')
-            ->innerJoin('d.pipeline', 'p')
+        return $this->deals($pipelineId, $currency, Stage::TYPE_OPEN)
+            ->select('d', 'st', 'o')
             ->leftJoin('d.owner', 'o')
-            ->where('st.type = :open')
-            ->andWhere('d.isPublished = :published')
-            ->setParameter('open', 'open')
-            ->setParameter('published', true)
             ->orderBy('d.amount', 'DESC')
-            ->setMaxResults($limit);
-
-        if (null !== $pipelineId) {
-            $qb->andWhere('d.pipeline = :pipelineId')
-                ->setParameter('pipelineId', $pipelineId);
-        }
-
-        return $qb->getQuery()->getResult();
+            ->addOrderBy('d.id', 'ASC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
     }
 
     /**
-     * Recent activity: latest stage changes, new deals, wins (via audit log).
+     * Deals changed last.
      *
-     * @return array<int, array{deal_name: string, action: string, date: string, amount: float|null}>
+     * @return Deal[]
      */
-    public function getRecentActivity(?int $pipelineId = null, int $limit = 15): array
+    public function getRecentDeals(?int $pipelineId, string $currency, int $limit = 10): array
     {
-        $conn = $this->em->getConnection();
-
-        $sql = "SELECT d.name as deal_name, d.amount,
-                       CASE
-                         WHEN st.stage_type = 'won' THEN 'won'
-                         WHEN st.stage_type = 'lost' THEN 'lost'
-                         ELSE 'updated'
-                       END as action,
-                       d.date_modified as date
-                FROM {$this->table(Deal::class)} d
-                INNER JOIN {$this->table(Stage::class)} st ON d.stage_id = st.id
-                WHERE d.is_published = :published";
-
-        $params = ['published' => 1];
-
-        if (null !== $pipelineId) {
-            $sql .= ' AND d.pipeline_id = :pipelineId';
-            $params['pipelineId'] = $pipelineId;
-        }
-
-        $sql .= ' ORDER BY d.date_modified DESC LIMIT :limit';
-
-        $stmt = $conn->prepare($sql);
-        foreach ($params as $key => $value) {
-            $stmt->bindValue($key, $value);
-        }
-        $stmt->bindValue('limit', $limit, \Doctrine\DBAL\ParameterType::INTEGER);
-
-        $rows   = $stmt->executeQuery()->fetchAllAssociative();
-        $result = [];
-
-        foreach ($rows as $row) {
-            $result[] = [
-                'deal_name' => (string) $row['deal_name'],
-                'action'    => (string) $row['action'],
-                'date'      => (string) $row['date'],
-                'amount'    => null !== $row['amount'] ? (float) $row['amount'] : null,
-            ];
-        }
-
-        return $result;
+        return $this->deals($pipelineId, $currency)
+            ->select('d', 'st', 'COALESCE(d.dateModified, d.dateAdded) AS HIDDEN changed')
+            ->orderBy('changed', 'DESC')
+            ->addOrderBy('d.id', 'DESC')
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
     }
 
     /**
@@ -373,29 +357,18 @@ class ForecastModel
      *
      * @return array<int, array{name: string|null, count: int, percent: int}> a null name means that no reason was given
      */
-    public function getLostReasons(?int $pipelineId = null): array
+    public function getLostReasons(?int $pipelineId, string $currency): array
     {
-        $qb = $this->em->createQueryBuilder()
-            ->select('lr.name, COUNT(d.id) as cnt')
-            ->from(Deal::class, 'd')
-            ->innerJoin('d.stage', 'st')
+        $rows = $this->deals($pipelineId, $currency, Stage::TYPE_LOST)
+            ->select('lr.name, COUNT(d.id) AS cnt')
             ->leftJoin('d.lostReason', 'lr')
-            ->where('st.type = :lost')
-            ->andWhere('d.isPublished = :published')
             ->andWhere('d.closedAt >= :since')
-            ->setParameter('lost', 'lost')
-            ->setParameter('published', true)
             ->setParameter('since', new \DateTime('-12 months midnight'))
             ->groupBy('lr.id, lr.name')
             ->orderBy('cnt', 'DESC')
-            ->addOrderBy('lr.name', 'ASC');
-
-        if (null !== $pipelineId) {
-            $qb->andWhere('d.pipeline = :pipelineId')
-                ->setParameter('pipelineId', $pipelineId);
-        }
-
-        $rows  = $qb->getQuery()->getResult();
+            ->addOrderBy('lr.name', 'ASC')
+            ->getQuery()
+            ->getArrayResult();
         $total = array_sum(array_column($rows, 'cnt'));
 
         return array_map(static fn (array $row): array => [
@@ -406,66 +379,26 @@ class ForecastModel
     }
 
     /**
-     * Get all KPI data at once.
-     *
-     * @return array<string, mixed>
+     * @return array<string, int|float>
      */
-    public function getKpis(?int $pipelineId = null): array
+    public function getKpis(?int $pipelineId, string $currency): array
     {
-        $openDeals = $this->getOpenDeals($pipelineId);
-        $won       = $this->getWonThisMonth($pipelineId);
-        $lost      = $this->getLostThisMonth($pipelineId);
+        $open   = $this->getOpenDeals($pipelineId, $currency);
+        $won    = $this->getClosedThisMonth(Stage::TYPE_WON, $pipelineId, $currency);
+        $lost   = $this->getClosedThisMonth(Stage::TYPE_LOST, $pipelineId, $currency);
+        $closed = $won['count'] + $lost['count'];
 
         return [
-            'open_deals_count'    => $openDeals['count'],
-            'open_deals_value'    => $openDeals['value'],
-            'weighted_forecast'   => $this->getWeightedForecast($pipelineId),
-            'won_count'           => $won['count'],
-            'won_value'           => $won['value'],
-            'lost_count'          => $lost['count'],
-            'lost_value'          => $lost['value'],
-            'win_rate'            => $this->getWinRate($pipelineId),
-            'avg_deal_size'       => $this->getAvgDealSize($pipelineId),
-            'avg_sales_cycle'     => $this->getAvgSalesCycle($pipelineId),
-        ];
-    }
-
-    /**
-     * The name of the entity's table, with the prefix of this Mautic.
-     *
-     * @param class-string $entity
-     */
-    private function table(string $entity): string
-    {
-        return $this->em->getClassMetadata($entity)->getTableName();
-    }
-
-    /**
-     * @return array{count: int, value: float}
-     */
-    private function getClosedByType(string $type, ?int $pipelineId = null): array
-    {
-        $qb = $this->em->createQueryBuilder()
-            ->select('COUNT(d.id) as cnt, COALESCE(SUM(d.amount), 0) as total')
-            ->from(Deal::class, 'd')
-            ->innerJoin('d.stage', 'st')
-            ->where('st.type = :type')
-            ->andWhere('d.isPublished = :published')
-            ->andWhere('d.closedAt >= :monthStart')
-            ->setParameter('type', $type)
-            ->setParameter('published', true)
-            ->setParameter('monthStart', new \DateTime('first day of this month midnight'));
-
-        if (null !== $pipelineId) {
-            $qb->andWhere('d.pipeline = :pipelineId')
-                ->setParameter('pipelineId', $pipelineId);
-        }
-
-        $row = $qb->getQuery()->getSingleResult();
-
-        return [
-            'count' => (int) $row['cnt'],
-            'value' => (float) $row['total'],
+            'open_deals_count'  => $open['count'],
+            'open_deals_value'  => $open['value'],
+            'weighted_forecast' => $open['weighted'],
+            'won_count'         => $won['count'],
+            'won_value'         => $won['value'],
+            'lost_count'        => $lost['count'],
+            'lost_value'        => $lost['value'],
+            'win_rate'          => 0 === $closed ? 0.0 : round($won['count'] / $closed * 100, 1),
+            'avg_deal_size'     => $this->getAvgDealSize($pipelineId, $currency),
+            'avg_sales_cycle'   => $this->getAvgSalesCycle($pipelineId, $currency),
         ];
     }
 
@@ -474,13 +407,52 @@ class ForecastModel
      *
      * @return array<string, mixed>
      */
-    public function getForecastData(?int $pipelineId = null): array
+    public function getForecastData(?int $pipelineId = null, ?string $requestedCurrency = null): array
     {
+        $currencies = $this->getCurrencies($pipelineId);
+        $currency   = $this->chooseCurrency($currencies, $requestedCurrency);
+        $byStage    = $this->getDealsByStage($pipelineId, $currency);
+
         return [
-            'kpis'              => $this->getKpis($pipelineId),
-            'funnel'            => $this->getFunnelData($pipelineId),
-            'revenue_over_time' => $this->getRevenueOverTime($pipelineId),
-            'deals_by_stage'    => $this->getDealsByStage($pipelineId),
+            'currency'          => $currency,
+            // An object also when it is empty or has only one key
+            'currencies'        => (object) $currencies,
+            'kpis'              => $this->getKpis($pipelineId, $currency),
+            'funnel'            => array_map(static fn (array $stage): array => array_intersect_key($stage, array_flip(['name', 'count', 'value', 'probability'])), $byStage),
+            'revenue_over_time' => $this->getRevenueOverTime($pipelineId, $currency),
+            'deals_by_stage'    => $byStage,
+            'won_by_source'     => $this->getWonBySource($pipelineId, $currency),
         ];
+    }
+
+    /**
+     * Published deals the current user may see.
+     *
+     * @param string|null $currency null for every currency
+     * @param string|null $type     only deals in stages of this type
+     */
+    private function deals(?int $pipelineId, ?string $currency, ?string $type = null): QueryBuilder
+    {
+        $qb = $this->em->createQueryBuilder()
+            ->from(Deal::class, 'd')
+            ->innerJoin('d.stage', 'st')
+            ->where('d.isPublished = :published')
+            ->setParameter('published', true);
+
+        if (null !== $pipelineId) {
+            $qb->andWhere('d.pipeline = :pipelineId')->setParameter('pipelineId', $pipelineId);
+        }
+
+        if (null !== $currency) {
+            $qb->andWhere("COALESCE(d.currency, '') = :currency")->setParameter('currency', $currency);
+        }
+
+        if (null !== $type) {
+            $qb->andWhere('st.type = :type')->setParameter('type', $type);
+        }
+
+        $this->dealRepository->addOwnerCondition($qb, $this->visibility->onlyOf('deals'));
+
+        return $qb;
     }
 }

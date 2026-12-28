@@ -1,0 +1,5 @@
+{# The expected close date, red when it has passed and the deal is still open. Needs deal. #}
+{% if deal.closeDate %}
+    {% set isLate = deal.closeDate|date('Y-m-d') < date()|date('Y-m-d') and (deal.stage is null or deal.stage.type == 'open') %}
+    <span{% if isLate %} class="text-danger" title="{{ 'mautomic_crm.deal.close_date.passed'|trans }}"{% endif %}>{{ deal.closeDate|date('Y-m-d') }}</span>
+{% endif %}

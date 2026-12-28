@@ -6,13 +6,12 @@ namespace MauticPlugin\MautomicCrmBundle\Controller;
 
 use Mautic\CoreBundle\Controller\CommonController;
 use Mautic\CoreBundle\Service\FlashBag;
-use Mautic\LeadBundle\DataObject\LeadManipulator;
 use Mautic\LeadBundle\Entity\Lead;
-use Mautic\LeadBundle\Model\LeadModel;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealContact;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealNewPersonType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealPersonType;
+use MauticPlugin\MautomicCrmBundle\Helper\ContactCreator;
 use MauticPlugin\MautomicCrmBundle\Helper\PersonLookup;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use Symfony\Component\Form\FormError;
@@ -30,15 +29,15 @@ class DealPersonController extends CommonController
 
     private DealModel $dealModel;
 
-    private LeadModel $contactModel;
+    private ContactCreator $contactCreator;
 
     private PersonLookup $personLookup;
 
     #[Required]
-    public function autowireDealPersonController(DealModel $dealModel, LeadModel $contactModel, PersonLookup $personLookup): void
+    public function autowireDealPersonController(DealModel $dealModel, ContactCreator $contactCreator, PersonLookup $personLookup): void
     {
         $this->dealModel    = $dealModel;
-        $this->contactModel = $contactModel;
+        $this->contactCreator = $contactCreator;
         $this->personLookup = $personLookup;
     }
 
@@ -91,7 +90,7 @@ class DealPersonController extends CommonController
         $data               = $form->getData();
         [$status, $contact] = $this->personLookup->find($deal, $data['email']);
         if (PersonLookup::NEW === $status) {
-            $contact = $this->createContact($data);
+            $contact = $this->contactCreator->create($this->user, $data['email'], $data['firstname'], $data['lastname']);
         } elseif (PersonLookup::EXISTING !== $status || null === $contact) {
             return $this->describe($status, $contact);
         }
@@ -143,29 +142,10 @@ class DealPersonController extends CommonController
         ]);
     }
 
-    /**
-     * @param array{email: string, firstname: ?string, lastname: ?string, role: string} $data
-     */
-    private function createContact(array $data): Lead
-    {
-        // Like Mautic's own form for a new contact: the user owns it and is named in its history.
-        $contact = new Lead();
-        $contact->setOwner($this->user);
-        $contact->setManipulator(new LeadManipulator('lead', 'lead', null, $this->user?->getName()));
-        $this->contactModel->setFieldValues($contact, array_filter([
-            'email'     => $data['email'],
-            'firstname' => $data['firstname'],
-            'lastname'  => $data['lastname'],
-        ]), true, false);
-        $this->contactModel->saveEntity($contact);
-
-        return $contact;
-    }
-
     private function denyUnlessCanCreateContacts(): void
     {
         if (!$this->security->isGranted('lead:leads:create')) {
-            $this->accessDenied();
+            $this->throwAccessDenied();
         }
     }
 
@@ -176,8 +156,8 @@ class DealPersonController extends CommonController
             throw $this->createNotFoundException();
         }
 
-        if (!$this->security->hasEntityAccess('mautomic_crm:deals:editown', 'mautomic_crm:deals:editother', $deal->getCreatedBy())) {
-            $this->accessDenied();
+        if (!$this->security->hasEntityAccess('mautomic_crm:deals:editown', 'mautomic_crm:deals:editother', $deal->getPermissionUser())) {
+            $this->throwAccessDenied();
         }
 
         return $deal;

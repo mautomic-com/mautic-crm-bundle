@@ -1,0 +1,146 @@
+{# The shared inbox. Needs threads, page, pages, show, search, query, counts, mailboxes and canConnect. #}
+{% extends '@MauticCore/Default/content.html.twig' %}
+
+{% block mauticContent %}mautomic_crm_inbox{% endblock %}
+
+{% block headerTitle %}{{ 'mautomic_crm.inbox'|trans }}{% endblock %}
+
+{% block content %}
+  {% set token = csrf_token(constant('MauticPlugin\\MautomicCrmBundle\\Controller\\InboxController::CSRF_TOKEN_ID')) %}
+  <div id="crm-inbox" data-sync="{{ mailboxes is empty ? '' : path('mautic_mautomic_crm_inbox_sync') }}" data-token="{{ token }}">
+  {% for mailbox in mailboxes|filter(m => m.error) %}
+      <div class="alert alert-warning">
+          <strong>{{ mailbox.email }}</strong>: {{ mailbox.error|trans({'%server%': mailbox.imapHost, '%detail%': mailbox.errorDetail}) }}
+          {% if canConnect %}<a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_mailbox_action', {'objectAction': 'edit', 'objectId': mailbox.id}) }}">{{ 'mautomic_crm.inbox.fix'|trans }}</a>{% endif %}
+      </div>
+  {% endfor %}
+  {% if mailboxes is empty and threads|length == 0 and search is empty %}
+      <div class="crm-inbox__empty">
+          <i class="ri-mail-line" aria-hidden="true"></i>
+          <h4>{{ 'mautomic_crm.inbox.start'|trans }}</h4>
+          <p>{{ 'mautomic_crm.inbox.start.help'|trans }}</p>
+          {% if canConnect %}
+              <a class="btn btn-primary" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_mailbox_action', {'objectAction': 'new'}) }}">{{ 'mautomic_crm.mailbox.connect'|trans }}</a>
+          {% else %}
+              <p>{{ 'mautomic_crm.inbox.start.ask'|trans }}</p>
+          {% endif %}
+      </div>
+  {% else %}
+      <div class="crm-inbox__bar">
+          <ul class="nav nav-tabs" id="inbox-tabs">
+              {% for tab in constant('MauticPlugin\\MautomicCrmBundle\\Entity\\MailThreadRepository::SHOW') %}
+                  <li{% if tab == show and search is empty %} class="active"{% endif %}>
+                      <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_inbox_index', loop.first ? {} : {'show': tab}) }}"{% if tab == show and search is empty %} aria-current="page"{% endif %}>{{ ('mautomic_crm.inbox.show.' ~ tab)|trans }}{% if counts[tab]|default(0) %} ({{ counts[tab] }}){% endif %}</a>
+                  </li>
+              {% endfor %}
+          </ul>
+          <form method="get" action="{{ path('mautic_mautomic_crm_inbox_index') }}" role="search">
+              <input type="search" name="search" value="{{ search }}" class="form-control" placeholder="{{ 'mautomic_crm.inbox.search.all'|trans }}" aria-label="{{ 'mautomic_crm.inbox.search'|trans }}">
+          </form>
+      </div>
+      <p id="crm-inbox-new" class="alert alert-info" role="status" hidden><a href="{{ path('mautic_mautomic_crm_inbox_index') }}">{{ 'mautomic_crm.inbox.new'|trans }}</a></p>
+      {% if threads|length == 0 %}
+          <p class="crm-inbox__none text-muted">{{ (search is not empty ? 'mautomic_crm.inbox.none.search' : 'mautomic_crm.inbox.none.' ~ show)|trans }}</p>
+      {% else %}
+          <form method="post" action="{{ path('mautic_mautomic_crm_inbox_status', query) }}" id="inbox-list">
+              <input type="hidden" name="_token" value="{{ token }}">
+              <input type="hidden" name="status" value="{{ show == 'done' ? 'open' : 'done' }}">
+              <div class="crm-inbox__actions">
+                  <label><input type="checkbox" data-check-all aria-label="{{ 'mautomic_crm.inbox.select_all'|trans }}"></label>
+                  <button type="submit" class="btn btn-secondary btn-sm btn-nospin" disabled>{{ (show == 'done' ? 'mautomic_crm.inbox.open_again' : 'mautomic_crm.inbox.finish')|trans }}</button>
+              </div>
+              {% for thread in threads %}
+                  <div class="crm-inbox__row{{ thread.isRead ? '' : ' crm-inbox__row--new' }}">
+                      <input type="checkbox" name="ids[]" value="{{ thread.id }}" aria-label="{{ thread.subject ?: thread.personName }}">
+                      <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_inbox_view', {'threadId': thread.id}) }}">
+                          <span class="crm-inbox__who">{{ thread.personName }}</span>
+                          <span class="crm-inbox__what">
+                              <span class="crm-inbox__subject">{{ thread.subject ?: 'mautomic_crm.inbox.no_subject'|trans }}</span>
+                              <span class="crm-inbox__snippet">{% if search is not empty and not thread.isOpen %}<span class="label label-default">{{ 'mautomic_crm.inbox.show.done'|trans }}</span> {% endif %}{% if thread.isAnswered %}<i class="ri-reply-line" title="{{ 'mautomic_crm.inbox.answered'|trans }}"></i> {% endif %}{{ thread.snippet }}</span>
+                          </span>
+                          <span class="crm-inbox__facts">
+                              {% if thread.deal %}<span class="crm-inbox__deal"><i class="ri-briefcase-line" aria-hidden="true"></i> {{ securityHasEntityAccess('mautomic_crm:deals:viewown', 'mautomic_crm:deals:viewother', thread.deal.permissionUser) ? thread.deal.name : 'mautomic_crm.inbox.hidden_deal'|trans }}</span>{% endif %}
+                              {% if thread.owner %}<span><i class="ri-user-line" aria-hidden="true"></i> {{ thread.owner.name }}</span>{% endif %}
+                              {% if mailboxes|length > 1 %}<span>{{ thread.mailbox.name }}</span>{% endif %}
+                          </span>
+                          <time>{{ dateToText(thread.lastMessageAt) }}</time>
+                      </a>
+                  </div>
+              {% endfor %}
+          </form>
+          {% if pages > 1 %}
+              <nav class="crm-inbox__pages">
+                  {% if page > 1 %}<a class="btn btn-tertiary btn-sm" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_inbox_index', {'page': page - 1}|merge(query)) }}">{{ 'mautomic_crm.inbox.newer'|trans }}</a>{% endif %}
+                  <span>{{ page }} / {{ pages }}</span>
+                  {% if page < pages %}<a class="btn btn-tertiary btn-sm" data-toggle="ajax" href="{{ path('mautic_mautomic_crm_inbox_index', {'page': page + 1}|merge(query)) }}">{{ 'mautomic_crm.inbox.older'|trans }}</a>{% endif %}
+              </nav>
+          {% endif %}
+      {% endif %}
+      <p class="crm-inbox__checked text-muted" id="crm-inbox-checked">
+          {% for mailbox in mailboxes %}{{ mailbox.email }}: {{ mailbox.checkedAt ? 'mautomic_crm.inbox.checked'|trans({'%date%': dateToText(mailbox.checkedAt)}) : 'mautomic_crm.inbox.checking'|trans }}{% if not loop.last %} · {% endif %}{% endfor %}
+      </p>
+  {% endif %}
+  </div>
+  <style>
+      .crm-inbox__empty { max-width: 520px; margin: 64px auto; text-align: center; }
+      .crm-inbox__empty i { color: var(--text-secondary, #525252); font-size: 40px; }
+      .crm-inbox__bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+      .crm-inbox__bar .nav { flex: 1 1 auto; }
+      .crm-inbox__bar form { flex: 0 1 280px; margin: 0; }
+      .crm-inbox__actions { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+      .crm-inbox__actions label { margin: 0; }
+      .crm-inbox__row { display: flex; align-items: center; gap: 12px; padding: 0 12px; border-top: 1px solid var(--border-subtle-01, #e0e0e0); }
+      .crm-inbox__row:hover { background: var(--layer-hover-01, #f4f4f4); }
+      .crm-inbox__row > a { display: grid; flex: 1 1 auto; grid-template-columns: 180px minmax(0, 1fr) minmax(0, 220px) 140px; gap: 12px; align-items: center; min-width: 0; padding: 12px 0; color: var(--text-primary, #161616); text-decoration: none; }
+      .crm-inbox__row input { flex: none; margin: 0; }
+      .crm-inbox__who, .crm-inbox__subject, .crm-inbox__snippet, .crm-inbox__facts span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .crm-inbox__what, .crm-inbox__facts { display: grid; min-width: 0; }
+      .crm-inbox__snippet, .crm-inbox__facts, .crm-inbox__row time { color: var(--text-secondary, #525252); font-size: 12px; }
+      .crm-inbox__row time { text-align: right; }
+      .crm-inbox__row--new .crm-inbox__who, .crm-inbox__row--new .crm-inbox__subject { font-weight: 700; }
+      .crm-inbox__row--new { box-shadow: inset 3px 0 0 var(--button-primary, #0f62fe); }
+      .crm-inbox__none { padding: 48px 16px; text-align: center; }
+      .crm-inbox__pages { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px; }
+      .crm-inbox__checked { padding: 12px; font-size: 12px; }
+      @media (max-width: 991px) {
+          .crm-inbox__row > a { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+          .crm-inbox__what { grid-column: 1 / -1; grid-row: 2; }
+          .crm-inbox__facts { grid-column: 1 / -1; grid-row: 3; }
+          .crm-inbox__row time { grid-column: 2; grid-row: 1; }
+      }
+  </style>
+  <script>
+      (function() {
+          var inbox = document.getElementById('crm-inbox');
+          var list = document.getElementById('inbox-list');
+          if (list) {
+              var all = list.querySelector('[data-check-all]');
+              var button = list.querySelector('button[type="submit"]');
+              var boxes = list.querySelectorAll('input[name="ids[]"]');
+              list.addEventListener('change', function(event) {
+                  if (event.target === all) boxes.forEach(function(box) { box.checked = all.checked; });
+                  button.disabled = !list.querySelector('input[name="ids[]"]:checked');
+              });
+          }
+          if (!inbox.dataset.sync) return;
+          function sync() {
+              // Mautic replaces the content without loading the page again
+              if (!document.body.contains(inbox)) return;
+              if (document.hidden) { setTimeout(sync, 60000); return; }
+              fetch(inbox.dataset.sync, {method: 'POST', body: new URLSearchParams({_token: inbox.dataset.token})})
+                  .then(function(response) { return response.ok ? response.json() : Promise.reject(); })
+                  .then(function(result) {
+                      if (!document.body.contains(inbox)) return;
+                      if (result.new > 0) {
+                          var isBusy = document.querySelector('#inbox-list input:checked') || document.activeElement && document.activeElement.name === 'search' || {{ (page > 1 or search is not empty)|json_encode }};
+                          if (!isBusy) { window.location.reload(); return; }
+                          document.getElementById('crm-inbox-new').hidden = false;
+                      }
+                      setTimeout(sync, result.more ? 1000 : 60000);
+                  })
+                  .catch(function() { setTimeout(sync, 60000); });
+          }
+          setTimeout(sync, 500);
+      })();
+  </script>
+{% endblock %}

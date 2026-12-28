@@ -16,6 +16,8 @@ Task *──0..1 Deal, Contact; *──0..1 Owner
 Deal 1──* DealStageChange                (one move to another stage: from, to, when and by whom)
 Deal 1──* CampaignDeal                   (the contact this deal brought into a campaign)
 DealView                                 (filters of the deal list saved under a name, private or shared)
+Mailbox 1──* MailThread 1──* MailMessage (a shared mailbox, its conversations and their messages as text)
+MailThread *──0..1 Owner (User), Contact, Deal
 TaskQueue 1──* TaskQueueItem *──1 Task   (a saved, ordered list of tasks to work through)
 Note *──0..1 Deal, Contact               (type: general, call, meeting, email)
 ```
@@ -43,6 +45,22 @@ the deals of a contact, look at the people (`DealContactRepository::isOnDeal()`)
 same array. So a view has no state of its own: its tab is a link with its filters, and the tab is active when the list has
 exactly these filters. An owner `me` stands for whoever looks at the list. Views never widen what a user may see.
 
+`Deal::$stageSince` is when the deal came to its stage. `DealModel::saveEntity()` sets it and copies the old value to
+`DealStageChange::$fromSince`, so the time in a stage needs no look at other changes. `Deal::isStuck()` and
+`DealRepository::addStuckCondition()` must give the same answer.
+
+`AccessKey` lets an assistant read the CRM as its user, see [assistant.md](assistant.md).
+
+`Mail/MailboxSync` reads the inbox and the folder with sent messages of a `Mailbox`, always read-only, and remembers the last
+message of each folder. The page of the inbox and the cron job both run it, so it takes a lock in the database. A message is
+known by its Message-ID, also when it was sent from the CRM or the server numbers its messages anew. It belongs to the
+conversation of the message it answers; `MailMessage::$rootHash`, the first message of a conversation, joins them when the
+answer is read first. Only text is kept: `HtmlToText` drops the HTML, and attachments are read from the mailbox on demand.
+`ImapClient` is our own, because PHP's imap extension is often missing and can't sign in with a token, which Microsoft needs.
+
+`Goal` is the goal of a person from one month on, until their next `Goal`. `SalesGoals` works out the goal of any period from
+them and compares it with `ForecastModel::getWonByPerson()`.
+
 All tables start with `mautomic_` (Mautic adds the instance's table prefix on top).
 
 ## Layers
@@ -65,10 +83,14 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Campaign builder | "Create deal" action, with `{contactfield=…}` tokens in the deal name | `EventListener/CampaignSubscriber.php` |
 | Campaign builder | "Create task" and "Move deal" actions | `EventListener/CampaignDealActionSubscriber.php` |
 | Campaign builder | "Deal stage changed" decision, for the primary contact or everyone on the deal | `EventListener/CampaignStageDecisionSubscriber.php` |
+| Deal list | Import of a CSV file: `ImportRunner` reads it in parts, a `RecordImporter` for each kind of record checks and saves a row, `Records` finds what the rows refer to | `Import/`, `Controller/ImportController.php`, `Command/ImportCommand.php` |
+| CRM settings | "Move from HubSpot": the same imports in the right order, marked with `ImportOptions::$isHubSpot` | `Controller/HubSpotController.php` |
 | Pipeline settings | "Add to campaign" on a stage | `EventListener/StageCampaignSubscriber.php` |
-| Contact page | **CRM** tab: deals, open tasks, latest notes; the buttons open the forms with `?contactId=` | `EventListener/ContactTabSubscriber.php`, `Controller/PrefillTrait.php` |
+| Contact page | **CRM** tab: deals, emails, open tasks, latest notes; the buttons open the forms with `?contactId=` | `EventListener/ContactTabSubscriber.php`, `Controller/PrefillTrait.php` |
 | Company page (Mautic 7.3+) | **Deals** tab: totals per currency, open deals, won and lost deals; the button opens the form with `?companyId=` | `EventListener/CompanyTabSubscriber.php`, `Controller/PrefillTrait.php` |
 | Segment builder | Contact filters: deal pipeline, deal stage, deal amount; they match everyone on the deal | `EventListener/SegmentSubscriber.php`, `Segment/DealFilterQueryBuilder.php` |
+| Search at the top of Mautic | Deals and tasks | `EventListener/SearchSubscriber.php`, `Resources/views/Search/` |
+| Mautic's selects that search while typing | Contacts, companies and deals in forms: use `RecordType`, never an `EntityType` with a limit, which refuses the records after it | `Form/Type/RecordType.php`, `Form/RecordChoices.php`, `Controller/AjaxController.php` |
 | Audit log | Deal create/update entries | `EventListener/DealSubscriber.php` |
 | Task list | "Add to queue" batch button | `EventListener/TaskButtonSubscriber.php` |
 | Main dashboard | "My tasks" widget | `EventListener/DashboardSubscriber.php` |
@@ -110,8 +132,14 @@ so they follow whatever admin theme is active. The plugin ships no CSS for other
   `name` in `Config/config.php` (`mautomic_deals`, not `deals`).
 - One permission class, `MautomicCrmPermissions` (`mautomic_crm`). Pipelines use standard permissions
   (view, create, edit, delete, publish); deals, tasks and notes use extended ones (adds viewown, editown,
-  deleteown).
+  deleteown). Setting goals, the export of deals, the shared inbox and the CRM settings have their own permissions.
+- Pages that aren't about one entity: inbox (`Controller/InboxController.php`), import, export, files, goals, settings, and the tick that completes a task
+  (`Controller/TaskCompletionController.php`). The assistant answers at a public address with its own keys, see
+  `docs/assistant.md`.
+- `getPermissionUser()` of deals, tasks and task queues says whose record it is: its owner, or its creator when it has no
+  owner. Mautic uses it for pages and the API. Queries do the same through `Helper/OwnRecordsTrait.php`, and other
+  code asks `Helper/RecordVisibility.php`. Never compare `createdBy` yourself.
 
 ## Menu
 
-A top-level "CRM" item with Dashboard, Deals, Pipelines, Tasks and Task Queues, and CRM settings in the admin menu.
+A top-level "CRM" item with Dashboard, Inbox, Deals, Pipelines, Tasks and Task Queues, and CRM settings in the admin menu.

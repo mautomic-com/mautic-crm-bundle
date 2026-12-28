@@ -1,0 +1,8 @@
+{# Which tasks the list shows. Needs show, the open tab. A tab clears the search, which Mautic remembers. #}
+<ul class="nav nav-tabs mb-md" id="task-tabs">
+    {% for tab in constant('MauticPlugin\\MautomicCrmBundle\\Entity\\TaskRepository::SHOW') %}
+        <li{% if tab == show %} class="active"{% endif %}>
+            <a href="{{ path('mautic_mautomic_crm_task_index', {'show': tab, 'search': ''}) }}" data-toggle="ajax"{% if tab == show %} aria-current="page"{% endif %}>{{ ('mautomic_crm.task.show.' ~ tab)|trans }}</a>
+        </li>
+    {% endfor %}
+</ul>

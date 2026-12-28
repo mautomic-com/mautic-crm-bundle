@@ -9,12 +9,18 @@ use Mautic\CoreBundle\Service\FlashBag;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldValueRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\DealFileRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\MailThread;
+use MauticPlugin\MautomicCrmBundle\Entity\MailThreadRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
+use MauticPlugin\MautomicCrmBundle\Form\CustomFieldValues;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealLostType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealNewPersonType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealPersonType;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealViewType;
+use MauticPlugin\MautomicCrmBundle\Helper\CrmSettings;
+use MauticPlugin\MautomicCrmBundle\Helper\DealFileStorage;
 use MauticPlugin\MautomicCrmBundle\Helper\DealFilters;
 use MauticPlugin\MautomicCrmBundle\Helper\DealTimeline;
 use MauticPlugin\MautomicCrmBundle\Helper\DealViewTabs;
@@ -23,6 +29,8 @@ use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use MauticPlugin\MautomicCrmBundle\Model\TaskModel;
 use Symfony\Component\Form\Form;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormInterface;
+use Symfony\Component\Form\FormView;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -31,7 +39,12 @@ use Symfony\Contracts\Service\Attribute\Required;
 
 class DealController extends AbstractStandardFormController
 {
-    use PrefillTrait;
+    use PrefillTrait {
+        getFormEntity as private getPrefilledEntity;
+        getFormView as private getPrefilledView;
+    }
+
+    private const CLONE_PREFIX = 'mautic_';
 
     private DealModel $dealModel;
 
@@ -49,6 +62,12 @@ class DealController extends AbstractStandardFormController
 
     private RecordVisibility $recordVisibility;
 
+    private DealFileRepository $dealFileRepository;
+
+    private CrmSettings $crmSettings;
+
+    private MailThreadRepository $mailThreads;
+
     #[Required]
     public function autowireDealController(
         DealModel $dealModel,
@@ -59,6 +78,9 @@ class DealController extends AbstractStandardFormController
         PipelineRepository $pipelineRepository,
         DealViewTabs $dealViewTabs,
         RecordVisibility $recordVisibility,
+        DealFileRepository $dealFileRepository,
+        CrmSettings $crmSettings,
+        MailThreadRepository $mailThreads,
     ): void {
         $this->dealModel = $dealModel;
         $this->taskModel = $taskModel;
@@ -68,6 +90,9 @@ class DealController extends AbstractStandardFormController
         $this->pipelineRepository = $pipelineRepository;
         $this->dealViewTabs = $dealViewTabs;
         $this->recordVisibility = $recordVisibility;
+        $this->dealFileRepository = $dealFileRepository;
+        $this->crmSettings = $crmSettings;
+        $this->mailThreads = $mailThreads;
     }
 
     /**
@@ -105,7 +130,7 @@ class DealController extends AbstractStandardFormController
         $query     = $filters->toQuery();
         $viewId    = $this->getCurrentRequest()->query->getInt('view');
         $fields    = $this->dealFieldRepository->getPublishedFields();
-        $createdBy = $this->recordVisibility->onlyCreatedBy('deals');
+        $userId = $this->recordVisibility->onlyOf('deals');
         $deals     = $this->dealModel->getRepository();
 
         $args['passthroughVars']['route'] = $this->generateUrl(
@@ -119,8 +144,9 @@ class DealController extends AbstractStandardFormController
                 'params'    => [],
                 'query'     => $query,
                 'unknown'   => 'mautomic_crm.deal.filter.unknown',
-                'owners'    => [DealFilters::ME => $this->translator->trans('mautomic_crm.deal.filter.me')] + $deals->getOwnerChoices(null, $createdBy),
-                'companies' => $deals->getCompanyChoices(null, $createdBy),
+                'owners'    => [DealFilters::ME => $this->translator->trans('mautomic_crm.deal.filter.me')] + $deals->getOwnerChoices(null, $userId),
+                'companies' => $deals->getCompanyChoices(null, $userId),
+                'sources'   => $deals->getSourceChoices($userId),
                 'periods'   => DealFilters::CLOSE_PERIODS,
                 'pipelines' => $this->pipelineRepository->findBy(['isPublished' => true], ['name' => 'ASC']),
                 'statuses'  => DealFilters::STATUSES,
@@ -149,16 +175,26 @@ class DealController extends AbstractStandardFormController
             return $this->addFilterArguments($args);
         }
 
+        if (\in_array($action, ['new', 'edit'], true)) {
+            $args['viewParameters']['sources'] = $this->dealModel->getRepository()->getSourceChoices($this->recordVisibility->onlyOf('deals'));
+        }
+
         if ('view' === $action) {
             $entity = $args['viewParameters']['item'] ?? null;
             if (null !== $entity && method_exists($entity, 'getId')) {
                 /** @var \MauticPlugin\MautomicCrmBundle\Entity\TaskRepository $taskRepo */
                 $taskRepo                        = $this->taskModel->getRepository();
-                $tasks                           = $taskRepo->findByDeal((int) $entity->getId());
+                $tasks                           = array_filter($taskRepo->findByDeal((int) $entity->getId()), fn (Task $task): bool => $this->recordVisibility->canOpen('tasks', $task));
+
+                $files = $this->dealFileRepository->findByDeal((int) $entity->getId());
 
                 /** @var Deal $entity */
                 $args['viewParameters']['tasks']    = array_filter($tasks, static fn (Task $task): bool => !$task->isCompleted());
-                $args['viewParameters']['timeline'] = $this->dealTimeline->getEntries($entity, $tasks);
+                $args['viewParameters']['timeline'] = $this->dealTimeline->getEntries($entity, $tasks, $files);
+
+                $args['viewParameters']['files']           = $files;
+                $args['viewParameters']['maxFileSize']     = $this->crmSettings->getMaxFileSize();
+                $args['viewParameters']['maxFileSizeText'] = DealFileStorage::formatSize($this->crmSettings->getMaxFileSize());
 
                 $pipeline = $entity->getPipeline();
                 if (null !== $pipeline) {
@@ -167,7 +203,7 @@ class DealController extends AbstractStandardFormController
                     $args['viewParameters']['pipelineStages'] = [];
                 }
 
-                $canEdit = $this->security->hasEntityAccess('mautomic_crm:deals:editown', 'mautomic_crm:deals:editother', $entity->getCreatedBy());
+                $canEdit = $this->recordVisibility->canChange('deals', $entity);
                 if ($canEdit) {
                     $args['viewParameters']['lostForm'] = $this->createForm(DealLostType::class)->createView();
 
@@ -192,12 +228,80 @@ class DealController extends AbstractStandardFormController
     }
 
     /**
+     * The form of a clone is saved under the ID "mautic_<original>", so that what isn't in the form comes from the original.
+     *
+     * @param mixed $action
+     * @param mixed $objectId
+     * @param mixed $isClone
+     *
+     * @return mixed
+     */
+    protected function getFormEntity($action, &$objectId = null, &$isClone = false)
+    {
+        $isOpened = \is_object($objectId);
+        $entity   = $this->getPrefilledEntity($action, $objectId, $isClone);
+
+        $pipelineId = 'new' === $action ? $this->getCurrentRequest()->query->getInt('pipelineId') : 0;
+        if ($pipelineId > 0 && $entity instanceof Deal) {
+            // From the board of this pipeline
+            $this->dealModel->startIn($entity, $this->pipelineRepository->findOneBy(['id' => $pipelineId, 'isPublished' => true]));
+        }
+
+        if ('new' === $action && $entity instanceof Deal && !$isOpened) {
+            $entity->setName(mb_substr((string) $this->getMailThread()?->getSubject(), 0, 191) ?: $entity->getName());
+        }
+
+        if ('edit' !== $action || !$isClone) {
+            return $entity;
+        }
+
+        if ($isOpened) {
+            $objectId = self::CLONE_PREFIX.$this->getOriginalId();
+
+            return $entity;
+        }
+
+        $original = $this->dealModel->getEntity($this->getOriginalId());
+
+        return $original instanceof Deal && $this->recordVisibility->canOpen('deals', $original) ? clone $original : $entity;
+    }
+
+    /**
+     * The conversation in the inbox that a new deal starts from: ?threadId=123.
+     */
+    private function getMailThread(): ?MailThread
+    {
+        $threadId = $this->getCurrentRequest()->query->getInt('threadId');
+
+        return $threadId > 0 && $this->security->isGranted('mautomic_crm:inbox:enable') ? $this->mailThreads->find($threadId) : null;
+    }
+
+    /**
+     * @param mixed $action
+     */
+    protected function getFormView(FormInterface $form, $action): FormView
+    {
+        $view   = $this->getPrefilledView($form, $action);
+        $thread = 'new' === $action ? $this->getMailThread() : null;
+
+        if (null !== $thread) {
+            $view->vars['action'] .= (str_contains((string) $view->vars['action'], '?') ? '&' : '?').'threadId='.$thread->getId();
+        }
+
+        return $view;
+    }
+
+    private function getOriginalId(): int
+    {
+        return (int) str_replace(self::CLONE_PREFIX, '', (string) $this->getCurrentRequest()->attributes->get('objectId', '0'));
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function getEntityFormOptions(): array
     {
-        $request = $this->getCurrentRequest();
-        $dealId  = (int) $request->attributes->get('objectId', 0);
+        $dealId = $this->getOriginalId();
 
         $customFieldValues = [];
         if ($dealId > 0) {
@@ -218,19 +322,12 @@ class DealController extends AbstractStandardFormController
             return;
         }
 
-        $request  = $this->getCurrentRequest();
-        $formData = $request->request->all('deal') ?: [];
+        $this->dealFieldValueRepository->saveValues($entity, CustomFieldValues::fromForm($form));
 
-        $customFieldValues = [];
-        foreach ($formData as $key => $value) {
-            if (str_starts_with($key, 'cf_')) {
-                $alias                     = substr($key, 3);
-                $customFieldValues[$alias] = \is_string($value) ? $value : (string) $value;
-            }
-        }
-
-        if (!empty($customFieldValues)) {
-            $this->dealFieldValueRepository->saveValues($entity, $customFieldValues);
+        $thread = 'new' === $action ? $this->getMailThread() : null;
+        if (null !== $thread) {
+            $thread->setDeal($entity);
+            $this->mailThreads->saveEntity($thread);
         }
     }
 
@@ -293,11 +390,7 @@ class DealController extends AbstractStandardFormController
             return $this->redirect($this->generateUrl('mautic_mautomic_crm_deal_index'));
         }
 
-        if (!$this->security->hasEntityAccess(
-            'mautomic_crm:deals:editown',
-            'mautomic_crm:deals:editother',
-            $deal->getCreatedBy()
-        )) {
+        if (!$this->recordVisibility->canChange('deals', $deal)) {
             if ($isAjax) {
                 return new JsonResponse(['success' => false, 'message' => 'Permission denied.'], Response::HTTP_FORBIDDEN);
             }
@@ -398,7 +491,7 @@ class DealController extends AbstractStandardFormController
         return parent::newStandard($request);
     }
 
-    public function editAction(Request $request, int|string $objectId, bool $ignorePost = false): JsonResponse|Response
+    public function editAction(Request $request, int|string|Deal $objectId, bool $ignorePost = false): JsonResponse|Response
     {
         return parent::editStandard($request, $objectId, $ignorePost);
     }

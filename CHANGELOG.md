@@ -3,9 +3,64 @@
 All notable changes to this plugin are documented here.
 Versions follow the git tags, which Packagist reads as releases.
 
-## [Unreleased] (planned as 1.0.10-beta)
+## [Unreleased] (planned as 1.0.12-beta)
 
 ### Added
+- **Inbox**: connect a mailbox of the team, such as sales@yourcompany.com, and all its messages come to **CRM > Inbox**. The
+  team assigns conversations, answers them from the CRM with attachments, and marks them as done; an answer of the customer
+  opens a conversation again. A message becomes a contact and a deal with two clicks, and the deal and the contact show their
+  emails. It works with any provider that has IMAP and SMTP with a password, and with Gmail and Google Workspace through an
+  app password. Microsoft 365 and Outlook.com don't accept passwords and can't be connected yet. Nothing is changed in the
+  mailbox, except that answers are saved with the sent messages. Users need the new permission **Shared inbox**;
+  administrators have it. New messages come while the page is open, and otherwise with the command `mautomic:mailboxes:sync`.
+  See [docs/inbox.md](docs/inbox.md).
+
+## 1.0.11-beta (not released yet)
+
+### Added
+- Deals and tasks in Mautic's search at the top of every page, also by the name of the company or the contact. The search
+  of the deal and task lists finds them the same way.
+- Tasks are completed and opened again with one click, on the task list, on the deal page and on the contact page. The
+  task list has the tabs **Open**, **Mine**, **Overdue** and **Completed**, and shows the deal, the contact and who it is
+  assigned to.
+- **New deal** on the pipeline board, which starts in that pipeline. Cards show the company and the expected close date, and
+  a date that has passed is red.
+- **Ask Claude**: connect Claude, or another assistant that speaks MCP, and ask it about deals, tasks, notes and the forecast.
+  It can only read, and only what the person who made the key may see. It is off by default; an administrator turns it on in
+  the CRM settings, and turning it off stops all keys at once. Keys are personal, work for 30, 90 or 365 days and can be
+  deleted. See [docs/assistant.md](docs/assistant.md) (#75).
+- **Stuck deals**: cards on the board show how many days a deal has been in its stage. A stage can have a limit in days,
+  and a deal that reaches it gets a warning on the board, on the list and on its page. The new filter **Stuck** of the
+  board and the list finds these deals. The dashboard has the average time in each stage and the number of stuck deals.
+  Won and lost deals are never stuck, and moving a deal starts the days again (#74).
+- **Goals**: how much each person should win every month, quarter or year. The CRM dashboard shows what they and the whole
+  team have won, how much is missing, and what the open deals planned for the period should still bring. It has this and the
+  last month, quarter and year. A salesperson sees only their own goal. Deals in another currency than the goal are
+  mentioned, but not added. Changing goals needs the new permission **Setting sales goals**; administrators have it (#73).
+- **Move from HubSpot** in CRM settings: deals, people, tasks and notes, one step after another. HubSpot users are matched
+  to users of Mautic, notes keep their author and date, completed tasks their completion date. Every step has a report with
+  what was skipped and why, for example notes of deals that weren't imported. Doing a step again creates nothing twice. The
+  guide is in `docs/hubspot.md` (#72).
+- **Import** on the deal list: a CSV file from HubSpot, Excel or another CRM. The columns of HubSpot are recognised, others
+  can be chosen. Before anything is saved, a preview shows how many deals are new, how many will be updated and which rows
+  have errors; stages and people that aren't in Mautic can be matched there. People are found by email address and companies
+  by name, or created. The ID from the other system is remembered, so importing a newer file updates the deals instead of
+  creating them again. A large file is imported in parts with a progress bar, also in the background with the command
+  `mautomic:import`, and the skipped rows can be downloaded with the reason (#71).
+- **Export** on the deal list: a CSV file with exactly the deals that are on the list, with the chosen columns: also custom
+  fields, people, source and lost reason. It opens correctly in Excel, also where the decimal separator is a comma, and no
+  value is run as a formula. Users need the new permission **Export of deals**; administrators have it (#70).
+- **Source** of a deal, filled in when the deal is created: the campaign that created it, otherwise the latest UTM source
+  and medium of the primary contact. It can be changed in the deal form and nothing overwrites it. The dashboard shows
+  **Won Deals by Source**, the deal list has a filter, and the API the field `source`. Existing deals start as
+  "Unknown" (#69).
+- **Files** on the deal page: drop them there or choose them from disk. Each has its name, size, author and date, and is
+  on the timeline. Only people who may view the deal can download them, and they are deleted together with the deal. They are
+  stored in `var/mautomic_crm/files` of your Mautic, or in the folder set as `mautomic_crm_files_dir` in
+  `config/local.php`: add it to your backups (#68).
+- **General** page in CRM settings with the allowed file types and the largest size.
+- Permission **CRM settings**. It is needed for all CRM settings, also for deal fields and lost reasons, which everyone who
+  could create deals was able to change and delete. Administrators have it; give it to other roles that manage the CRM.
 - **Snooze** in focus mode: in 1 hour, tomorrow at 9:00, next Monday at 9:00 or a chosen date. The due date moves and the
   task leaves the queue until then (#67).
 - Task reminders **when due**, **1 hour before** or **1 day before**. They move with the due date. A date chosen by hand
@@ -56,12 +111,50 @@ Versions follow the git tags, which Packagist reads as releases.
   button that starts a new deal for that company. It needs Mautic 7.3 (#59).
 
 ### Changed
+- A contact, a company or a deal in a form is found by typing a part of its name or email address. Only records that the
+  person may view are offered.
+- The deal form shows only the stages of the chosen pipeline. A new deal has no expected close date until somebody enters
+  it (it was today), starts in the default pipeline and has the currency that most deals have.
+- The deal list shows company, stage with pipeline, close date, owner and contact.
+- The order in the CRM menu: Dashboard, Deals, Pipelines, Tasks, Task Queues.
+- Only one pipeline is the default one: choosing another turns the previous one off.
+- The API answers with an error, and saves nothing, when the owner doesn't exist or a custom field has a wrong value. When
+  only `stage` is sent, the pipeline follows it.
+- "Own" deals, tasks and task queues are those you are the owner of, as with contacts in Mautic. A record without an
+  owner belongs to whoever created it. Until now only the creator counted, so a salesperson couldn't see a deal that
+  someone else had assigned to them. Notes still belong to their author.
+- The pipeline board, the CRM dashboard and the forecast API cover only the deals the user may view. They showed the names
+  and amounts of everyone's deals. On the board, only cards of deals the user may edit can be moved.
+- The CRM dashboard no longer adds up different currencies: it shows the most used one, says which deals are left out and
+  lets you choose another. In the API, `forecast` has the new parameter `currency` and the keys `currency` and
+  `currencies`.
+- New look of the CRM dashboard. Its charts no longer load a script from another server.
+- A shared task queue can be used by everyone who may view tasks, others only by their owner or with "view other".
 - Clearer deal page: amount, close date, owner, contact and company are always visible at the top, the stages are
   one progress bar with won and lost next to it, and people, description, custom fields and activity are in the
   right column. The "Details" toggle is gone, empty custom fields are not listed, and red is kept for overdue
   tasks (#79).
 
 ### Fixed
+- Contacts and companies after the first 200 could not be chosen for a deal, a task or a note, also through the API.
+- A deal with a custom field of the type date could not be edited any more, nor one with a number typed with a comma.
+- **Apply** in the deal form emptied the custom fields, and the next save lost their values.
+- Editing a deal in an unpublished pipeline moved it to another pipeline. A stage of another pipeline left the deal on
+  neither board.
+- An alias of a custom field with spaces or accents broke every deal form. A pipeline or a stage that has deals can't be
+  deleted any more, as the deals lost their place.
+- The deal page shows only notes and tasks that the person may view, and only such tasks can be added to a queue.
+- Focus mode follows the order chosen for the queue, and leaves out tasks completed elsewhere. A task is in a queue once.
+- The reminder of a task that nobody has waits until somebody is assigned. It was lost.
+- At-risk deals no longer include deals that close today for people west of Greenwich.
+- The form of a pipeline accepted stages without a name, which ended in an error page, and probabilities over 100%.
+- Pages of deals, tasks, pipelines and task queues failed with an error for everyone who isn't an administrator.
+- **Clone** on a deal opened the list. It now opens a form with a copy of the deal, with its people and custom fields.
+- Merging two contacts or two companies in Mautic moves the deals, tasks and notes to the one that stays. They lost their
+  contact or company.
+- Editing and deleting notes, and tasks opened from a deal, ignored permissions. A note can't be deleted by a link any more.
+- The names of the CRM permissions on the role page showed translation keys.
+- Changing a task through the API without sending its status or priority failed with an error.
 - `mautomic:tasks:send-reminders` sends each reminder once. It sent the same notification again on every run.
 - A reminder moved to a new date after it was sent comes again, and so does the reminder of a copied task.
 - The due date in a reminder is in the time zone of the person who gets it.

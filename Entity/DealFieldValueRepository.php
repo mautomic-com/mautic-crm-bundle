@@ -38,6 +38,30 @@ class DealFieldValueRepository extends CommonRepository
         return $values;
     }
 
+    /**
+     * @param int[] $dealIds
+     *
+     * @return array<int, array<array-key, string|null>> deal ID => alias => value
+     */
+    public function getValuesForDeals(array $dealIds): array
+    {
+        $rows = $this->_em->createQueryBuilder()
+            ->select('IDENTITY(dfv.deal) AS deal', 'dfv.value', 'f.alias')
+            ->from(DealFieldValue::class, 'dfv')
+            ->join('dfv.field', 'f')
+            ->where('dfv.deal IN (:deals)')
+            ->setParameter('deals', $dealIds)
+            ->getQuery()
+            ->getArrayResult();
+
+        $values = [];
+        foreach ($rows as $row) {
+            $values[(int) $row['deal']][$row['alias']] = $row['value'];
+        }
+
+        return $values;
+    }
+
     public function getValueForDealAndField(int $dealId, int $fieldId): ?DealFieldValue
     {
         return $this->findOneBy(['deal' => $dealId, 'field' => $fieldId]);

@@ -25,7 +25,7 @@
                   {% for task in tasks %}
                       <tr>
                           <td>
-                              {% if securityHasEntityAccess('mautomic_crm:tasks:viewown', 'mautomic_crm:tasks:viewother', task.createdBy) %}
+                              {% if securityHasEntityAccess('mautomic_crm:tasks:viewown', 'mautomic_crm:tasks:viewother', task.permissionUser) %}
                                   <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_action', {'objectAction': 'view', 'objectId': task.id}) }}">{{ task.title }}</a>
                               {% else %}
                                   {{ task.title }}

@@ -13,10 +13,7 @@ use Mautic\LeadBundle\Entity\Lead;
 use Mautic\UserBundle\Entity\User;
 use Mautic\UserBundle\Form\Type\UserListType;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
-use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
-use MauticPlugin\MautomicCrmBundle\Form\RecordChoices;
-use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\DateTimeType;
@@ -58,29 +55,20 @@ class TaskType extends AbstractType
             'required'   => false,
         ]);
 
-        $builder->add('deal', EntityType::class, [
-            'class'         => Deal::class,
-            'choice_label'  => 'name',
-            'label'         => 'mautomic_crm.task.deal',
-            'label_attr'    => ['class' => 'control-label'],
-            'attr'          => ['class' => 'form-control'],
-            'required'      => false,
-            'placeholder'   => 'mautomic_crm.task.deal.choose',
-            'query_builder' => fn (DealRepository $repo) => $repo->createQueryBuilder('d')
-                ->where('d.isPublished = :published')
-                ->setParameter('published', true)
-                ->orderBy('d.name', 'ASC'),
+        $builder->add('deal', RecordType::class, [
+            'class'    => Deal::class,
+            'label'    => 'mautomic_crm.task.deal',
+            'required' => false,
+            'placeholder' => 'mautomic_crm.task.deal.choose',
+            'selected' => ($options['data'] ?? null) instanceof Task ? $options['data']->getDeal() : null,
         ]);
 
-        $builder->add('contact', EntityType::class, [
-            'class'         => Lead::class,
-            'choice_label'  => fn (Lead $lead) => $lead->getName() ?: $lead->getEmail() ?: 'Contact #'.$lead->getId(),
-            'label'         => 'mautomic_crm.task.contact',
-            'label_attr'    => ['class' => 'control-label'],
-            'attr'          => ['class' => 'form-control'],
-            'required'      => false,
-            'placeholder'   => 'mautomic_crm.task.contact.choose',
-            'query_builder' => RecordChoices::contacts(($options['data'] ?? null) instanceof Task ? $options['data']->getContact() : null),
+        $builder->add('contact', RecordType::class, [
+            'class'    => Lead::class,
+            'label'    => 'mautomic_crm.task.contact',
+            'required' => false,
+            'placeholder' => 'mautomic_crm.task.contact.choose',
+            'selected' => ($options['data'] ?? null) instanceof Task ? $options['data']->getContact() : null,
         ]);
 
         $builder->add('dueDate', DateTimeType::class, [

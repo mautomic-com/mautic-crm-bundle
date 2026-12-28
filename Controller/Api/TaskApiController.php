@@ -20,6 +20,7 @@ use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\RouterInterface;
 
 /**
@@ -98,14 +99,19 @@ class TaskApiController extends CommonApiController
      * @param array<string, mixed> $parameters
      * @param string               $action
      */
-    protected function preSaveEntity(&$entity, $form, $parameters, $action = 'edit'): void
+    protected function preSaveEntity(&$entity, $form, $parameters, $action = 'edit'): mixed
     {
         if (!empty($this->entityRequestParameters['owner'])) {
             $ownerId = (int) $this->entityRequestParameters['owner'];
             $em      = $this->doctrine->getManager();
             \assert($em instanceof \Doctrine\ORM\EntityManagerInterface);
-            $owner = $em->getReference(User::class, $ownerId);
+            $owner = $em->find(User::class, $ownerId);
+            if (null === $owner) {
+                return $this->returnError($this->translator->trans('mautomic_crm.owner.unknown', ['%id%' => $ownerId], 'validators'), Response::HTTP_BAD_REQUEST);
+            }
             $entity->setOwner($owner);
         }
+
+        return null;
     }
 }

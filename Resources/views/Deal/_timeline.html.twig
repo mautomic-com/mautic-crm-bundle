@@ -13,7 +13,7 @@
         </a>
     </div>
     <div class="crm-timeline__types" role="group" aria-label="{{ 'mautomic_crm.deal.timeline.show'|trans }}">
-        {% for type in ['', 'note', 'stage', 'task'] %}
+        {% for type in ['', 'email', 'note', 'stage', 'task', 'file'] %}
             <button type="button" class="btn btn-tertiary btn-sm btn-nospin" data-timeline-type="{{ type }}" aria-pressed="{{ type is empty ? 'true' : 'false' }}">
                 {{ ('mautomic_crm.deal.timeline.type.' ~ (type ?: 'all'))|trans }}
             </button>
@@ -27,10 +27,17 @@
                     {% if entry.type == 'stage' %}
                         <i class="ri-arrow-right-line" aria-hidden="true"></i>
                         <strong>{{ 'mautomic_crm.deal.timeline.moved'|trans({'%stage%': record.toName}) }}</strong>
+                    {% elseif entry.type == 'email' %}
+                        <i class="{{ record.isOurs ? 'ri-mail-send-line' : 'ri-mail-line' }}" aria-hidden="true"></i>
+                        <strong>{{ record.subject ?: 'mautomic_crm.inbox.no_subject'|trans }}</strong>
                     {% elseif entry.type == 'task' %}
                         <i class="ri-checkbox-circle-line" aria-hidden="true"></i>
                         <strong>{{ 'mautomic_crm.deal.timeline.task_completed'|trans }}</strong>
                         <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_task_action', {'objectAction': 'view', 'objectId': record.id}) }}">{{ record.title }}</a>
+                    {% elseif entry.type == 'file' %}
+                        <i class="ri-attachment-2" aria-hidden="true"></i>
+                        <strong>{{ 'mautomic_crm.deal.timeline.file_added'|trans }}</strong>
+                        <a href="{{ path('mautic_mautomic_crm_deal_file_download', {'dealId': item.id, 'fileId': record.id}) }}" download>{{ record.name }}</a>
                     {% elseif entry.type == 'note' %}
                         <i class="{{ noteTypeIcons[record.type] ?? 'ri-chat-1-line' }}" aria-hidden="true"></i>
                         <strong>{{ ('mautomic_crm.note.type.' ~ record.type)|trans }}</strong>
@@ -51,10 +58,30 @@
             </div>
             {% if entry.type == 'note' %}
                 <div class="crm-timeline__text">{{ record.text|nl2br }}</div>
+            {% elseif entry.type == 'email' %}
+                {% set text = record.newText %}
+                {% if text|length > 400 or text|split('\n')|length > 8 %}
+                    <details class="crm-timeline__text crm-timeline__long">
+                        <summary><span>{{ text|slice(0, 250) }}… <u>{{ 'mautomic_crm.inbox.show_all'|trans }}</u></span></summary>
+                        {{ text|nl2br }}
+                    </details>
+                {% else %}
+                    <div class="crm-timeline__text">{{ text|nl2br }}</div>
+                {% endif %}
+                {% if record.attachments %}
+                    <div class="crm-timeline__text">
+                        {% for file in record.attachments %}
+                            <a href="{{ path('mautic_mautomic_crm_inbox_attachment', {'messageId': record.id, 'number': loop.index0}) }}" download><i class="ri-attachment-2" aria-hidden="true"></i> {{ file.name }}</a>{% if not loop.last %}<br>{% endif %}
+                        {% endfor %}
+                    </div>
+                {% endif %}
             {% endif %}
             <div class="crm-timeline__who">
                 {%- if entry.type == 'stage' -%}
                     {{ 'mautomic_crm.deal.timeline.from'|trans({'%stage%': record.fromName}) }} &middot; {{ record.isByCampaign ? 'mautomic_crm.deal.timeline.campaign'|trans({'%name%': entry.user}) : entry.user ?? 'mautomic_crm.deal.timeline.nobody'|trans }}
+                {%- elseif entry.type == 'email' -%}
+                    {{ record.from.name ?: record.from.email }} → {{ record.to|map(person => person.name ?: person.email)|join(', ') }}
+                    {%- if securityIsGranted('mautomic_crm:inbox:enable') %} &middot; <a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_inbox_view', {threadId: record.thread.id}) }}">{{ 'mautomic_crm.inbox.open'|trans }}</a>{% endif %}
                 {%- else -%}
                     {{ entry.user }}
                 {%- endif -%}
@@ -63,6 +90,10 @@
     {% endfor %}
     <p class="text-muted" id="deal-timeline-empty" hidden>{{ 'mautomic_crm.deal.timeline.empty'|trans }}</p>
 </section>
+<style>
+    .crm-timeline__long summary { cursor: pointer; }
+    .crm-timeline__long[open] summary span { display: none; }
+</style>
 <script>
     (function() {
         var timeline = document.getElementById('deal-timeline');

@@ -41,14 +41,14 @@ class DashboardCest
 
     public function dashboardShowsCharts(AcceptanceTester $I): void
     {
-        $I->wantTo('Verify chart canvases are rendered');
+        $I->wantTo('Verify the charts are rendered');
 
         $I->amOnPage('/s/mautomic/dashboard');
         $I->waitForPageLoad();
 
-        $I->seeElement('#funnelChart');
-        $I->seeElement('#revenueChart');
-        $I->seeElement('#dealsByStageChart');
+        $I->seeElement('#open-pipeline');
+        $I->seeElement('#won-per-month .crm-months');
+        $I->seeElement('#lost-reasons');
         $I->takeNamedScreenshot('dashboard_charts');
     }
 

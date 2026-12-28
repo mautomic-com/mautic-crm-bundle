@@ -1,0 +1,14 @@
+{# The round tick that completes a task or opens it again. Needs task. #}
+{% set isCompleted = task.isCompleted %}
+{% if securityHasEntityAccess('mautomic_crm:tasks:editown', 'mautomic_crm:tasks:editother', task.permissionUser) %}
+    {% set label = (isCompleted ? 'mautomic_crm.task.reopen' : 'mautomic_crm.task.complete')|trans %}
+    <form method="post" class="crm-task-tick" action="{{ path('mautic_mautomic_crm_task_complete', {'taskId': task.id}) }}" style="display: inline-block; margin: 0;">
+        <input type="hidden" name="_token" value="{{ csrf_token(constant('MauticPlugin\\MautomicCrmBundle\\Controller\\TaskCompletionController::CSRF_TOKEN_ID')) }}">
+        <input type="hidden" name="status" value="{{ isCompleted ? 'open' : 'completed' }}">
+        <button type="submit" title="{{ label }}" aria-label="{{ label }}: {{ task.title }}" style="padding: 0 6px 0 0; border: 0; background: none; font-size: 18px; line-height: 1; vertical-align: middle; color: {{ isCompleted ? 'var(--support-success, #24a148)' : 'var(--text-secondary, #525252)' }};">
+            <i class="{{ isCompleted ? 'ri-checkbox-circle-fill' : 'ri-checkbox-blank-circle-line' }}" aria-hidden="true"></i>
+        </button>
+    </form>
+{% elseif isCompleted %}
+    <i class="ri-checkbox-circle-fill" style="padding-right: 6px; font-size: 18px; vertical-align: middle; color: var(--support-success, #24a148);" title="{{ 'mautomic_crm.task.status.completed'|trans }}"></i>
+{% endif %}

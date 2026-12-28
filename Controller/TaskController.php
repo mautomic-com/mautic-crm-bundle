@@ -7,6 +7,8 @@ namespace MauticPlugin\MautomicCrmBundle\Controller;
 use Mautic\CoreBundle\Controller\AbstractStandardFormController;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
+use MauticPlugin\MautomicCrmBundle\Entity\TaskRepository;
+use MauticPlugin\MautomicCrmBundle\Helper\RecordVisibility;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use MauticPlugin\MautomicCrmBundle\Model\TaskModel;
 use MauticPlugin\MautomicCrmBundle\Model\TaskQueueModel;
@@ -26,15 +28,19 @@ class TaskController extends AbstractStandardFormController
 
     private DealModel $dealModel;
 
+    private RecordVisibility $visibility;
+
     #[Required]
     public function autowireTaskController(
         TaskModel $taskModel,
         TaskQueueModel $taskQueueModel,
         DealModel $dealModel,
+        RecordVisibility $visibility,
     ): void {
         $this->taskModel = $taskModel;
         $this->taskQueueModel = $taskQueueModel;
         $this->dealModel = $dealModel;
+        $this->visibility = $visibility;
     }
 
     /**
@@ -45,6 +51,12 @@ class TaskController extends AbstractStandardFormController
      */
     protected function getViewArguments(array $args, $action): array
     {
+        if ('index' === $action) {
+            $show = $this->getShown();
+            $args['viewParameters'] += ['show' => $show, 'showQuery' => TaskRepository::SHOW[0] === $show ? [] : ['show' => $show]];
+            $args['passthroughVars']['route'] = $this->generateUrl($this->getIndexRoute(), ['page' => $args['viewParameters']['page']] + $args['viewParameters']['showQuery']);
+        }
+
         return $this->keepOriginInRoute($args, $action);
     }
 
@@ -58,6 +70,11 @@ class TaskController extends AbstractStandardFormController
      */
     protected function getPostActionRedirectArguments(array $args, $action): array
     {
+        if ('index' === $action && TaskRepository::SHOW[0] !== $this->getShown()) {
+            // The page in the address is behind the last one
+            $args['returnUrl'] = $this->generateUrl($this->getIndexRoute(), $args['viewParameters'] + ['show' => $this->getShown()]);
+        }
+
         $origin = 'new' === $action ? $this->getOrigin() : null;
 
         return null === $origin ? $args : $this->redirectArgumentsToOrigin($args, $origin);
@@ -90,7 +107,35 @@ class TaskController extends AbstractStandardFormController
 
     protected function getDefaultOrderColumn(): string
     {
-        return 'title';
+        return 'dueDate';
+    }
+
+    /**
+     * @param mixed        $start
+     * @param mixed        $limit
+     * @param mixed        $filter
+     * @param mixed        $orderBy
+     * @param mixed        $orderByDir
+     * @param array<mixed> $args
+     *
+     * @return array<mixed>
+     */
+    protected function getIndexItems($start, $limit, $filter, $orderBy, $orderByDir, array $args = [])
+    {
+        $args['taskShow'] = $this->getShown();
+        $args['taskUser'] = (int) $this->user->getId();
+
+        return parent::getIndexItems($start, $limit, $filter, $orderBy, $orderByDir, $args);
+    }
+
+    /**
+     * Which tasks the list shows, as chosen in its tabs.
+     */
+    private function getShown(): string
+    {
+        $show = $this->getCurrentRequest()->query->all()['show'] ?? null;
+
+        return \in_array($show, TaskRepository::SHOW, true) ? $show : TaskRepository::SHOW[0];
     }
 
     public function indexAction(Request $request, int $page = 1): Response
@@ -149,6 +194,9 @@ class TaskController extends AbstractStandardFormController
             $ids     = json_decode($request->query->get('ids', '[]'), true);
 
             $queue = $this->taskQueueModel->getEntity($queueId);
+            if (null !== $queue && !$this->visibility->canChange('tasks', $queue)) {
+                $this->throwAccessDenied();
+            }
 
             if (null === $queue || 0 === $queueId) {
                 $flashes[] = [
@@ -162,13 +210,13 @@ class TaskController extends AbstractStandardFormController
                 ];
             } else {
                 $taskIds = array_map('intval', $ids);
-                $this->taskQueueModel->addTasksToQueue($queue, $taskIds);
+                $added   = $this->taskQueueModel->addTasksToQueue($queue, $taskIds);
 
                 $flashes[] = [
                     'type'    => 'notice',
                     'msg'     => 'mautomic_crm.task_queue.batch_add.success',
                     'msgVars' => [
-                        '%count%' => \count($taskIds),
+                        '%count%' => $added,
                         '%queue%' => $queue->getName(),
                     ],
                 ];
@@ -193,11 +241,15 @@ class TaskController extends AbstractStandardFormController
      */
     private function newWithDeal(Request $request, int $dealId)
     {
+        if (!$this->checkActionPermission('new')) {
+            $this->throwAccessDenied();
+        }
+
         $entity = $this->taskModel->getEntity();
         \assert($entity instanceof Task);
 
         $deal = $this->dealModel->getEntity($dealId);
-        if ($deal instanceof Deal) {
+        if ($deal instanceof Deal && $this->visibility->canOpen('deals', $deal)) {
             $entity->setDeal($deal);
             if (null !== $deal->getContact()) {
                 $entity->setContact($deal->getContact());
@@ -246,6 +298,10 @@ class TaskController extends AbstractStandardFormController
 
         if (null === $entity) {
             return $this->redirectToDeal(null, $dealId);
+        }
+
+        if (!$this->visibility->canChange('tasks', $entity)) {
+            $this->throwAccessDenied();
         }
 
         $action = $this->generateUrl('mautic_mautomic_crm_task_action', [

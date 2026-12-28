@@ -22,6 +22,15 @@
                     'new': permissions['mautomic_crm:deals:create'],
                 },
                 'routeBase': 'mautic_mautomic_crm_deal',
+                'customButtons': (permissions['mautomic_crm:deals:create'] ? [{
+                    'attr': {'href': path('mautic_mautomic_crm_import_index', {'type': 'deals'}), 'data-toggle': 'ajax', 'id': 'deal-import'},
+                    'btnText': 'mautomic_crm.import.button'|trans,
+                    'iconClass': 'ri-upload-line',
+                }] : [])|merge(securityIsGranted('mautomic_crm:export:enable') ? [{
+                    'attr': {'href': path('mautic_mautomic_crm_deal_export', dealFilters.query), 'data-toggle': 'ajax', 'id': 'deal-export'},
+                    'btnText': 'mautomic_crm.export.button'|trans,
+                    'iconClass': 'ri-download-line',
+                }] : []),
             },
             'bulk_actions': {
                 'routeBase': 'mautic_mautomic_crm_deal',

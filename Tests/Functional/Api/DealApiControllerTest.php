@@ -8,6 +8,7 @@ use Mautic\CoreBundle\Test\MauticMysqlTestCase;
 use Mautic\LeadBundle\Entity\Lead;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealContact;
+use MauticPlugin\MautomicCrmBundle\Entity\DealField;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use Symfony\Component\HttpFoundation\Response;
@@ -181,5 +182,35 @@ class DealApiControllerTest extends MauticMysqlTestCase
         $this->assertInstanceOf(Deal::class, $deal);
 
         return array_map(static fn (DealContact $person) => $person->getContact()->getId(), $deal->getPeople());
+    }
+
+    public function testCustomFieldsAreCheckedBeforeTheDealIsSaved(): void
+    {
+        foreach (['seats' => 'number', 'signed' => 'date', 'vip' => 'boolean'] as $alias => $type) {
+            $field = new DealField();
+            $field->setLabel(ucfirst($alias));
+            $field->setAlias($alias);
+            $field->setType($type);
+            $field->setIsPublished(true);
+            $this->em->persist($field);
+        }
+        $this->em->flush();
+
+        $send = function (array $payload): int {
+            $this->client->request('POST', '/api/mautomic/deals/new', [], [], ['CONTENT_TYPE' => 'application/json'], (string) json_encode($payload));
+
+            return $this->client->getResponse()->getStatusCode();
+        };
+
+        $this->assertSame(Response::HTTP_BAD_REQUEST, $send(['name' => 'Wrong', 'customFields' => ['seats' => 'a lot']]));
+        $this->assertSame(Response::HTTP_BAD_REQUEST, $send(['name' => 'Wrong', 'owner' => 9999]));
+        $this->assertCount(0, $this->em->getRepository(Deal::class)->findBy(['name' => 'Wrong']));
+
+        $this->assertSame(Response::HTTP_CREATED, $send(['name' => 'Right', 'customFields' => ['seats' => 5, 'signed' => '2027-01-31', 'vip' => true]]));
+        $deal = json_decode((string) $this->client->getResponse()->getContent(), true)['deal'];
+        $this->assertEquals(['seats' => '5', 'signed' => '2027-01-31', 'vip' => '1'], $deal['customFieldValues'] ?? $deal['customFields'] ?? null);
+
+        $changed = $this->sendDeal('PATCH', $deal['id'].'/edit', ['customFields' => ['seats' => 6]]);
+        $this->assertEquals(['seats' => '6', 'signed' => '2027-01-31', 'vip' => '1'], $changed['customFieldValues'] ?? $changed['customFields'] ?? null);
     }
 }

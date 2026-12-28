@@ -34,7 +34,7 @@ class LostReasonController extends AbstractStandardFormController
 
     protected function getPermissionBase(): string
     {
-        return 'mautomic_crm:deals';
+        return 'mautomic_crm:settings';
     }
 
     protected function getDefaultOrderColumn(): string

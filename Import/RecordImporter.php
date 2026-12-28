@@ -1,0 +1,220 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MauticPlugin\MautomicCrmBundle\Import;
+
+use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
+use Symfony\Contracts\Service\ResetInterface;
+use Symfony\Contracts\Translation\TranslatorInterface;
+
+/**
+ * Imports one kind of record. First load() many rows, then check() each of them; only save() changes anything.
+ */
+#[AutoconfigureTag]
+abstract class RecordImporter implements ResetInterface
+{
+    public function __construct(
+        protected readonly Records $records,
+        protected readonly TranslatorInterface $translator,
+    ) {
+    }
+
+    /**
+     * Forget what was read from the database.
+     */
+    public function reset(): void
+    {
+    }
+
+    /**
+     * deals, tasks or notes, also the name of the permission group.
+     */
+    abstract public function getType(): string;
+
+    /**
+     * @return array<string, string> field => name for people
+     */
+    abstract public function getFields(): array;
+
+    /**
+     * Fields a file can't do without.
+     *
+     * @return string[]
+     */
+    abstract public function getRequiredFields(): array;
+
+    /**
+     * Names of columns, in small letters, that mean this field: ours, and those of HubSpot.
+     *
+     * @return array<string, string[]>
+     */
+    abstract protected function getAliases(): array;
+
+    /**
+     * @param ImportRow[] $rows
+     */
+    abstract public function load(array $rows, ImportOptions $options): void;
+
+    abstract public function check(ImportRow $row, ImportOptions $options): void;
+
+    /**
+     * @return int ID of the record
+     */
+    abstract public function save(ImportRow $row): int;
+
+    /**
+     * @param string[] $headers
+     *
+     * @return array<int, string> number of the column => field, each field once
+     */
+    public function guessMapping(array $headers): array
+    {
+        $fields = [];
+        foreach ($this->getFields() as $field => $name) {
+            foreach ([$name, ...$this->getAliases()[$field] ?? []] as $alias) {
+                $fields[self::normalize($alias)] ??= $field;
+            }
+        }
+
+        $mapping = [];
+        foreach ($headers as $column => $header) {
+            $field = $fields[self::normalize($header)] ?? null;
+            if (null !== $field && !in_array($field, $mapping, true)) {
+                $mapping[$column] = $field;
+            }
+        }
+
+        return $mapping;
+    }
+
+    private static function normalize(string $name): string
+    {
+        return trim((string) preg_replace('/[^\pL\pN]+/u', ' ', mb_strtolower($name)));
+    }
+
+    /**
+     * @param array<string, string> $parameters
+     */
+    protected function trans(string $key, array $parameters = []): string
+    {
+        return $this->translator->trans('mautomic_crm.import.'.$key, $parameters);
+    }
+
+    /**
+     * @param callable(): mixed $parse
+     */
+    protected function parse(ImportRow $row, string $field, callable $parse): void
+    {
+        try {
+            $row->data[$field] = $parse();
+        } catch (ImportException $e) {
+            $row->errors[] = $this->getFields()[$field].': '.$this->translator->trans($e->getMessage(), $e->parameters);
+        }
+    }
+
+    /**
+     * A person who isn't a user of Mautic is no reason to leave the record out.
+     */
+    protected function findUser(ImportRow $row, string $field, ImportOptions $options): void
+    {
+        $name = $row->get($field);
+        if ('' === $name) {
+            return;
+        }
+
+        $chosen = $options->users[ImportOptions::key($name)] ?? null;
+        $id     = $chosen ?? $this->records->findUser($name);
+        if (null === $id || null !== $chosen) {
+            $row->choices['user'] = ['name' => $name, 'id' => $chosen];
+        }
+        $row->person = ['name' => $name, 'id' => (int) $id];
+        if ($id > 0) {
+            $row->data[$field] = $id;
+        }
+    }
+
+    /**
+     * The deal of a task or a note, by its ID in the other system or, without one, by its name.
+     */
+    protected function findDeal(ImportRow $row): void
+    {
+        $ids  = ValueParser::ids($row->get('deal_id'));
+        $name = $row->get('deal');
+        if ([] === $ids && '' === $name) {
+            return;
+        }
+
+        $found = null;
+        foreach ($ids as $id) {
+            $found = $this->records->findDeal('externalId', $id, 'view');
+            if (is_int($found)) {
+                $row->data['deal'] = $found;
+
+                return;
+            }
+        }
+
+        if (null === $found && '' !== $name) {
+            $found = $this->records->findDeal('name', $name, 'view');
+            if (is_int($found)) {
+                $row->data['deal'] = $found;
+
+                return;
+            }
+        }
+
+        $row->isDealMissing = null === $found;
+        $row->errors[]      = $this->trans(false === $found ? 'error.deal_unclear' : 'error.deal', ['%name%' => $name ?: implode(', ', $ids)]);
+    }
+
+    /**
+     * @param ImportRow[] $rows
+     */
+    protected function loadDeals(array $rows): void
+    {
+        $ids   = array_merge([], ...array_map(static fn (ImportRow $row): array => ValueParser::ids($row->get('deal_id')), array_values($rows)));
+        $names = array_filter(array_map(static fn (ImportRow $row): string => $row->get('deal'), $rows), static fn (string $name): bool => '' !== $name);
+        $this->records->loadDeals('externalId', $ids);
+        $this->records->loadDeals('name', $names);
+    }
+
+    /**
+     * People of tasks and notes: the first contact that is in Mautic.
+     */
+    protected function findContact(ImportRow $row): void
+    {
+        foreach (array_keys(ValueParser::people($row->get('contact'))['people']) as $email) {
+            if (is_int($this->records->findContactId((string) $email))) {
+                $row->data['contact'] = (string) $email;
+
+                return;
+            }
+        }
+    }
+
+    /**
+     * @param ImportRow[] $rows
+     * @param string[]    $fields
+     */
+    protected function loadContacts(array $rows, array $fields): void
+    {
+        $emails = [];
+        foreach ($rows as $row) {
+            foreach ($fields as $field) {
+                array_push($emails, ...array_map(strval(...), array_keys(ValueParser::people($row->get($field))['people'])));
+            }
+        }
+        $this->records->loadContacts($emails);
+    }
+
+    /**
+     * Without an ID from the other system the content tells whether the record is already here.
+     *
+     * @param string[] $fields
+     */
+    protected static function getExternalId(ImportRow $row, array $fields): string
+    {
+        return $row->get('external_id') ?: 'row:'.sha1(implode("\n", array_map($row->get(...), $fields)));
+    }
+}

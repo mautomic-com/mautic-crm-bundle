@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Model;
 
 use Mautic\CoreBundle\Model\FormModel;
+use Mautic\CoreBundle\Model\GlobalSearchInterface;
 use Mautic\LeadBundle\Entity\Lead;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealContact;
@@ -19,6 +20,8 @@ use MauticPlugin\MautomicCrmBundle\Event\DealEvent;
 use MauticPlugin\MautomicCrmBundle\Event\DealStageChangedEvent;
 use MauticPlugin\MautomicCrmBundle\Event\DealStageEnteredEvent;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealType;
+use MauticPlugin\MautomicCrmBundle\Helper\DealFileStorage;
+use MauticPlugin\MautomicCrmBundle\Helper\DealSource;
 use MauticPlugin\MautomicCrmBundle\MautomicCrmEvents;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -28,7 +31,7 @@ use Symfony\Contracts\Service\Attribute\Required;
 /**
  * @extends FormModel<Deal>
  */
-class DealModel extends FormModel
+class DealModel extends FormModel implements GlobalSearchInterface
 {
     private DealRepository $dealRepository;
 
@@ -37,6 +40,13 @@ class DealModel extends FormModel
     private StageRepository $stageRepository;
 
     private DealStageChangeRepository $stageChangeRepository;
+
+    private DealFileStorage $fileStorage;
+
+    private DealSource $dealSource;
+
+    /** An import copies what has already happened, so nothing starts because of it */
+    private bool $isImport = false;
 
     /** Set while a campaign saves a deal */
     private ?string $campaignName = null;
@@ -47,11 +57,15 @@ class DealModel extends FormModel
         PipelineRepository $pipelineRepository,
         StageRepository $stageRepository,
         DealStageChangeRepository $stageChangeRepository,
+        DealFileStorage $fileStorage,
+        DealSource $dealSource,
     ): void {
         $this->dealRepository = $dealRepository;
         $this->pipelineRepository = $pipelineRepository;
         $this->stageRepository = $stageRepository;
         $this->stageChangeRepository = $stageChangeRepository;
+        $this->fileStorage = $fileStorage;
+        $this->dealSource = $dealSource;
     }
 
     public function getActionRouteBase(): string
@@ -75,30 +89,27 @@ class DealModel extends FormModel
             $deal = new Deal();
 
             $deal->setOwner($this->userHelper->getUser());
-            $deal->setCloseDate(new \DateTime('today'));
-
-            $defaultPipeline = $this->pipelineRepository
-                ->createQueryBuilder('p')
-                ->where('p.isPublished = :published')
-                ->setParameter('published', true)
-                ->orderBy('p.name', 'ASC')
-                ->setMaxResults(1)
-                ->getQuery()
-                ->getOneOrNullResult();
-
-            if ($defaultPipeline instanceof Pipeline) {
-                $deal->setPipeline($defaultPipeline);
-
-                $firstStage = $defaultPipeline->getStages()->first();
-                if ($firstStage instanceof Stage) {
-                    $deal->setStage($firstStage);
-                }
-            }
+            $deal->setCurrency($this->dealRepository->getUsualCurrency());
+            $this->startIn($deal, $this->pipelineRepository->getDefaultPipeline());
 
             return $deal;
         }
 
         return parent::getEntity($id);
+    }
+
+    /**
+     * Puts a new deal in the first stage of the pipeline.
+     */
+    public function startIn(Deal $deal, ?Pipeline $pipeline): void
+    {
+        if (null === $pipeline) {
+            return;
+        }
+
+        $firstStage = $pipeline->getStages()->first();
+        $deal->setPipeline($pipeline);
+        $deal->setStage($firstStage instanceof Stage ? $firstStage : null);
     }
 
     public function getStageRepository(): StageRepository
@@ -122,6 +133,10 @@ class DealModel extends FormModel
             if (isset($changes['pipeline']) && null !== $pipeline && $entity->getStage()?->getPipeline()?->getId() !== $pipeline->getId()) {
                 $stages = $this->getStageRepository()->getStagesByPipeline((int) $pipeline->getId());
                 $entity->setStage(!empty($stages) ? $stages[0] : null);
+            } elseif (isset($changes['stage']) && null !== $entity->getStage()?->getPipeline()) {
+                // Only the stage was chosen, and it belongs to one pipeline
+                $entity->setPipeline($entity->getStage()->getPipeline());
+                $pipeline = $entity->getPipeline();
             }
 
             if (null === $entity->getStage() && null !== $pipeline) {
@@ -136,12 +151,23 @@ class DealModel extends FormModel
                 $this->takeOffDeal($entity, $clearedPrimary);
             }
 
+            if ($isNew && !$this->isImport && null === $entity->getSource()) {
+                $entity->setSource($this->dealSource->detect($entity->getContact(), $this->campaignName));
+            }
+
             $now = new \DateTime();
             $entity->updateClosing($now);
             $stageChange = $this->recordStageChange($entity, $now);
+            if (null !== $stageChange || null === $entity->getStageSince()) {
+                $entity->setStageSince($now);
+            }
         }
 
         parent::saveEntity($entity, $unlock);
+
+        if ($this->isImport) {
+            return;
+        }
 
         $stage = $entity->getStage();
         if (null !== $stage && ($isNew || null !== $stageChange)) {
@@ -152,6 +178,46 @@ class DealModel extends FormModel
         if (null !== $stageChange) {
             $this->dispatcher->dispatch(new DealStageChangedEvent($stageChange), MautomicCrmEvents::DEAL_STAGE_CHANGED);
         }
+    }
+
+    /**
+     * Saves a deal from a file: no campaign starts, and its source stays unknown when the file doesn't say.
+     */
+    public function saveImported(Deal $deal): void
+    {
+        $this->isImport = true;
+        try {
+            $this->saveEntity($deal);
+        } finally {
+            $this->isImport = false;
+        }
+    }
+
+    /**
+     * The files of a deal go with it.
+     *
+     * @param Deal $entity
+     */
+    public function deleteEntity($entity): void
+    {
+        $id = (int) $entity->getId();
+        parent::deleteEntity($entity);
+        $this->fileStorage->deleteOfDeal($id);
+    }
+
+    /**
+     * @param mixed[] $ids
+     *
+     * @return mixed[]
+     */
+    public function deleteEntities($ids): array
+    {
+        $deleted = parent::deleteEntities($ids);
+        foreach (array_keys($deleted) as $id) {
+            $this->fileStorage->deleteOfDeal((int) $id);
+        }
+
+        return $deleted;
     }
 
     /**

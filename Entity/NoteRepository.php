@@ -11,6 +11,93 @@ use Mautic\CoreBundle\Entity\CommonRepository;
  */
 class NoteRepository extends CommonRepository
 {
+    /**
+     * Notes that match, the newest first.
+     *
+     * @param array{search?: string, type?: string, deal?: int, since?: \DateTime} $filters
+     * @param int|null                                                             $createdBy only notes of this user, or null for all
+     *
+     * @return array{int, Note[]} number of all of them, and one page
+     */
+    public function search(array $filters, ?int $createdBy, int $limit, int $offset): array
+    {
+        $qb = $this->createQueryBuilder('n')->where('n.isPublished = :published')->setParameter('published', true);
+        if (isset($filters['search'])) {
+            $filters['search'] = '%'.addcslashes($filters['search'], '%_\\').'%';
+        }
+        if (null !== $createdBy) {
+            $filters['author'] = $createdBy;
+        }
+        foreach (['search' => 'n.text LIKE :search', 'type' => 'n.type = :type', 'deal' => 'n.deal = :deal', 'since' => 'n.dateAdded >= :since', 'author' => 'n.createdBy = :author'] as $name => $condition) {
+            if (isset($filters[$name])) {
+                $qb->andWhere($condition)->setParameter($name, $filters[$name]);
+            }
+        }
+
+        $total = (int) (clone $qb)->select('COUNT(n.id)')->getQuery()->getSingleScalarResult();
+        $notes = $qb->select('n', 'd', 'c')
+            ->leftJoin('n.deal', 'd')
+            ->leftJoin('n.contact', 'c')
+            ->orderBy('n.dateAdded', 'DESC')
+            ->addOrderBy('n.id', 'DESC')
+            ->setFirstResult($offset)
+            ->setMaxResults($limit)
+            ->getQuery()
+            ->getResult();
+
+        return [$total, $notes];
+    }
+
+    /**
+     * @param int[]    $dealIds
+     * @param int|null $createdBy only notes of this user, or null for all
+     *
+     * @return array<int, \DateTimeInterface> when the newest note was added, by the ID of the deal
+     */
+    public function getLatestByDeal(array $dealIds, ?int $createdBy): array
+    {
+        $qb = $this->createQueryBuilder('n')
+            ->select('IDENTITY(n.deal) AS deal, MAX(n.dateAdded) AS latest')
+            ->where('n.deal IN (:deals)')
+            ->andWhere('n.isPublished = :published')
+            ->setParameter('deals', $dealIds)
+            ->setParameter('published', true)
+            ->groupBy('n.deal');
+        if (null !== $createdBy) {
+            $qb->andWhere('n.createdBy = :author')->setParameter('author', $createdBy);
+        }
+
+        // MAX() gives the text from the database, which is in UTC
+        $zone = new \DateTimeZone(date_default_timezone_get());
+
+        return array_map(
+            static fn (string $latest): \DateTimeInterface => (new \DateTimeImmutable($latest, new \DateTimeZone('UTC')))->setTimezone($zone),
+            array_column($qb->getQuery()->getArrayResult(), 'latest', 'deal')
+        );
+    }
+
+    /**
+     * @param list<string> $externalIds
+     *
+     * @return array<array-key, list<array{id: int, user: int, deal: int}>> notes by the ID in small letters
+     */
+    public function findImportedNotes(array $externalIds): array
+    {
+        $rows = $this->createQueryBuilder('n')
+            ->select('n.id', 'n.externalId', 'n.createdBy AS user', 'IDENTITY(n.deal) AS deal')
+            ->where('n.externalId IN (:ids)')
+            ->setParameter('ids', $externalIds)
+            ->orderBy('n.id')
+            ->getQuery()
+            ->getArrayResult();
+        $notes = [];
+        foreach ($rows as $row) {
+            $notes[mb_strtolower($row['externalId'])][] = ['id' => (int) $row['id'], 'user' => (int) $row['user'], 'deal' => (int) $row['deal']];
+        }
+
+        return $notes;
+    }
+
     public function getTableAlias(): string
     {
         return 'n';

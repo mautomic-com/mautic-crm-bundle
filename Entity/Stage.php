@@ -15,6 +15,10 @@ use Symfony\Component\Validator\Mapping\ClassMetadata;
 
 class Stage extends FormEntity
 {
+    public const TYPE_OPEN = 'open';
+    public const TYPE_WON  = 'won';
+    public const TYPE_LOST = 'lost';
+
     private ?int $id = null;
 
     private ?string $name = null;
@@ -32,6 +36,9 @@ class Stage extends FormEntity
 
     /** Everyone on the deal, not only the primary contact */
     private bool $allPeople = false;
+
+    /** After this many days in this stage a deal is stuck; null means never */
+    private ?int $dayLimit = null;
 
     public function __clone()
     {
@@ -75,6 +82,8 @@ class Stage extends FormEntity
             ->columnName('all_people')
             ->option('default', false)
             ->build();
+
+        $builder->addNamedField('dayLimit', 'integer', 'day_limit', true);
     }
 
     public static function loadValidatorMetadata(ClassMetadata $metadata): void
@@ -88,13 +97,19 @@ class Stage extends FormEntity
             'max'               => 100,
             'notInRangeMessage' => 'mautomic_crm.stage.probability.range',
         ]));
+
+        $metadata->addPropertyConstraint('dayLimit', new Range([
+            'min'               => 1,
+            'max'               => 3650,
+            'notInRangeMessage' => 'mautomic_crm.stage.day_limit.range',
+        ]));
     }
 
     public static function loadApiMetadata(ApiMetadataDriver $metadata): void
     {
         $metadata->setGroupPrefix('stage')
             ->addListProperties(['id', 'name', 'order', 'probability', 'type'])
-            ->addProperties(['pipeline'])
+            ->addProperties(['pipeline', 'dayLimit'])
             ->build();
     }
 
@@ -177,6 +192,19 @@ class Stage extends FormEntity
     public function setCampaign(?Campaign $campaign): self
     {
         $this->campaign = $campaign;
+
+        return $this;
+    }
+
+    public function getDayLimit(): ?int
+    {
+        return $this->dayLimit;
+    }
+
+    public function setDayLimit(?int $dayLimit): self
+    {
+        $this->isChanged('dayLimit', $dayLimit);
+        $this->dayLimit = $dayLimit;
 
         return $this;
     }

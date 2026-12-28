@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MautomicCrmBundle\Entity;
 
+use Doctrine\ORM\QueryBuilder;
 use Mautic\CoreBundle\Entity\CommonRepository;
 
 /**
@@ -27,41 +28,56 @@ class TaskQueueItemRepository extends CommonRepository
     }
 
     /**
-     * @return TaskQueueItem[]
+     * @return TaskQueueItem[] in the order in which they are done
      */
-    public function findByQueue(int $queueId, ?string $status = null): array
+    public function findByQueue(TaskQueue $queue): array
     {
         $qb = $this->createQueryBuilder('tqi')
+            ->addSelect('t')
             ->join('tqi.task', 't')
-            ->where('tqi.queue = :queueId')
-            ->setParameter('queueId', $queueId)
-            ->orderBy('tqi.itemOrder', 'ASC');
+            ->where('tqi.queue = :queue')
+            ->setParameter('queue', $queue);
 
-        if (null !== $status) {
-            $qb->andWhere('tqi.status = :status')
-                ->setParameter('status', $status);
-        }
-
-        return $qb->getQuery()->getResult();
+        return $this->addSortOrder($qb, $queue)->getQuery()->getResult();
     }
 
     /**
-     * The next task to do, without those snoozed until later.
+     * The next task to do, without those snoozed until later or completed on another page.
      */
-    public function getNextPendingItem(int $queueId): ?TaskQueueItem
+    public function getNextPendingItem(TaskQueue $queue): ?TaskQueueItem
     {
-        return $this->createQueryBuilder('tqi')
+        $qb = $this->createQueryBuilder('tqi')
             ->join('tqi.task', 't')
-            ->where('tqi.queue = :queueId')
+            ->where('tqi.queue = :queue')
             ->andWhere('tqi.status = :status')
+            ->andWhere('t.status = :open')
             ->andWhere('t.snoozedUntil IS NULL OR t.snoozedUntil <= :now')
-            ->setParameter('queueId', $queueId)
+            ->setParameter('queue', $queue)
             ->setParameter('status', 'pending')
+            ->setParameter('open', 'open')
             ->setParameter('now', new \DateTime())
-            ->orderBy('tqi.itemOrder', 'ASC')
-            ->setMaxResults(1)
-            ->getQuery()
-            ->getOneOrNullResult();
+            ->setMaxResults(1);
+
+        return $this->addSortOrder($qb, $queue)->getQuery()->getOneOrNullResult();
+    }
+
+    private function addSortOrder(QueryBuilder $qb, TaskQueue $queue): QueryBuilder
+    {
+        $sortOrder = $queue->getSortOrder();
+        if ('priority' === $sortOrder) {
+            $qb->addSelect("CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 ELSE 3 END AS HIDDEN priorityOrder")
+                ->addOrderBy('priorityOrder', 'ASC');
+        }
+        if ('created' === $sortOrder) {
+            $qb->addOrderBy('t.dateAdded', 'ASC');
+        } else {
+            // Tasks without a date are the last ones
+            $qb->addSelect('CASE WHEN t.dueDate IS NULL THEN 1 ELSE 0 END AS HIDDEN hasNoDate')
+                ->addOrderBy('hasNoDate', 'ASC')
+                ->addOrderBy('t.dueDate', 'ASC');
+        }
+
+        return $qb->addOrderBy('tqi.itemOrder', 'ASC');
     }
 
     /**
@@ -74,6 +90,7 @@ class TaskQueueItemRepository extends CommonRepository
             ->join('tqi.task', 't')
             ->where('tqi.queue = :queueId')
             ->andWhere('tqi.status = :status')
+            ->andWhere("t.status = 'open'")
             ->andWhere('t.snoozedUntil > :now')
             ->setParameter('queueId', $queueId)
             ->setParameter('status', 'pending')
@@ -83,15 +100,18 @@ class TaskQueueItemRepository extends CommonRepository
     }
 
     /**
+     * Tasks completed on another page count as completed.
+     *
      * @return array{total: int, completed: int, skipped: int, pending: int}
      */
     public function getQueueStats(int $queueId): array
     {
         $items = $this->createQueryBuilder('tqi')
-            ->select('tqi.status, COUNT(tqi.id) as cnt')
+            ->select("CASE WHEN tqi.status = 'pending' AND t.status = 'completed' THEN 'completed' ELSE tqi.status END AS status, COUNT(tqi.id) AS cnt")
+            ->join('tqi.task', 't')
             ->where('tqi.queue = :queueId')
             ->setParameter('queueId', $queueId)
-            ->groupBy('tqi.status')
+            ->groupBy('status')
             ->getQuery()
             ->getArrayResult();
 

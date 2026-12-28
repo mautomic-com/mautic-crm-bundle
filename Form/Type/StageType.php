@@ -53,6 +53,13 @@ class StageType extends AbstractType
             'attr'       => ['class' => 'form-control', 'min' => 0, 'max' => 100],
         ]);
 
+        $builder->add('dayLimit', IntegerType::class, [
+            'label'      => 'mautomic_crm.stage.day_limit',
+            'label_attr' => ['class' => 'control-label'],
+            'attr'       => ['class' => 'form-control', 'min' => 1, 'max' => 3650],
+            'required'   => false,
+        ]);
+
         $builder->add('type', ChoiceType::class, [
             'label'      => 'mautomic_crm.stage.type',
             'label_attr' => ['class' => 'control-label'],

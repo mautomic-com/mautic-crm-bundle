@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Controller;
 
 use Mautic\CoreBundle\Controller\AbstractStandardFormController;
+use Mautic\CoreBundle\Service\FlashBag;
 use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Form\Type\DealLostType;
 use MauticPlugin\MautomicCrmBundle\Helper\DealFilters;
+use MauticPlugin\MautomicCrmBundle\Helper\RecordVisibility;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use MauticPlugin\MautomicCrmBundle\Model\PipelineModel;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -24,13 +26,17 @@ class PipelineController extends AbstractStandardFormController
 
     private DealModel $dealModel;
 
+    private RecordVisibility $visibility;
+
     #[Required]
     public function autowirePipelineController(
         PipelineModel $pipelineModel,
         DealModel $dealModel,
+        RecordVisibility $visibility,
     ): void {
         $this->pipelineModel = $pipelineModel;
         $this->dealModel = $dealModel;
+        $this->visibility = $visibility;
     }
 
     /**
@@ -49,7 +55,7 @@ class PipelineController extends AbstractStandardFormController
                 /** @var DealRepository $dealRepo */
                 $dealRepo = $this->dealModel->getRepository();
                 $filters  = DealFilters::forBoard($this->getCurrentRequest()->query->all());
-                $deals    = $dealRepo->getDealsForBoard((int) $entity->getId(), $filters);
+                $deals    = $this->visibility->canView('deals') ? $dealRepo->getDealsForBoard((int) $entity->getId(), $filters, $this->visibility->onlyOf('deals')) : [];
 
                 $boardData = [];
                 foreach ($entity->getStages() as $stage) {
@@ -89,8 +95,10 @@ class PipelineController extends AbstractStandardFormController
     private function getFilterArguments(Pipeline $pipeline, DealRepository $dealRepository, DealFilters $filters): array
     {
         $pipelineId = (int) $pipeline->getId();
-        $owners     = $dealRepository->getOwnerChoices($pipelineId);
         $userId     = (int) $this->user?->getId();
+        // Someone who can't view deals gets the same as someone who has none
+        $onlyOf     = $this->visibility->canView('deals') ? $this->visibility->onlyOf('deals') : 0;
+        $owners     = $dealRepository->getOwnerChoices($pipelineId, $onlyOf);
 
         // "Only mine" also works for someone without deals in this pipeline
         if ($filters->owner === $userId) {
@@ -103,10 +111,10 @@ class PipelineController extends AbstractStandardFormController
             'query'     => $filters->toQuery(),
             'unknown'   => 'mautomic_crm.deal.filter.unknown.board',
             'owners'    => $owners,
-            'companies' => $dealRepository->getCompanyChoices($pipelineId),
+            'companies' => $dealRepository->getCompanyChoices($pipelineId, $onlyOf),
             'periods'   => DealFilters::CLOSE_PERIODS,
             'userId'    => $userId,
-            'total'     => $dealRepository->countDealsForBoard($pipelineId),
+            'total'     => $dealRepository->countDealsForBoard($pipelineId, $onlyOf),
         ];
     }
 
@@ -145,7 +153,7 @@ class PipelineController extends AbstractStandardFormController
         return parent::newStandard($request);
     }
 
-    public function editAction(Request $request, int|string $objectId, bool $ignorePost = false): JsonResponse|Response
+    public function editAction(Request $request, int|string|Pipeline $objectId, bool $ignorePost = false): JsonResponse|Response
     {
         return parent::editStandard($request, $objectId, $ignorePost);
     }
@@ -165,11 +173,28 @@ class PipelineController extends AbstractStandardFormController
 
     public function deleteAction(Request $request, int|string $objectId): JsonResponse|RedirectResponse
     {
+        $pipeline = $this->pipelineModel->getEntity((int) $objectId);
+        if ($request->isMethod(Request::METHOD_POST) && $pipeline instanceof Pipeline && $this->checkActionPermission('delete', $pipeline) && $this->pipelineModel->hasDeals($pipeline)) {
+            $this->addFlashMessage('mautomic_crm.pipeline.has_deals', ['%name%' => $pipeline->getName()], FlashBag::LEVEL_ERROR);
+            // The rest answers as after a deletion, without deleting
+            $request->setMethod(Request::METHOD_GET);
+        }
+
         return parent::deleteStandard($request, $objectId);
     }
 
     public function batchDeleteAction(Request $request): JsonResponse|RedirectResponse
     {
+        $ids = array_map(intval(...), (array) json_decode((string) $request->query->get('ids', '[]'), true));
+        foreach ($request->isMethod(Request::METHOD_POST) ? $ids : [] as $key => $id) {
+            $pipeline = $this->pipelineModel->getEntity($id);
+            if ($pipeline instanceof Pipeline && $this->pipelineModel->hasDeals($pipeline)) {
+                $this->addFlashMessage('mautomic_crm.pipeline.has_deals', ['%name%' => $pipeline->getName()], FlashBag::LEVEL_ERROR);
+                unset($ids[$key]);
+            }
+        }
+        $request->query->set('ids', json_encode(array_values($ids), JSON_THROW_ON_ERROR));
+
         return parent::batchDeleteStandard($request);
     }
 }

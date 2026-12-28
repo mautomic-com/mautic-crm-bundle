@@ -17,6 +17,31 @@ class TaskQueueRepository extends CommonRepository
     }
 
     /**
+     * Without "view other" a user sees their own queues and the shared ones.
+     *
+     * @param array<string, mixed> $args
+     */
+    public function getEntities(array $args = [])
+    {
+        $qb = $this->_em->createQueryBuilder()
+            ->select('tq')
+            ->from(TaskQueue::class, 'tq', 'tq.id');
+
+        foreach ($args['filter']['force'] ?? [] as $key => $filter) {
+            if ('tq.createdBy' === ($filter['column'] ?? null) && 'eq' === ($filter['expr'] ?? null)) {
+                unset($args['filter']['force'][$key]);
+                $qb->andWhere('tq.isShared = :shared OR COALESCE(IDENTITY(tq.owner), tq.createdBy) = :recordsOfUser')
+                    ->setParameter('shared', true)
+                    ->setParameter('recordsOfUser', (int) $filter['value']);
+            }
+        }
+
+        $args['qb'] = $qb;
+
+        return parent::getEntities($args);
+    }
+
+    /**
      * @return array<array<string>>
      */
     protected function getDefaultOrder(): array

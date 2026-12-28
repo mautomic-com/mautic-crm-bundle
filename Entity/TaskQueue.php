@@ -16,6 +16,9 @@ use Symfony\Component\Validator\Mapping\ClassMetadata;
 
 class TaskQueue extends FormEntity
 {
+    /** Mautic asks for the permission "mautomic_crm:export:enable" with it */
+    public const ENTITY_NAME = 'mautomic_crm';
+
     private ?int $id = null;
 
     private ?string $name = null;
@@ -125,6 +128,14 @@ class TaskQueue extends FormEntity
         $this->description = $description;
 
         return $this;
+    }
+
+    /**
+     * Whose record it is: like a contact in Mautic, it belongs to its owner, or to whoever created it when it has none.
+     */
+    public function getPermissionUser(): ?int
+    {
+        return $this->owner?->getId() ?? $this->getCreatedBy();
     }
 
     public function getOwner(): ?User

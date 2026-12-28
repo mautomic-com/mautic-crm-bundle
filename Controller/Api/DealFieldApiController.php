@@ -44,7 +44,7 @@ class DealFieldApiController extends CommonApiController
         $this->entityClass     = DealField::class;
         $this->entityNameOne   = 'dealField';
         $this->entityNameMulti = 'mautomic_deal_fields';
-        $this->permissionBase  = 'mautomic_crm:deals';
+        $this->permissionBase  = 'mautomic_crm:settings';
 
         parent::__construct($security, $translator, $entityResultHelper, $router, $formFactory, $appVersion, $requestStack, $doctrine, $modelFactory, $dispatcher, $coreParametersHelper);
     }

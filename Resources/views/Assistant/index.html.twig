@@ -1,0 +1,106 @@
+{# Keys for assistants. Needs isOn, canTurnOn, newKey (only right after it was made), name (typed before an error),
+   lifetimes, address, isSecure and accessKeys. #}
+{% extends '@MauticCore/Default/content.html.twig' %}
+
+{% block mauticContent %}mautomic_crm_assistant{% endblock %}
+
+{% block headerTitle %}{{ 'mautomic_crm.assistant.title'|trans }}{% endblock %}
+
+{% block content %}
+  {% set token = csrf_token(constant('MauticPlugin\\MautomicCrmBundle\\Controller\\AssistantController::CSRF_TOKEN_ID')) %}
+  <div class="crm-assistant">
+      <p>{{ 'mautomic_crm.assistant.intro'|trans }}</p>
+      <p class="text-muted">{{ 'mautomic_crm.assistant.privacy'|trans }}</p>
+
+      {% if not isOn %}
+          <div class="alert alert-info" id="assistant-off">
+              {{ 'mautomic_crm.assistant.off'|trans }}
+              {% if canTurnOn %}<a href="{{ path('mautic_mautomic_crm_settings_index') }}#assistant">{{ 'mautomic_crm.assistant.turn_on'|trans }}</a>{% endif %}
+          </div>
+      {% endif %}
+
+      {# Mautic copies what is in data-copy #}
+      {% if newKey %}
+          <section class="crm-assistant__new" id="new-key">
+              <h4>{{ 'mautomic_crm.assistant.key.new'|trans }}</h4>
+              <p>{{ 'mautomic_crm.assistant.key.once'|trans }}</p>
+              {% if not isSecure %}<div class="alert alert-warning">{{ 'mautomic_crm.assistant.not_secure'|trans }}</div>{% endif %}
+              {% for label, value in {
+                  'mautomic_crm.assistant.key': newKey,
+                  'mautomic_crm.assistant.address': address,
+                  'mautomic_crm.assistant.command': 'claude mcp add --transport http mautic-crm ' ~ address ~ ' --header "Authorization: Bearer ' ~ newKey ~ '"',
+              } %}
+                  <label class="control-label" for="assistant-value-{{ loop.index }}">{{ label|trans }}</label>
+                  <div class="crm-assistant__copy">
+                      <input type="text" class="form-control" id="assistant-value-{{ loop.index }}" value="{{ value }}" readonly onfocus="this.select()">
+                      <button type="button" class="btn btn-tertiary btn-nospin" data-copy="{{ value }}">{{ 'mautomic_crm.assistant.copy'|trans }}</button>
+                  </div>
+              {% endfor %}
+              <p class="text-muted">{{ 'mautomic_crm.assistant.other_apps'|trans }}</p>
+          </section>
+      {% endif %}
+
+      {% if isOn %}
+          <form method="post" action="{{ path('mautic_mautomic_crm_assistant') }}" class="crm-assistant__form" id="assistant-new">
+              <input type="hidden" name="_token" value="{{ token }}">
+              <div>
+                  <label class="control-label" for="assistant-name">{{ 'mautomic_crm.assistant.key.name'|trans }}</label>
+                  <input type="text" id="assistant-name" name="name" class="form-control" value="{{ name }}" maxlength="100" required placeholder="{{ 'mautomic_crm.assistant.key.example'|trans }}">
+              </div>
+              <div>
+                  <label class="control-label" for="assistant-days">{{ 'mautomic_crm.assistant.key.lifetime'|trans }}</label>
+                  <select id="assistant-days" name="days" class="form-control not-chosen">
+                      {% for days in lifetimes %}
+                          <option value="{{ days }}"{{ days == 90 ? ' selected' }}>{{ 'mautomic_crm.deal.days'|trans({'%count%': days}) }}</option>
+                      {% endfor %}
+                  </select>
+              </div>
+              <button type="submit" class="btn btn-primary btn-nospin">{{ 'mautomic_crm.assistant.key.create'|trans }}</button>
+          </form>
+      {% endif %}
+
+      {% if accessKeys is not empty %}
+          <h4>{{ 'mautomic_crm.assistant.keys'|trans }}</h4>
+          <div class="crm-assistant__scroll">
+              <table class="table" id="assistant-keys">
+                  <thead>
+                      <tr>
+                          <th scope="col">{{ 'mautomic_crm.assistant.key.name'|trans }}</th>
+                          <th scope="col">{{ 'mautomic_crm.goal.person'|trans }}</th>
+                          <th scope="col">{{ 'mautomic_crm.assistant.key.last_used'|trans }}</th>
+                          <th scope="col">{{ 'mautomic_crm.assistant.key.expires'|trans }}</th>
+                          <th scope="col"><span class="sr-only">{{ 'mautomic_crm.assistant.key.delete'|trans }}</span></th>
+                      </tr>
+                  </thead>
+                  <tbody>
+                      {% for key in accessKeys %}
+                          <tr>
+                              <td>{{ key.name }}</td>
+                              <td>{{ key.user.name }}</td>
+                              <td>{{ key.lastUsedAt ? dateToFull(key.lastUsedAt) : 'mautomic_crm.assistant.key.never'|trans }}</td>
+                              <td>{% if key.isExpired %}<span class="label label-default">{{ 'mautomic_crm.assistant.key.expired'|trans }}</span>{% else %}{{ key.expiresAt|date('Y-m-d') }}{% endif %}</td>
+                              <td class="text-right">
+                                  <form method="post" action="{{ path('mautic_mautomic_crm_assistant_delete', {keyId: key.id}) }}" onsubmit="return confirm({{ 'mautomic_crm.assistant.key.confirm'|trans({'%name%': key.name})|json_encode|e('html_attr') }})">
+                                      <input type="hidden" name="_token" value="{{ token }}">
+                                      <button type="submit" class="btn btn-tertiary btn-sm btn-nospin">{{ 'mautomic_crm.assistant.key.delete'|trans }}</button>
+                                  </form>
+                              </td>
+                          </tr>
+                      {% endfor %}
+                  </tbody>
+              </table>
+          </div>
+      {% endif %}
+  </div>
+  <style>
+      .crm-assistant { max-width: 860px; padding: 8px 0 24px; }
+      .crm-assistant h4 { margin: 0 0 12px; font-weight: 600; }
+      .crm-assistant__new { margin: 16px 0 24px; padding: 16px; border: 1px solid var(--border-subtle-01, #e0e0e0); border-radius: 8px; background: var(--layer-01, #f4f4f4); }
+      .crm-assistant__copy { display: flex; gap: 8px; margin-bottom: 12px; }
+      .crm-assistant__copy input { flex: 1; min-width: 0; font-family: monospace; }
+      .crm-assistant__form { display: grid; grid-template-columns: minmax(0, 1fr) 160px auto; gap: 12px; align-items: end; margin: 20px 0 32px; }
+      .crm-assistant__scroll { overflow-x: auto; }
+      .crm-assistant .table td { vertical-align: middle; }
+      @media (max-width: 600px) { .crm-assistant__form { grid-template-columns: minmax(0, 1fr); } }
+  </style>
+{% endblock %}

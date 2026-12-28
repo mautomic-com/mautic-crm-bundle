@@ -20,6 +20,9 @@ use Symfony\Component\Validator\Mapping\ClassMetadata;
 
 class Deal extends FormEntity
 {
+    /** Mautic asks for the permission "mautomic_crm:export:enable" with it */
+    public const ENTITY_NAME = 'mautomic_crm';
+
     private ?int $id = null;
 
     private ?string $name = null;
@@ -30,6 +33,10 @@ class Deal extends FormEntity
 
     private ?string $currency = null;
 
+    private ?string $source = null;
+
+    private ?string $externalId = null;
+
     /**
      * When the deal is planned to close.
      */
@@ -39,6 +46,9 @@ class Deal extends FormEntity
      * When the deal was won or lost, null while it is open.
      */
     private ?\DateTimeInterface $closedAt = null;
+
+    /** When the deal came to its stage */
+    private ?\DateTimeInterface $stageSince = null;
 
     private ?LostReason $lostReason = null;
 
@@ -76,8 +86,10 @@ class Deal extends FormEntity
 
     public function __clone()
     {
-        $this->id       = null;
-        $this->closedAt = null;
+        $this->id         = null;
+        $this->externalId = null;
+        $this->closedAt   = null;
+        $this->stageSince = null;
 
         $people       = $this->people;
         $this->people = new ArrayCollection();
@@ -94,6 +106,7 @@ class Deal extends FormEntity
 
         $builder->setTable('mautomic_deals')
             ->setCustomRepositoryClass(DealRepository::class)
+            ->addIndex(['external_id'], 'mautomic_deal_external')
             ->addIndex(['name'], 'mautomic_deal_name')
             ->addIndex(['pipeline_id', 'stage_id'], 'mautomic_deal_pipeline_stage');
 
@@ -108,11 +121,15 @@ class Deal extends FormEntity
             ->build();
 
         $builder->addNullableField('currency', 'string');
+        $builder->addNullableField('source', 'string');
+        $builder->addNamedField('externalId', 'string', 'external_id', true);
 
         $builder->createField('closeDate', 'date')
             ->columnName('close_date')
             ->nullable()
             ->build();
+
+        $builder->addNamedField('stageSince', 'datetime', 'stage_since', true);
 
         $builder->createField('closedAt', 'datetime')
             ->columnName('closed_at')
@@ -167,8 +184,11 @@ class Deal extends FormEntity
             ->addProperties([
                 'description',
                 'currency',
+                'source',
+                'externalId',
                 'closeDate',
                 'closedAt',
+                'stageSince',
                 'lostReason',
                 'lostComment',
                 'pipeline',
@@ -184,6 +204,22 @@ class Deal extends FormEntity
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    /**
+     * ID of this record in the system it was imported from.
+     */
+    public function getExternalId(): ?string
+    {
+        return $this->externalId;
+    }
+
+    public function setExternalId(?string $externalId): self
+    {
+        $this->isChanged('externalId', $externalId);
+        $this->externalId = $externalId;
+
+        return $this;
     }
 
     public function getName(): ?string
@@ -225,6 +261,23 @@ class Deal extends FormEntity
         return $this;
     }
 
+    /**
+     * Where the deal came from; null means unknown. See Helper\DealSource.
+     */
+    public function getSource(): ?string
+    {
+        return $this->source;
+    }
+
+    public function setSource(?string $source): self
+    {
+        $source = trim((string) $source) ?: null;
+        $this->isChanged('source', $source);
+        $this->source = $source;
+
+        return $this;
+    }
+
     public function getCurrency(): ?string
     {
         return $this->currency;
@@ -232,6 +285,7 @@ class Deal extends FormEntity
 
     public function setCurrency(?string $currency): self
     {
+        $currency = strtoupper(trim((string) $currency)) ?: null;
         $this->isChanged('currency', $currency);
         $this->currency = $currency;
 
@@ -254,6 +308,42 @@ class Deal extends FormEntity
     public function getClosedAt(): ?\DateTimeInterface
     {
         return $this->closedAt;
+    }
+
+    public function getStageSince(): ?\DateTimeInterface
+    {
+        return $this->stageSince;
+    }
+
+    public function setStageSince(\DateTimeInterface $stageSince): self
+    {
+        $this->stageSince = $stageSince;
+
+        return $this;
+    }
+
+    /**
+     * Midnights since the deal came to its stage, in the time zone of the user. Closed deals don't count them.
+     */
+    public function getDaysInStage(\DateTimeImmutable $today = new \DateTimeImmutable('today')): ?int
+    {
+        if (null === $this->stageSince || Stage::TYPE_OPEN !== $this->stage?->getType()) {
+            return null;
+        }
+
+        $since = \DateTimeImmutable::createFromInterface($this->stageSince)->setTimezone($today->getTimezone())->setTime(0, 0);
+
+        return max(0, (int) $since->diff($today)->format('%r%a'));
+    }
+
+    /**
+     * Whether the deal has been in its stage for too long, see DealRepository::addStuckCondition() for the same in a query.
+     */
+    public function isStuck(): bool
+    {
+        $limit = $this->stage?->getDayLimit();
+
+        return null !== $limit && $this->getDaysInStage() >= $limit;
     }
 
     public function setClosedAt(?\DateTimeInterface $closedAt): self
@@ -468,6 +558,14 @@ class Deal extends FormEntity
         $this->company = $company;
 
         return $this;
+    }
+
+    /**
+     * Whose record it is: like a contact in Mautic, it belongs to its owner, or to whoever created it when it has none.
+     */
+    public function getPermissionUser(): ?int
+    {
+        return $this->owner?->getId() ?? $this->getCreatedBy();
     }
 
     public function getOwner(): ?User

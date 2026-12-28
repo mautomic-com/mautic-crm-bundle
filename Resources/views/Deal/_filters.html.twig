@@ -1,6 +1,6 @@
 {# Filters of the board and of the deal list, as chips and a form. Needs filters: route and params of the page, query,
    owners, companies, periods and unknown (the text for a value that is not among the choices).
-   The board adds userId, total and shown (numbers of deals), the list adds pipelines, statuses and fields.
+   The board adds userId, total and shown (numbers of deals), the list adds pipelines, statuses, sources and fields.
    The filters are part of the address, so a copied link opens the same view. #}
 {% set query = filters.query %}
 {% set unknown = filters.unknown|trans %}
@@ -28,6 +28,9 @@
 {% if query.company is defined %}
     {% set chips = chips|merge([{'rest': query|filter((value, key) => key not in ['company']), 'label': 'mautomic_crm.deal.company'|trans, 'value': filters.companies[query.company] ?? unknown}]) %}
 {% endif %}
+{% if query.source is defined %}
+    {% set chips = chips|merge([{'rest': query|filter((value, key) => key not in ['source']), 'label': 'mautomic_crm.deal.source'|trans, 'value': query.source == constant('MauticPlugin\\MautomicCrmBundle\\Helper\\DealFilters::UNKNOWN_SOURCE') ? 'mautomic_crm.deal.source.unknown'|trans : query.source}]) %}
+{% endif %}
 {% if query.close is defined %}
     {% set chips = chips|merge([{'rest': query|filter((value, key) => key not in ['close']), 'label': closeLabel, 'value': ('mautomic_crm.deal.filter.' ~ query.close)|trans}]) %}
 {% elseif query.from is defined or query.to is defined %}
@@ -39,6 +42,9 @@
         'label': 'mautomic_crm.deal.amount'|trans,
         'value': (query.min is defined ? query.min|number_format(2) : '…') ~ ' – ' ~ (query.max is defined ? query.max|number_format(2) : '…'),
     }]) %}
+{% endif %}
+{% if query.stuck is defined %}
+    {% set chips = chips|merge([{'rest': query|filter((value, key) => key not in ['stuck']), 'label': 'mautomic_crm.deal.filter.stuck'|trans, 'value': null}]) %}
 {% endif %}
 {% for field in filters.fields|default([]) %}
     {% set value = query.cf[field.alias] ?? null %}
@@ -60,7 +66,7 @@
     <div class="crm-filters__bar">
         {% for chip in chips %}
             <span class="crm-filters__chip">
-                {{ chip.label }}: {{ chip.value }}
+                {{ chip.label }}{% if chip.value is not null %}: {{ chip.value }}{% endif %}
                 <a href="{{ path(filters.route, filters.params|merge(chip.rest)) }}"
                    aria-label="{{ 'mautomic_crm.deal.filter.remove'|trans({'%name%': chip.label}) }}"><i class="ri-close-line" aria-hidden="true"></i></a>
             </span>
@@ -75,9 +81,15 @@
                 {{ 'mautomic_crm.deal.filter.mine'|trans }}
             </a>
         {% endif %}
+        {% if query.stuck is not defined %}
+            <a class="btn btn-tertiary btn-sm" id="deal-filter-stuck" href="{{ path(filters.route, filters.params|merge(query)|merge({'stuck': 1})) }}">
+                {{ 'mautomic_crm.deal.filter.stuck'|trans }}
+            </a>
+        {% endif %}
     </div>
 
     <form id="deal-filter-form" class="crm-filters__form" method="get" action="{{ path(filters.route, filters.params) }}" hidden>
+        {% if query.stuck is defined %}<input type="hidden" name="stuck" value="1">{% endif %}
         {% if filters.pipelines is defined %}
             <div>
                 <label class="control-label" for="deal-filter-pipeline">{{ 'mautomic_crm.deal.pipeline'|trans }}</label>
@@ -129,6 +141,19 @@
                 {% endfor %}
             </select>
         </div>
+        {% if filters.sources is defined %}
+            {% set unknownSource = constant('MauticPlugin\\MautomicCrmBundle\\Helper\\DealFilters::UNKNOWN_SOURCE') %}
+            <div>
+                <label class="control-label" for="deal-filter-source">{{ 'mautomic_crm.deal.source'|trans }}</label>
+                <select id="deal-filter-source" name="source" class="form-control">
+                    <option value="">{{ 'mautomic_crm.deal.filter.any'|trans }}</option>
+                    {% for source in filters.sources %}
+                        <option value="{{ source }}"{{ source == (query.source ?? null) ? ' selected' }}>{{ source }}</option>
+                    {% endfor %}
+                    <option value="{{ unknownSource }}"{{ unknownSource == (query.source ?? null) ? ' selected' }}>{{ 'mautomic_crm.deal.source.unknown'|trans }}</option>
+                </select>
+            </div>
+        {% endif %}
         {% set isCustom = query.from is defined or query.to is defined %}
         <div>
             <label class="control-label" for="deal-filter-close">{{ closeLabel }}</label>

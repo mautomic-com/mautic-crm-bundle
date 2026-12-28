@@ -15,6 +15,16 @@
                 <th scope="row">{{ 'mautomic_crm.deal.pipeline'|trans }}</th>
                 <td>{{ item.pipeline.name }}</td>
             </tr>
+            {% if item.daysInStage is not null %}
+                <tr id="deal-days">
+                    <th scope="row">{{ 'mautomic_crm.deal.days.title'|trans }}</th>
+                    <td>{{ include('@MautomicCrm/Deal/_days.html.twig', {'deal': item}, with_context = false) }}</td>
+                </tr>
+            {% endif %}
+            <tr id="deal-source">
+                <th scope="row">{{ 'mautomic_crm.deal.source'|trans }}</th>
+                <td>{{ item.source ?? 'mautomic_crm.deal.source.unknown'|trans }}</td>
+            </tr>
             {% for field in customFields|default([]) %}
                 {% set value = customFieldValues[field.alias] ?? '' %}
                 {% if value is not same as('') %}

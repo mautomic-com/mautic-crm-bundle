@@ -12,6 +12,7 @@ use Mautic\CoreBundle\Helper\AppVersion;
 use Mautic\CoreBundle\Helper\CoreParametersHelper;
 use Mautic\CoreBundle\Security\Permissions\CorePermissions;
 use Mautic\CoreBundle\Translation\Translator;
+use MauticPlugin\MautomicCrmBundle\Helper\RecordVisibility;
 use MauticPlugin\MautomicCrmBundle\Model\ForecastModel;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Form\FormFactoryInterface;
@@ -38,6 +39,7 @@ class ForecastApiController extends CommonApiController
         EventDispatcherInterface $dispatcher,
         CoreParametersHelper $coreParametersHelper,
         ForecastModel $forecastModel,
+        private RecordVisibility $visibility,
     ) {
         $this->forecastModel = $forecastModel;
 
@@ -46,13 +48,13 @@ class ForecastApiController extends CommonApiController
 
     public function getAction(Request $request): Response
     {
-        if (!$this->security->isGranted('mautomic_crm:deals:view')) {
+        if (!$this->visibility->canView('deals')) {
             return $this->accessDenied();
         }
 
         $pipelineId = $request->query->getInt('pipeline', 0) ?: null;
 
-        $data = $this->forecastModel->getForecastData($pipelineId);
+        $data = $this->forecastModel->getForecastData($pipelineId, $request->query->get('currency'));
 
         return new JsonResponse($data);
     }

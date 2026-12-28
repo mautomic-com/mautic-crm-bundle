@@ -37,8 +37,8 @@
                         {{ include('@MauticCore/Helper/list_actions.html.twig', {
                             'item': item,
                             'templateButtons': {
-                                'edit': securityHasEntityAccess(permissions['mautomic_crm:deals:editown'], permissions['mautomic_crm:deals:editother'], item.createdBy),
-                                'delete': securityHasEntityAccess(permissions['mautomic_crm:deals:deleteown'], permissions['mautomic_crm:deals:deleteother'], item.createdBy),
+                                'edit': securityHasEntityAccess(permissions['mautomic_crm:settings:editown'], permissions['mautomic_crm:settings:editother'], item.createdBy),
+                                'delete': securityHasEntityAccess(permissions['mautomic_crm:settings:deleteown'], permissions['mautomic_crm:settings:deleteother'], item.createdBy),
                             },
                             'routeBase': 'mautic_mautomic_crm_lost_reason',
                             'translationBase': 'mautomic_crm.lost_reason',

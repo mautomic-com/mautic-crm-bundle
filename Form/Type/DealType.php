@@ -18,12 +18,13 @@ use Mautic\UserBundle\Form\Type\UserListType;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealField;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\DealFieldValueRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\LostReasonRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use MauticPlugin\MautomicCrmBundle\Entity\StageRepository;
-use MauticPlugin\MautomicCrmBundle\Form\RecordChoices;
+use MauticPlugin\MautomicCrmBundle\Form\CustomFieldValues;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -37,6 +38,8 @@ use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Component\Validator\Constraints\Callback;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
@@ -47,6 +50,7 @@ class DealType extends AbstractType
     public function __construct(
         private EntityManagerInterface $entityManager,
         private DealFieldRepository $dealFieldRepository,
+        private DealFieldValueRepository $dealFieldValueRepository,
         private LostReasonRepository $lostReasonRepository,
         private TranslatorInterface $translator,
     ) {
@@ -78,10 +82,29 @@ class DealType extends AbstractType
             'currency'   => false,
         ]);
 
+        $currentCurrency = ($options['data'] ?? null) instanceof Deal ? $options['data']->getCurrency() : null;
         $builder->add('currency', TextType::class, [
             'label'      => 'mautomic_crm.deal.currency',
             'label_attr' => ['class' => 'control-label'],
-            'attr'       => ['class' => 'form-control', 'maxlength' => 3],
+            'attr'       => ['class' => 'form-control', 'maxlength' => 3, 'placeholder' => 'EUR'],
+            'required'   => false,
+            // Whatever a deal already has stays, so that it can still be edited
+            'constraints' => new Callback(static function (?string $currency, ExecutionContextInterface $context) use ($currentCurrency): void {
+                if (null !== $currency && 1 !== preg_match('/^[a-z]{3}$/i', $currency) && $currency !== $currentCurrency) {
+                    $context->addViolation('mautomic_crm.deal.currency.invalid');
+                }
+            }),
+        ]);
+
+        $builder->add('source', TextType::class, [
+            'label'      => 'mautomic_crm.deal.source',
+            'label_attr' => ['class' => 'control-label'],
+            'attr'       => [
+                'class'       => 'form-control',
+                'maxlength'   => 191,
+                'list'        => 'deal-sources',
+                'placeholder' => null === ($options['data'] ?? null)?->getId() ? 'mautomic_crm.deal.source.auto' : 'mautomic_crm.deal.source.unknown',
+            ],
             'required'   => false,
         ]);
 
@@ -98,14 +121,12 @@ class DealType extends AbstractType
             'choice_label' => 'name',
             'label'        => 'mautomic_crm.deal.pipeline',
             'label_attr'   => ['class' => 'control-label'],
-            'attr'         => [
-                'class'              => 'form-control',
-                'data-stage-target'  => '#deal_stage',
-            ],
+            'attr'          => ['class' => 'form-control'],
             'required'      => true,
             'query_builder' => fn (PipelineRepository $repo) => $repo->createQueryBuilder('p')
-                ->where('p.isPublished = :published')
+                ->where('p.isPublished = :published OR p.id = :current')
                 ->setParameter('published', true)
+                ->setParameter('current', ($options['data'] ?? null) instanceof Deal ? (int) $options['data']->getPipeline()?->getId() : 0)
                 ->orderBy('p.name', 'ASC'),
         ]);
 
@@ -115,34 +136,30 @@ class DealType extends AbstractType
             'label'         => 'mautomic_crm.deal.stage',
             'label_attr'    => ['class' => 'control-label'],
             'attr'          => ['class' => 'form-control'],
-            'choice_attr'   => static fn (Stage $stage): array => ['data-type' => $stage->getType()],
+            'group_by'      => static fn (Stage $stage): string => (string) $stage->getPipeline()?->getName(),
+            'choice_attr'   => static fn (Stage $stage): array => ['data-type' => $stage->getType(), 'data-pipeline' => $stage->getPipeline()?->getId()],
             'required'      => true,
             'query_builder' => fn (StageRepository $repo) => $repo->createQueryBuilder('s')
-                ->orderBy('s.order', 'ASC'),
+                ->addSelect('p')
+                ->join('s.pipeline', 'p')
+                ->orderBy('p.name', 'ASC')
+                ->addOrderBy('s.order', 'ASC'),
         ]);
 
         $this->addLostFields($builder, $options);
 
-        $builder->add('contact', EntityType::class, [
-            'class'         => Lead::class,
-            'choice_label'  => fn (Lead $lead) => $lead->getName() ?: $lead->getEmail() ?: 'Contact #'.$lead->getId(),
-            'label'         => 'mautomic_crm.deal.contact',
-            'label_attr'    => ['class' => 'control-label'],
-            'attr'          => ['class' => 'form-control'],
-            'required'      => false,
-            'placeholder'   => '',
-            'query_builder' => RecordChoices::contacts(($options['data'] ?? null) instanceof Deal ? $options['data']->getContact() : null),
+        $builder->add('contact', RecordType::class, [
+            'class'    => Lead::class,
+            'label'    => 'mautomic_crm.deal.contact',
+            'required' => false,
+            'selected' => ($options['data'] ?? null) instanceof Deal ? $options['data']->getContact() : null,
         ]);
 
-        $builder->add('company', EntityType::class, [
-            'class'         => Company::class,
-            'choice_label'  => 'name',
-            'label'         => 'mautomic_crm.deal.company',
-            'label_attr'    => ['class' => 'control-label'],
-            'attr'          => ['class' => 'form-control'],
-            'required'      => false,
-            'placeholder'   => '',
-            'query_builder' => RecordChoices::companies(($options['data'] ?? null) instanceof Deal ? $options['data']->getCompany() : null),
+        $builder->add('company', RecordType::class, [
+            'class'    => Company::class,
+            'label'    => 'mautomic_crm.deal.company',
+            'required' => false,
+            'selected' => ($options['data'] ?? null) instanceof Deal ? $options['data']->getCompany() : null,
         ]);
 
         $builder->add(
@@ -179,7 +196,8 @@ class DealType extends AbstractType
     {
         $resolver->setDefaults([
             'data_class'          => Deal::class,
-            'custom_field_values' => [],
+            // Values by alias, or null for those of the deal
+            'custom_field_values' => null,
             // The API may set a deal to lost without a reason
             'ask_lost_reason'     => false,
         ]);
@@ -229,20 +247,15 @@ class DealType extends AbstractType
     private function addCustomFields(FormBuilderInterface $builder, array $options): void
     {
         $publishedFields   = $this->dealFieldRepository->getPublishedFields();
-        $customFieldValues = $options['custom_field_values'] ?? [];
+        $dealId            = ($options['data'] ?? null) instanceof Deal ? (int) $options['data']->getId() : 0;
+        $customFieldValues = $options['custom_field_values'] ?? ($dealId > 0 ? $this->dealFieldValueRepository->getValuesForDeal($dealId) : []);
 
         foreach ($publishedFields as $field) {
             $fieldName    = 'cf_'.$field->getAlias();
             $fieldOptions = $this->getFieldFormOptions($field);
 
             if (isset($customFieldValues[$field->getAlias()])) {
-                $value = $customFieldValues[$field->getAlias()];
-
-                if ('boolean' === $field->getType()) {
-                    $value = (bool) $value ? 1 : 0;
-                }
-
-                $fieldOptions['options']['data'] = $value;
+                $fieldOptions['options']['data'] = CustomFieldValues::toForm($field, (string) $customFieldValues[$field->getAlias()]);
             }
 
             $builder->add($fieldName, $fieldOptions['type'], $fieldOptions['options']);
@@ -283,6 +296,7 @@ class DealType extends AbstractType
                 'type'    => DateType::class,
                 'options' => array_merge($baseOptions, [
                     'widget' => 'single_text',
+                    'input'  => 'string',
                 ]),
             ],
             'boolean' => [

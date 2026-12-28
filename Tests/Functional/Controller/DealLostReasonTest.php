@@ -212,11 +212,11 @@ final class DealLostReasonTest extends MauticMysqlTestCase
         $deal->setClosedAt(new \DateTime('-13 months'));
         $this->em->flush();
 
-        $rows = $this->client->request('GET', '/s/mautomic/dashboard')->filter('#lost-reasons tbody tr')
-            ->each(static fn (Crawler $row): array => $row->filter('td')->each(static fn (Crawler $cell): string => trim($cell->text())));
+        $rows = $this->client->request('GET', '/s/mautomic/dashboard')->filter('#lost-reasons dt')
+            ->each(static fn (Crawler $row): array => [trim($row->innerText()), $row->nextAll()->first()->text(), $row->filter('small')->text()]);
 
-        $this->assertSame(['No response', '50%', '2'], $rows[0]);
-        $this->assertEqualsCanonicalizing([['Price too high', '25%', '1'], ['No reason given', '25%', '1']], [$rows[1], $rows[2]]);
+        $this->assertSame(['No response', '50%', '2 deals'], $rows[0]);
+        $this->assertEqualsCanonicalizing([['Price too high', '25%', '1 deal'], ['No reason given', '25%', '1 deal']], [$rows[1], $rows[2]]);
         $this->assertCount(3, $rows);
 
         $this->client->request('GET', '/s/mautomic/dashboard?pipeline=999999');

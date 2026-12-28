@@ -7,10 +7,7 @@ namespace MauticPlugin\MautomicCrmBundle\Form\Type;
 use Mautic\CoreBundle\Form\Type\FormButtonsType;
 use Mautic\LeadBundle\Entity\Lead;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
-use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Note;
-use MauticPlugin\MautomicCrmBundle\Form\RecordChoices;
-use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
@@ -42,29 +39,20 @@ class NoteType extends AbstractType
             ],
         ]);
 
-        $builder->add('deal', EntityType::class, [
-            'class'         => Deal::class,
-            'choice_label'  => 'name',
-            'label'         => 'mautomic_crm.note.deal',
-            'label_attr'    => ['class' => 'control-label'],
-            'attr'          => ['class' => 'form-control'],
-            'required'      => false,
-            'placeholder'   => 'mautomic_crm.note.deal.choose',
-            'query_builder' => fn (DealRepository $repo) => $repo->createQueryBuilder('d')
-                ->where('d.isPublished = :published')
-                ->setParameter('published', true)
-                ->orderBy('d.name', 'ASC'),
+        $builder->add('deal', RecordType::class, [
+            'class'    => Deal::class,
+            'label'    => 'mautomic_crm.note.deal',
+            'required' => false,
+            'placeholder' => 'mautomic_crm.note.deal.choose',
+            'selected' => ($options['data'] ?? null) instanceof Note ? $options['data']->getDeal() : null,
         ]);
 
-        $builder->add('contact', EntityType::class, [
-            'class'         => Lead::class,
-            'choice_label'  => fn (Lead $lead) => $lead->getName() ?: $lead->getEmail() ?: 'Contact #'.$lead->getId(),
-            'label'         => 'mautomic_crm.note.contact',
-            'label_attr'    => ['class' => 'control-label'],
-            'attr'          => ['class' => 'form-control'],
-            'required'      => false,
-            'placeholder'   => 'mautomic_crm.note.contact.choose',
-            'query_builder' => RecordChoices::contacts(($options['data'] ?? null) instanceof Note ? $options['data']->getContact() : null),
+        $builder->add('contact', RecordType::class, [
+            'class'    => Lead::class,
+            'label'    => 'mautomic_crm.note.contact',
+            'required' => false,
+            'placeholder' => 'mautomic_crm.note.contact.choose',
+            'selected' => ($options['data'] ?? null) instanceof Note ? $options['data']->getContact() : null,
         ]);
 
         if (!empty($options['action'])) {
