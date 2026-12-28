@@ -22,7 +22,7 @@ HubSpot-style CRM plugin for [Mautic](https://mautic.org/) 7 — deals, pipeline
 ![Task list](docs/images/tasks.png)
 *Tasks: completed with one click, with the deal and the person they are about*
 
-The people, companies and amounts in the screenshots are made up.
+The screenshots show Mautic in its default look. The people, companies and amounts in them are made up.
 
 ## Features
 
@@ -75,6 +75,8 @@ The action form lets you configure all deal properties:
 | **Pipeline** | Yes | Which sales pipeline to create the deal in. |
 | **Stage** | No | Starting stage within the pipeline. Defaults to the first stage if not specified or if it belongs to another pipeline. |
 
+The new deal has no owner. Until somebody sets one, people who may view only their own deals don't see it.
+
 ### Contact Field Tokens
 
 The **Deal Name** field supports `{contactfield=X}` tokens that are replaced with the contact's actual field values when the deal is created. This allows each deal to be uniquely named per contact.
@@ -100,11 +102,8 @@ php bin/console mautic:segments:update
 # Add contacts to campaigns based on segments
 php bin/console mautic:campaigns:rebuild
 
-# Evaluate and trigger campaign events
+# Run the campaign events that are due (including deal creation)
 php bin/console mautic:campaigns:trigger
-
-# Execute queued campaign actions (including deal creation)
-php bin/console mautic:campaigns:execute
 ```
 
 In production, these commands should be scheduled via cron (typically every 1-5 minutes).
@@ -117,13 +116,14 @@ an email three days after a deal reaches "Proposal".
 - **Moved to** is the stage, listed as "Pipeline > Stage". **From** is optional.
 - It applies to the primary contact of the deal. Turn on **All people on the deal** to include the others.
 - It reacts at once, wherever the deal is moved: on the board, in a form, through the API, or by a campaign.
-- The contact has to be in the campaign before the deal moves, for example through a segment with the "Deal pipeline" filter.
+- The contact has to be in the campaign before the deal moves, for example through a segment with the "Has deal in pipeline" filter.
 
 ## My Tasks for Today
 
 **CRM > Task Queues** has two queues that are always up to date: **Today** and **Overdue**. They hold your own open tasks, those
 where you are in **Assigned To**, and days follow the time zone in your Mautic account. **Start** shows the tasks one by one.
-**Done** completes a task, **Skip** leaves it open for the next time you start.
+**Done** completes a task. **Skip** leaves it open: it comes back the next time you start **Today** or **Overdue**. In a queue you
+made yourself it stays skipped until you add it again.
 
 To see your tasks when you open Mautic, add the **My tasks** widget to the main dashboard: **Add widget**, then **CRM Widgets >
 My tasks**.
@@ -238,7 +238,7 @@ and for others you choose what they are. Then you see a preview:
 Good to know:
 
 - Map the ID of the deals ("Record ID" in HubSpot). With it, importing the file again updates the deals; without it, they
-  are created again. A file from **Export** has the "Mautomic deal ID", so you can change deals in Excel and import them back.
+  are created again. A file from **Export** has the "Mautic deal ID", so you can change deals in Excel and import them back.
 - An empty cell never deletes a value.
 - People are matched by email address and companies by name. Missing ones are created if you may create contacts.
 - A won or lost deal is closed on "Closed on", or on its close date, not today. Campaigns don't start for imported deals.

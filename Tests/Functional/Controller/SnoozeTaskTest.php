@@ -46,6 +46,19 @@ final class SnoozeTaskTest extends MauticMysqlTestCase
         $this->assertSame('open', $task->getStatus());
     }
 
+    public function testTheLabelOfAnUrgentTaskStandsOutMost(): void
+    {
+        $task = $this->createTask('Call Marta', 'today 23:59');
+
+        foreach (['urgent' => 'danger', 'high' => 'warning', 'normal' => 'info', 'low' => 'default'] as $priority => $color) {
+            $task->setPriority($priority);
+            $this->em->persist($task);
+            $this->em->flush();
+            $label = $this->client->request('GET', self::TODAY.'?start=1')->filter('#focusCard .panel-heading .label');
+            $this->assertSame('label label-'.$color, $label->attr('class'), $priority);
+        }
+    }
+
     public function testATaskSnoozedForAnHourComesBackAfterIt(): void
     {
         $task = $this->createTask('Call Marta', 'today 23:59');

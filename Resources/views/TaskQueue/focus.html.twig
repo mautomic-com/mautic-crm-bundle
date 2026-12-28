@@ -30,7 +30,7 @@
                 <h3 class="panel-title">
                     <strong>{{ task.title }}</strong>
                     <span class="pull-right" style="margin-left: 8px;">
-                        <span class="label label-{{ task.priority == 'high' ? 'danger' : (task.priority == 'low' ? 'default' : 'info') }}">
+                        <span class="label label-{{ {urgent: 'danger', high: 'warning', low: 'default'}[task.priority] ?? 'info' }}">
                             {{ ('mautomic_crm.task.priority.' ~ task.priority)|trans }}
                         </span>
                     </span>
