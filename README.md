@@ -4,11 +4,25 @@ HubSpot-style CRM plugin for [Mautic](https://mautic.org/) 7 — deals, pipeline
 
 ## Screenshots
 
-![Sales Dashboard](docs/images/dashboard.png)
-*Sales Dashboard — KPI cards, pipeline funnel, revenue trends, at-risk deals, and recent activity*
+![Pipeline board with deals in stages](docs/images/pipeline.png)
+*Pipeline board: drag deals between stages, see their days in the stage, and spot the stuck ones*
 
-![Pipeline Board View](docs/images/pipeline.png)
-*Pipeline Board View — Kanban-style deal management with drag-and-drop stages*
+![Sales dashboard with goals and charts](docs/images/dashboard.png)
+*Dashboard: goals of the team, open pipeline by stage, won deals per month, top deals, and why deals were lost*
+
+![Deal page with tasks, files, people and timeline](docs/images/deal.png)
+*Deal page: stages, tasks, files, people with their roles, and one timeline with emails, notes and stage changes*
+
+![Shared inbox of the team](docs/images/inbox.png)
+*Inbox: the mailbox of your team, with the deal and the owner of every conversation*
+
+![Conversation with a customer](docs/images/inbox-conversation.png)
+*Conversation: read and answer emails next to the deal they belong to*
+
+![Task list](docs/images/tasks.png)
+*Tasks: completed with one click, with the deal and the person they are about*
+
+The people, companies and amounts in the screenshots are made up.
 
 ## Features
 
@@ -43,14 +57,14 @@ The plugin adds a **Create Deal** action to Mautic's campaign builder. When a co
 3. **Add the "Create Deal" action** from the action menu in the campaign builder
 
 ![Campaign Builder](docs/images/campaign-builder.png)
-*Campaign builder showing a segment source connected to the Create Deal action*
+*A campaign that creates a deal for webinar guests, then gives a different task when the deal reaches a stage and when it does not*
 
 ### Configuring the Create Deal Action
 
 The action form lets you configure all deal properties:
 
 ![Create Deal Action Form](docs/images/campaign-create-deal-form.png)
-*Create Deal action configuration form in the campaign builder*
+*The form of the Create deal action*
 
 | Field | Required | Description |
 |-------|----------|-------------|
