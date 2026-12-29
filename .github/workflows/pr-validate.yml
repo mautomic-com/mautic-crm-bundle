@@ -169,10 +169,12 @@ jobs:
           --health-retries=5
 
     env:
-      DB: mysql -h 127.0.0.1 -P ${{ job.services.database.ports[3306] }} -u root -N mautic
       PREFIX: ${{ matrix.prefix }}
 
     steps:
+      - name: Database command
+        run: echo "DB=mysql -h 127.0.0.1 -P ${{ job.services.database.ports[3306] }} -u root -N mautic" >> "$GITHUB_ENV"
+
       - name: Checkout plugin
         uses: actions/checkout@v4
         with:
