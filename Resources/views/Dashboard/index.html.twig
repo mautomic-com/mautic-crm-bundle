@@ -6,6 +6,7 @@
 
 {% block actions %}
     <form method="get" action="{{ path('mautic_mautomic_crm_dashboard_index') }}" class="crm-dashboard-filters">
+        {% if goalsView != 'month' %}<input type="hidden" name="goals" value="{{ goalsView }}">{% endif %}
         <select id="pipeline-filter" name="pipeline" class="form-control not-chosen" aria-label="{{ 'mautomic_crm.dashboard.pipeline'|trans }}" onchange="this.form.submit()">
             <option value="">{{ 'mautomic_crm.dashboard.all_pipelines'|trans }}</option>
             {% for pipeline in pipelines %}
@@ -79,9 +80,9 @@
             {label: 'weighted_pipeline', value: ui.money(kpis.weighted_forecast, currency)},
             {label: 'won_this_month', value: kpis.won_count, more: ui.money(kpis.won_value, currency)},
             {label: 'lost_this_month', value: kpis.lost_count, more: ui.money(kpis.lost_value, currency)},
-            {label: 'win_rate', value: kpis.win_rate ~ '%'},
-            {label: 'avg_deal_size', value: ui.money(kpis.avg_deal_size, currency)},
-            {label: 'avg_sales_cycle', value: kpis.avg_sales_cycle ~ ' ' ~ 'mautomic_crm.dashboard.days'|trans},
+            {label: 'win_rate', value: kpis.win_rate ~ '%', more: 'mautomic_crm.dashboard.this_month'|trans},
+            {label: 'avg_deal_size', value: ui.money(kpis.avg_deal_size, currency), more: 'mautomic_crm.dashboard.all_time'|trans},
+            {label: 'avg_sales_cycle', value: kpis.avg_sales_cycle ~ ' ' ~ 'mautomic_crm.dashboard.days'|trans, more: 'mautomic_crm.dashboard.all_time'|trans},
         ] %}
             <div class="crm-tile" id="kpi-{{ tile.label|replace({'_': '-'}) }}">
                 <div class="crm-tile__label">{{ ('mautomic_crm.dashboard.' ~ tile.label)|trans }}</div>

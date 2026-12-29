@@ -179,7 +179,7 @@ class DealExport
     {
         return match (true) {
             null === $value || '' === $value => null,
-            'boolean' === $field->getType()  => $this->translator->trans('1' === $value ? 'mautic.core.form.yes' : 'mautic.core.form.no'),
+            'boolean' === $field->getType() && \in_array($value, ['0', '1'], true) => $this->translator->trans('1' === $value ? 'mautic.core.form.yes' : 'mautic.core.form.no'),
             'number' === $field->getType()   => is_numeric($value) ? (float) $value : $value,
             default                          => $value,
         };

@@ -17,20 +17,41 @@ final class CustomFieldValues
     public const PREFIX = 'cf_';
 
     /**
-     * What the field of the form understands. A value of another kind, saved by an older version, becomes empty.
+     * Attribute of a form field with the saved value it can't show.
      */
-    public static function toForm(DealField $field, string $value): string|int|float|null
+    public const KEPT = 'mautomic_crm_kept_value';
+
+    /**
+     * Whether the field of the form can show this value. It can't after the type of the field has changed, or when an
+     * older version saved whatever was typed.
+     */
+    public static function fits(DealField $field, string $value): bool
     {
         return match ($field->getType()) {
-            'boolean' => (bool) $value ? 1 : 0,
-            'number'  => is_numeric($value) ? (float) $value : null,
-            'date'    => 1 === preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $match) && checkdate((int) $match[2], (int) $match[3], (int) $match[1]) ? $value : null,
+            'boolean'  => \in_array($value, ['0', '1'], true),
+            'number'   => is_numeric($value),
+            'date'     => 1 === preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $match) && checkdate((int) $match[2], (int) $match[3], (int) $match[1]),
+            'textarea' => true,
+            // A browser would join the lines
+            default    => 1 !== preg_match('/[\r\n]/', $value),
+        };
+    }
+
+    /**
+     * @param string $value one that fits the field
+     */
+    public static function toForm(DealField $field, string $value): string|int|float
+    {
+        return match ($field->getType()) {
+            'boolean' => (int) $value,
+            'number'  => (float) $value,
             default   => $value,
         };
     }
 
     /**
-     * @param string[]|null $aliases only these fields, or null for all in the form
+     * @param string[]|null $aliases only these fields, or null for all in the form. In the second case an empty field that
+     *                               couldn't show its value keeps it, because nobody has decided to delete it
      *
      * @return array<string, string> texts to save, by alias
      */
@@ -45,7 +66,8 @@ final class CustomFieldValues
 
             $alias = substr($name, strlen(self::PREFIX));
             if (null === $aliases || in_array($alias, $aliases, true)) {
-                $values[$alias] = (string) $child->getData();
+                $value          = (string) $child->getData();
+                $values[$alias] = '' === $value && null === $aliases ? (string) $child->getConfig()->getAttribute(self::KEPT, '') : $value;
             }
         }
 

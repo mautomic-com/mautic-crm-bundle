@@ -98,6 +98,68 @@ class NoteRepository extends CommonRepository
         return $notes;
     }
 
+    /**
+     * Notes that no page would show without these deals, because they aren't about a contact either.
+     *
+     * @param int[] $dealIds
+     *
+     * @return int[]
+     */
+    public function findOnlyOnDeals(array $dealIds): array
+    {
+        return $this->findIds('IDENTITY(n.deal) IN (:ids) AND n.contact IS NULL', $dealIds);
+    }
+
+    /**
+     * Notes that no page would show without this contact, because they aren't on a deal either.
+     *
+     * @return int[]
+     */
+    public function findOnlyOnContact(int $contactId): array
+    {
+        return $this->findIds('IDENTITY(n.contact) IN (:ids) AND n.deal IS NULL', [$contactId]);
+    }
+
+    /**
+     * Notes that no page shows: their deal and contact were deleted.
+     *
+     * @return int[]
+     */
+    public function findWithoutPlace(): array
+    {
+        return $this->findIds('n.deal IS NULL AND n.contact IS NULL');
+    }
+
+    /**
+     * @param int[] $ids
+     */
+    public function deleteByIds(array $ids): void
+    {
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $this->_em->createQueryBuilder()
+                ->delete(Note::class, 'n')
+                ->where('n.id IN (:ids)')
+                ->setParameter('ids', $chunk)
+                ->getQuery()
+                ->execute();
+        }
+    }
+
+    /**
+     * @param int[]|null $ids
+     *
+     * @return int[]
+     */
+    private function findIds(string $condition, ?array $ids = null): array
+    {
+        $qb = $this->createQueryBuilder('n')->select('n.id')->where($condition);
+        if (null !== $ids) {
+            $qb->setParameter('ids', $ids);
+        }
+
+        return array_map(intval(...), $qb->getQuery()->getSingleColumnResult());
+    }
+
     public function getTableAlias(): string
     {
         return 'n';

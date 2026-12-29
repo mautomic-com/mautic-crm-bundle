@@ -210,6 +210,10 @@ final class DealLostReasonTest extends MauticMysqlTestCase
         $deal = $this->createDeal('Old deal', 'Lost');
         $deal->setLostReason($this->price);
         $deal->setClosedAt(new \DateTime('-13 months'));
+        // The first day the other charts don't count either
+        $deal = $this->createDeal('Just before the year', 'Lost');
+        $deal->setLostReason($this->price);
+        $deal->setClosedAt(new \DateTime('first day of -11 months midnight -1 second'));
         $this->em->flush();
 
         $rows = $this->client->request('GET', '/s/mautomic/dashboard')->filter('#lost-reasons dt')

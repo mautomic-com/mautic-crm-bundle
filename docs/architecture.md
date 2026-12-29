@@ -80,7 +80,7 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 
 | Where | What | Code |
 |---|---|---|
-| Campaign builder | "Create deal" action, with `{contactfield=…}` tokens in the deal name | `EventListener/CampaignSubscriber.php` |
+| Campaign builder | "Create deal" action, with `{contactfield=…}` tokens in the deal name; the new owner gets a notification | `EventListener/CampaignSubscriber.php`, `Helper/DealNotifier.php` |
 | Campaign builder | "Create task" and "Move deal" actions | `EventListener/CampaignDealActionSubscriber.php` |
 | Campaign builder | "Deal stage changed" decision, for the primary contact or everyone on the deal | `EventListener/CampaignStageDecisionSubscriber.php` |
 | Deal list | Import of a CSV file: `ImportRunner` reads it in parts, a `RecordImporter` for each kind of record checks and saves a row, `Records` finds what the rows refer to | `Import/`, `Controller/ImportController.php`, `Command/ImportCommand.php` |
@@ -89,6 +89,7 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Contact page | **CRM** tab: deals, emails, open tasks, latest notes; the buttons open the forms with `?contactId=` | `EventListener/ContactTabSubscriber.php`, `Controller/PrefillTrait.php` |
 | Company page (Mautic 7.3+) | **Deals** tab: totals per currency, open deals, won and lost deals; the button opens the form with `?companyId=` | `EventListener/CompanyTabSubscriber.php`, `Controller/PrefillTrait.php` |
 | Segment builder | Contact filters: deal pipeline, deal stage, deal amount; they match everyone on the deal | `EventListener/SegmentSubscriber.php`, `Segment/DealFilterQueryBuilder.php` |
+| Deleting a deal or a contact | Notes that no page would show any more go with it; `mautomic:notes:delete-lost` finds those from before 1.0.13 | `Model/DealModel.php`, `EventListener/ContactDeleteSubscriber.php`, `Command/DeleteLostNotesCommand.php` |
 | Search at the top of Mautic | Deals and tasks | `EventListener/SearchSubscriber.php`, `Resources/views/Search/` |
 | Mautic's selects that search while typing | Contacts, companies and deals in forms: use `RecordType`, never an `EntityType` with a limit, which refuses the records after it | `Form/Type/RecordType.php`, `Form/RecordChoices.php`, `Controller/AjaxController.php` |
 | Audit log | Deal create/update entries | `EventListener/DealSubscriber.php` |

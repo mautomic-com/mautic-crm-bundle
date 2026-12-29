@@ -158,6 +158,8 @@ final class DealImporter extends RecordImporter
         foreach ($this->getCustomFields() as $key => $field) {
             if ($row->has($key)) {
                 $this->parse($row, $key, fn (): string => $this->parseCustomValue($field, $row->get($key), $options));
+            } elseif (null === $row->recordId && $field->getIsRequired()) {
+                $row->warnings[] = $this->trans('warning.required', ['%name%' => (string) $field->getLabel()]);
             }
         }
     }

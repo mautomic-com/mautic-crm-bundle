@@ -200,7 +200,7 @@ class ImportRunner
     /**
      * The files have personal data, so they don't stay forever.
      */
-    private function deleteOld(): void
+    public function deleteOld(): void
     {
         foreach ($this->imports->findOld(new \DateTime('-'.self::KEEP_DAYS.' days')) as $import) {
             (new Filesystem())->remove([$this->getPath($import), $this->getSkippedPath($import)]);

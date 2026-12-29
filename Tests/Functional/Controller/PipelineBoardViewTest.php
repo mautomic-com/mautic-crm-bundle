@@ -9,6 +9,7 @@ use Mautic\LeadBundle\Entity\Lead;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -90,6 +91,24 @@ class PipelineBoardViewTest extends MauticMysqlTestCase
         $this->assertStringContainsString('Jane Doe', $content);
         // Regression: the contact ID used to be appended to the name ("Jane Doe12").
         $this->assertDoesNotMatchRegularExpression('/Jane Doe\s*'.$contact->getId().'\b/', $content);
+    }
+
+    public function testCurrenciesHaveSeparateTotals(): void
+    {
+        $pipeline = $this->createPipelineWithStages();
+        $stages   = $pipeline->getStages()->toArray();
+        foreach ([[0, '999', 'USD'], [0, '1500.50', 'EUR'], [0, '500', 'EUR'], [0, '20', null], [0, null, 'PLN'], [1, '7', null]] as [$stage, $amount, $currency]) {
+            $this->createDeal($pipeline, $stages[$stage])->setAmount($amount)->setCurrency($currency);
+        }
+        $this->em->flush();
+
+        $page = $this->client->request(Request::METHOD_GET, '/s/mautomic/pipelines/view/'.$pipeline->getId());
+        $this->assertSame([
+            '5 deals · Total: 2,000.50 EUR · 999.00 USD · 20.00 no currency',
+            '1 deal · Total: 7.00',
+            '0 deals',
+            '0 deals',
+        ], $page->filter('.crm-board__meta')->each(static fn (Crawler $meta): string => $meta->text()));
     }
 
     public function testEmptyBoardShowsNoDealsMessage(): void

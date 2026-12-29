@@ -60,10 +60,10 @@ class PipelineController extends AbstractStandardFormController
                 $boardData = [];
                 foreach ($entity->getStages() as $stage) {
                     $boardData[$stage->getId()] = [
-                        'stage'       => $stage,
-                        'deals'       => [],
-                        'count'       => 0,
-                        'totalAmount' => 0.0,
+                        'stage'  => $stage,
+                        'deals'  => [],
+                        'count'  => 0,
+                        'totals' => [],
                     ];
                 }
 
@@ -72,8 +72,14 @@ class PipelineController extends AbstractStandardFormController
                     if (null !== $stageId && isset($boardData[$stageId])) {
                         $boardData[$stageId]['deals'][] = $deal;
                         ++$boardData[$stageId]['count'];
-                        $boardData[$stageId]['totalAmount'] += (float) ($deal->getAmount() ?? '0');
+                        $currency = strtoupper((string) $deal->getCurrency());
+                        $boardData[$stageId]['totals'][$currency] = ($boardData[$stageId]['totals'][$currency] ?? 0.0) + (float) ($deal->getAmount() ?? '0');
                     }
+                }
+                foreach ($boardData as $stageId => $column) {
+                    // By the code, and what has no currency last
+                    uksort($column['totals'], static fn (string $a, string $b): int => ['' === $a, $a] <=> ['' === $b, $b]);
+                    $boardData[$stageId]['totals'] = array_filter($column['totals'], static fn (float $total): bool => $total > 0);
                 }
 
                 $args['viewParameters']['boardData']    = $boardData;

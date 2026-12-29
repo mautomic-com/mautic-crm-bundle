@@ -33,6 +33,29 @@ trait OwnRecordsTrait
     }
 
     /**
+     * The search command "is:mine" means the owner, like "Only mine" and "Mine" on the lists. In Mautic it is the creator.
+     *
+     * @param QueryBuilder|\Doctrine\DBAL\Query\QueryBuilder $q
+     *
+     * @return array{mixed, array<mixed>}
+     */
+    private function addOwnerSearchCommand($q, object $filter): array
+    {
+        $command = 'mautic.core.searchcommand.ismine';
+        if (!\in_array($filter->command, [$this->translator->trans($command), $this->translator->trans($command, [], null, 'en_US')], true)) {
+            return $this->addStandardSearchCommandWhereClause($q, $filter);
+        }
+
+        $name   = $this->generateRandomParameterName();
+        $column = $q instanceof QueryBuilder ? "IDENTITY({$this->getTableAlias()}.owner)" : $this->getTableAlias().'.owner_id';
+        $expr   = $filter->not
+            ? $q->expr()->neq("COALESCE({$column}, 0)", ':'.$name)
+            : $q->expr()->eq($column, ':'.$name);
+
+        return [$expr, [$name => $this->currentUser->getId()]];
+    }
+
+    /**
      * For a query with the usual alias of this table.
      *
      * @param int|null $userId only records of this user, or null for all

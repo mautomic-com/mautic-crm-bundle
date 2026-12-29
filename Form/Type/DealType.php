@@ -39,6 +39,7 @@ use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints\Callback;
+use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -251,21 +252,34 @@ class DealType extends AbstractType
         $customFieldValues = $options['custom_field_values'] ?? ($dealId > 0 ? $this->dealFieldValueRepository->getValuesForDeal($dealId) : []);
 
         foreach ($publishedFields as $field) {
-            $fieldName    = 'cf_'.$field->getAlias();
-            $fieldOptions = $this->getFieldFormOptions($field);
+            $value = (string) ($customFieldValues[$field->getAlias()] ?? '');
+            $fits  = '' !== $value && CustomFieldValues::fits($field, $value);
 
-            if (isset($customFieldValues[$field->getAlias()])) {
-                $fieldOptions['options']['data'] = CustomFieldValues::toForm($field, (string) $customFieldValues[$field->getAlias()]);
+            ['type' => $type, 'options' => $fieldOptions] = $this->getFieldFormOptions($field, $fits ? $value : null);
+            if ($field->getIsRequired()) {
+                $fieldOptions['constraints'] = [new NotBlank(['message' => 'boolean' === $field->getType() ? 'mautomic_crm.deal_field.answer.required' : 'mautomic_crm.deal_field.value.required'])];
+            }
+            if ($fits) {
+                $fieldOptions['data'] = CustomFieldValues::toForm($field, $value);
+            } elseif ('' !== $value) {
+                $fieldOptions['help']                        = 'mautomic_crm.deal_field.value.kept';
+                $fieldOptions['help_translation_parameters'] = ['%value%' => mb_strimwidth($value, 0, 100, '…')];
             }
 
-            $builder->add($fieldName, $fieldOptions['type'], $fieldOptions['options']);
+            $child = $builder->create(CustomFieldValues::PREFIX.$field->getAlias(), $type, $fieldOptions);
+            if ('' !== $value && !$fits) {
+                $child->setAttribute(CustomFieldValues::KEPT, $value);
+            }
+            $builder->add($child);
         }
     }
 
     /**
+     * @param string|null $value what the deal has now
+     *
      * @return array{type: class-string, options: array<string, mixed>}
      */
-    private function getFieldFormOptions(DealField $field): array
+    private function getFieldFormOptions(DealField $field, ?string $value): array
     {
         $baseOptions = [
             'label'      => $field->getLabel(),
@@ -287,9 +301,8 @@ class DealType extends AbstractType
             'select' => [
                 'type'    => ChoiceType::class,
                 'options' => array_merge($baseOptions, [
-                    'choices'     => array_combine($field->getSelectOptions(), $field->getSelectOptions()),
+                    'choices'     => $this->getSelectChoices($field, $value),
                     'placeholder' => '',
-                    'required'    => $field->getIsRequired(),
                 ]),
             ],
             'date' => [
@@ -312,5 +325,21 @@ class DealType extends AbstractType
                 'options' => $baseOptions,
             ],
         };
+    }
+
+    /**
+     * A value that was taken off the list stays on this deal until somebody chooses another one.
+     *
+     * @return array<string, string>
+     */
+    private function getSelectChoices(DealField $field, ?string $value): array
+    {
+        $options = $field->getSelectOptions();
+        $choices = array_combine($options, $options);
+        if (null !== $value && !\in_array($value, $options, true)) {
+            $choices[$this->translator->trans('mautomic_crm.deal_field.old_option', ['%value%' => $value])] = $value;
+        }
+
+        return $choices;
     }
 }

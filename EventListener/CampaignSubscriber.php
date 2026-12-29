@@ -8,13 +8,17 @@ use Mautic\CampaignBundle\CampaignEvents;
 use Mautic\CampaignBundle\Event\CampaignBuilderEvent;
 use Mautic\CampaignBundle\Event\PendingEvent;
 use Mautic\CoreBundle\Factory\ModelFactory;
+use Mautic\UserBundle\Entity\User;
+use Mautic\UserBundle\Entity\UserRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
+use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use MauticPlugin\MautomicCrmBundle\Entity\StageRepository;
 use MauticPlugin\MautomicCrmBundle\Form\Type\CreateDealActionType;
 use MauticPlugin\MautomicCrmBundle\Helper\ContactTokens;
+use MauticPlugin\MautomicCrmBundle\Helper\DealNotifier;
 use MauticPlugin\MautomicCrmBundle\MautomicCrmEvents;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
@@ -30,6 +34,9 @@ class CampaignSubscriber implements EventSubscriberInterface
         ModelFactory $modelFactory,
         private PipelineRepository $pipelineRepository,
         private StageRepository $stageRepository,
+        private DealRepository $dealRepository,
+        private UserRepository $userRepository,
+        private DealNotifier $notifier,
     ) {
         $model = $modelFactory->getModel('mautomic_crm.deal');
         \assert($model instanceof DealModel);
@@ -87,10 +94,16 @@ class CampaignSubscriber implements EventSubscriberInterface
         $nameTemplate = !empty($config['name']) ? (string) $config['name'] : 'Campaign Deal';
         $description  = !empty($config['description']) ? (string) $config['description'] : null;
         $amount       = !empty($config['amount']) ? (string) $config['amount'] : null;
-        $currency     = !empty($config['currency']) ? (string) $config['currency'] : null;
+        $currency     = !empty($config['currency']) ? (string) $config['currency'] : $this->dealRepository->getUsualCurrency();
+        $campaign     = (string) $event->getEvent()->getCampaign()?->getName();
 
-        $contacts = $event->getContacts();
-        $pending  = $event->getPending();
+        // Campaigns from before the owner could be chosen have no such setting, and their deals stay without one
+        $ownerSetting = (string) ($config['owner'] ?? CreateDealActionType::NOBODY);
+        $chosenOwner  = ctype_digit($ownerSetting) ? $this->userRepository->find((int) $ownerSetting) : null;
+
+        $contacts  = $event->getContacts();
+        $pending   = $event->getPending();
+        $newOwners = [];
 
         foreach ($contacts as $logId => $contact) {
             $deal = new Deal();
@@ -112,9 +125,22 @@ class CampaignSubscriber implements EventSubscriberInterface
                 $deal->setCurrency($currency);
             }
 
-            $this->dealModel->saveByCampaign($deal, (string) $event->getEvent()->getCampaign()?->getName());
+            $owner = CreateDealActionType::CONTACT_OWNER === $ownerSetting ? $contact->getOwner() : $chosenOwner;
+            if ($owner instanceof User) {
+                $deal->setOwner($owner);
+            }
+
+            $this->dealModel->saveByCampaign($deal, $campaign);
+            if ($owner instanceof User) {
+                $newOwners[(int) $owner->getId()] ??= ['owner' => $owner, 'deals' => []];
+                $newOwners[(int) $owner->getId()]['deals'][] = $deal;
+            }
 
             $event->pass($pending->get($logId));
+        }
+
+        foreach ($newOwners as ['owner' => $owner, 'deals' => $deals]) {
+            $this->notifier->notifyOwner($owner, $deals, $campaign);
         }
     }
 

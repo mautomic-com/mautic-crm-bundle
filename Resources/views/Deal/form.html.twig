@@ -57,7 +57,11 @@
                     <h4>{{ 'mautomic_crm.deal_field.custom_fields'|trans }}</h4>
                     {% for name in customFieldNames %}
                         <div class="row">
-                            <div class="col-md-6">{{ form_row(form[name]) }}</div>
+                            <div class="col-md-6">
+                                {{ form_row(form[name]) }}
+                                {# Mautic shows no help below its switch #}
+                                {% if 'yesno_button_group' in form[name].vars.block_prefixes %}{{ form_help(form[name]) }}{% endif %}
+                            </div>
                         </div>
                     {% endfor %}
                 </div>

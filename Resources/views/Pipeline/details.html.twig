@@ -78,6 +78,7 @@
                           <div id="pipeline-board" class="crm-board"
                                data-count-one="{{ 'mautomic_crm.dashboard.stage_deals'|trans({'%count%': 1})|e('html_attr') }}"
                                data-count="{{ 'mautomic_crm.dashboard.stage_deals'|trans({'%count%': 987654})|replace({'987654': '__COUNT__'})|e('html_attr') }}"
+                               data-no-currency="{{ 'mautomic_crm.dashboard.no_currency'|trans|e('html_attr') }}"
                                data-today="{{ 'mautomic_crm.deal.days.today'|trans|e('html_attr') }}"
                                data-total="{{ 'mautomic_crm.pipeline.board.total_amount'|trans({'%amount%': '__AMOUNT__'})|e('html_attr') }}">
                               {% for stageId, column in boardData %}
@@ -86,8 +87,13 @@
                                           <h5 class="crm-board__title">{{ column.stage.name }}</h5>
                                           <div class="crm-board__meta">
                                               {{ 'mautomic_crm.dashboard.stage_deals'|trans({'%count%': column.count}) }}
-                                              {% if column.totalAmount > 0 %}
-                                                  &middot; {{ 'mautomic_crm.pipeline.board.total_amount'|trans({'%amount%': column.totalAmount|number_format(2)}) }}
+                                              {% if column.totals is not empty %}
+                                                  {% set amounts = [] %}
+                                                  {% for currency, total in column.totals %}
+                                                      {% set unit = currency ?: (column.totals|length > 1 ? 'mautomic_crm.dashboard.no_currency'|trans) %}
+                                                      {% set amounts = amounts|merge([(total|number_format(2) ~ ' ' ~ unit)|trim]) %}
+                                                  {% endfor %}
+                                                  &middot; {{ 'mautomic_crm.pipeline.board.total_amount'|trans({'%amount%': amounts|join(' · ')}) }}
                                               {% endif %}
                                           </div>
                                           {% if column.stage.dayLimit and column.stage.type == 'open' %}
@@ -97,7 +103,7 @@
                                       <div class="board-drop-zone crm-board__cards" data-stage-id="{{ stageId }}" data-stage-type="{{ column.stage.type }}">
                                           {% for deal in column.deals %}
                                               {% set canMove = securityHasEntityAccess('mautomic_crm:deals:editown', 'mautomic_crm:deals:editother', deal.permissionUser) %}
-                                              <div class="board-deal-card crm-board__card{{ canMove ? '' : ' crm-board__card--fixed' }}" draggable="{{ canMove ? 'true' : 'false' }}" data-deal-id="{{ deal.id }}" data-amount="{{ deal.amount ?? 0 }}">
+                                              <div class="board-deal-card crm-board__card{{ canMove ? '' : ' crm-board__card--fixed' }}" draggable="{{ canMove ? 'true' : 'false' }}" data-deal-id="{{ deal.id }}" data-amount="{{ deal.amount ?? 0 }}" data-currency="{{ deal.currency|upper }}">
                                                   <a class="crm-board__card-title" href="{{ path('mautic_mautomic_crm_deal_action', {'objectAction': 'view', 'objectId': deal.id}) }}">
                                                       {{ deal.name }}
                                                   </a>
@@ -321,12 +327,21 @@
           // The header of a column always describes the cards that are in it
           function refresh(zone) {
               var cards = zone.querySelectorAll('.board-deal-card');
-              var total = 0;
-              cards.forEach(function(card) { total += Number(card.dataset.amount); });
+              var totals = {};
+              cards.forEach(function(card) {
+                  totals[card.dataset.currency] = (totals[card.dataset.currency] || 0) + Number(card.dataset.amount);
+              });
+              // The same order and format as on the page: by the code, and what has no currency last
+              var codes = Object.keys(totals).filter(function(code) { return totals[code] > 0; }).sort(function(a, b) {
+                  return (a === '') - (b === '') || (a < b ? -1 : 1);
+              });
               var text = cards.length === 1 ? board.dataset.countOne : board.dataset.count.replace('__COUNT__', cards.length);
-              if (total > 0) {
-                  var amount = total.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-                  text += ' \u00b7 ' + board.dataset.total.replace('__AMOUNT__', amount);
+              if (codes.length > 0) {
+                  var amounts = codes.map(function(code) {
+                      var amount = totals[code].toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                      return (amount + ' ' + (code || (codes.length > 1 ? board.dataset.noCurrency : ''))).trim();
+                  });
+                  text += ' \u00b7 ' + board.dataset.total.replace('__AMOUNT__', amounts.join(' \u00b7 '));
               }
               zone.closest('.board-column').querySelector('.crm-board__meta').textContent = text;
               zone.querySelector('.board-empty-message').hidden = cards.length > 0;

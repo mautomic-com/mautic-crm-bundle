@@ -5,8 +5,8 @@ answer questions like "Which of my deals have gone quiet?". It can't change anyt
 
 ## Turn it on
 
-It is off by default. An administrator turns it on in **CRM Settings > General > Claude and Other Assistants**. Turning it off
-stops all keys at once.
+It is off by default. Somebody with the permission to edit **CRM settings** turns it on in **CRM Settings > General > Claude and
+Other Assistants**. Turning it off stops all keys at once.
 
 ## Connect Claude
 
