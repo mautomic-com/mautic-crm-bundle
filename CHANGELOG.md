@@ -3,7 +3,7 @@
 All notable changes to this plugin are documented here.
 Versions follow the git tags, which Packagist reads as releases.
 
-## [1.0.12-beta] (not released yet)
+## [1.0.12-beta] - 2026-12-29
 
 Versions 1.0.5 to 1.0.11 were never published, so this is the update from 1.0.4-beta.
 
