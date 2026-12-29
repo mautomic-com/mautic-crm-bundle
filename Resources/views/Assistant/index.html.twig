@@ -28,6 +28,7 @@
               {% for label, value in {
                   'mautomic_crm.assistant.key': newKey,
                   'mautomic_crm.assistant.address': address,
+                  'mautomic_crm.assistant.header': 'Authorization: Bearer ' ~ newKey,
                   'mautomic_crm.assistant.command': 'claude mcp add --transport http mautic-crm ' ~ address ~ ' --header "Authorization: Bearer ' ~ newKey ~ '"',
               } %}
                   <label class="control-label" for="assistant-value-{{ loop.index }}">{{ label|trans }}</label>

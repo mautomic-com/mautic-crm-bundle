@@ -1,25 +1,38 @@
-# Claude and other assistants
+# MCP server
 
-An assistant that speaks the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), such as Claude, can read the CRM and
-answer questions like "Which of my deals have gone quiet?". It can't change anything.
+Every AI assistant that supports the [Model Context Protocol](https://modelcontextprotocol.io) (MCP) can read the CRM and answer
+questions like "Which of my deals have gone quiet?". It can't change anything.
 
 ## Turn it on
 
-It is off by default. Somebody with the permission to edit **CRM settings** turns it on in **CRM Settings > General > Claude and
-Other Assistants**. Turning it off stops all keys at once.
+It is off by default. Somebody with the permission to edit **CRM settings** turns it on in **CRM Settings > General > MCP
+Server for AI Assistants**. Turning it off stops all keys at once.
 
-## Connect Claude
+## Connect an assistant
 
-1. Open **CRM > Dashboard > Ask Claude**, give the key a name and choose how long it works: 30, 90 or 365 days.
+1. Open **CRM > Dashboard > MCP server**, give the key a name and choose how long it works: 30, 90 or 365 days.
 2. Copy the key. It is shown once, and the CRM keeps only a hash of it.
-3. For Claude Code, run the command from the page:
+3. In your app add a remote MCP server (HTTP) with the address and the header from the page. The header is
+   `Authorization: Bearer YOUR_KEY`. In an app that reads settings from a JSON file it looks like this; names of the fields can differ:
+
+   ```json
+   {
+     "mcpServers": {
+       "mautic-crm": {
+         "url": "https://mautic.example.com/mautomic/mcp",
+         "headers": { "Authorization": "Bearer YOUR_KEY" }
+       }
+     }
+   }
+   ```
+
+   Other apps are set up with a command, for example Claude Code:
 
    ```bash
    claude mcp add --transport http mautic-crm https://mautic.example.com/mautomic/mcp --header "Authorization: Bearer YOUR_KEY"
    ```
 
-Other apps need the address and the header `Authorization: Bearer YOUR_KEY`. An app that connects from the internet reaches only a
-Mautic with a public HTTPS address. Don't use a personal key for a connector shared by a team: everybody would see the CRM as you.
+An assistant that runs on the servers of its maker reaches only a Mautic with a public HTTPS address. Don't use a personal key for a connector shared by a team: everybody would see the CRM as you.
 
 The page lists your keys with the time of their last use. Delete one there and it stops working at once. Administrators see and
 delete the keys of everybody. A key also stops when its user is unpublished or deleted.

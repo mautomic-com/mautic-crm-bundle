@@ -19,7 +19,7 @@ use Symfony\Component\RateLimiter\Storage\CacheStorage;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
 /**
- * The address for assistants such as Claude. It is public for Mautic, and opens only with a key of a person.
+ * The address for AI assistants. It is public for Mautic, and opens only with a key of a person.
  *
  * Mautic keeps whoever is logged in on public pages in the session. So the person of the key is logged in only while the
  * question is answered: otherwise the key would open all of Mautic.
@@ -61,7 +61,7 @@ final class McpController
         $key = 1 === preg_match('/^Bearer\s+(\S+)$/i', (string) $request->headers->get('Authorization'), $match) ? $this->keys->find($match[1]) : null;
         if (null === $key) {
             return self::respond(
-                Server::fail(null, -32000, 'The key is missing, wrong or no longer valid. Make a new one in Mautic: CRM > Dashboard > Ask Claude.', Response::HTTP_UNAUTHORIZED),
+                Server::fail(null, -32000, 'The key is missing, wrong or no longer valid. Make a new one in Mautic: CRM > Dashboard > MCP server.', Response::HTTP_UNAUTHORIZED),
                 ['WWW-Authenticate' => 'Bearer realm="Mautomic CRM"'.(isset($match[1]) ? ', error="invalid_token"' : '')]
             );
         }
