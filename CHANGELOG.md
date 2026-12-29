@@ -3,7 +3,17 @@
 All notable changes to this plugin are documented here.
 Versions follow the git tags, which Packagist reads as releases.
 
-## [Unreleased] (planned as 1.0.12-beta)
+## [1.0.12-beta] (not released yet)
+
+Versions 1.0.5 to 1.0.11 were never published, so this is the update from 1.0.4-beta.
+
+**Before you update**
+- Back up the database. After Composer, clear the cache and run `mautic:plugins:reload`, see
+  [Updating](README.md#updating).
+- Roles other than administrators need the new permissions: **CRM settings**, **Export of deals**, **Setting sales goals**
+  and **Shared inbox**. Without the first one they can't change deal fields any more.
+- Reminders by email, the inbox and imports in the background need cron jobs. The README has them.
+- Files of deals are in `var/mautomic_crm/files`. Add this folder to your backups.
 
 ### Added
 - **Inbox**: connect a mailbox of the team, such as sales@yourcompany.com, and all its messages come to **CRM > Inbox**. The
@@ -14,13 +24,6 @@ Versions follow the git tags, which Packagist reads as releases.
   mailbox, except that answers are saved with the sent messages. Users need the new permission **Shared inbox**;
   administrators have it. New messages come while the page is open, and otherwise with the command `mautomic:mailboxes:sync`.
   See [docs/inbox.md](docs/inbox.md).
-
-### Fixed
-- In focus mode an urgent task has a red label and a high one a yellow label. Urgent had the same blue label as normal.
-
-## 1.0.11-beta (not released yet)
-
-### Added
 - Deals and tasks in Mautic's search at the top of every page, also by the name of the company or the contact. The search
   of the deal and task lists finds them the same way.
 - Tasks are completed and opened again with one click, on the task list, on the deal page and on the contact page. The
@@ -139,6 +142,9 @@ Versions follow the git tags, which Packagist reads as releases.
   tasks (#79).
 
 ### Fixed
+- The installation steps in the README left out clearing the cache. Without it Mautic didn't find the plugin.
+- The questions before deleting a deal, a pipeline, a task, a task queue or a custom field showed a translation key.
+- In focus mode an urgent task has a red label and a high one a yellow label. Urgent had the same blue label as normal.
 - Contacts and companies after the first 200 could not be chosen for a deal, a task or a note, also through the API.
 - A deal with a custom field of the type date could not be edited any more, nor one with a number typed with a comma.
 - **Apply** in the deal form emptied the custom fields, and the next save lost their values.
@@ -181,6 +187,7 @@ Versions follow the git tags, which Packagist reads as releases.
   closed. For deals closed before this version, the date of the last stage change is used.
 
 ### Development
+- CI updates a Mautic with version 1.0.4-beta, with and without a table prefix, and compares its tables with the entities.
 - Browser tests for campaigns, segments, the pipeline board and task queues, and an E2E workflow in GitHub Actions.
 
 ## [1.0.4-beta] - 2026-12-21
@@ -233,7 +240,7 @@ First release: deals, pipelines and stages, tasks, notes with an activity timeli
 custom deal fields, pipeline board view, campaign and segment integration, permissions,
 REST API and E2E tests.
 
-[Unreleased]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.4-beta...HEAD
+[1.0.12-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.4-beta...1.0.12-beta
 [1.0.4-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.3-beta...1.0.4-beta
 [1.0.3-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.2-beta...1.0.3-beta
 [1.0.2-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.1-beta...1.0.2-beta

@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Migrations;
 
 use Doctrine\DBAL\Schema\Schema;
-use Mautic\IntegrationsBundle\Migration\AbstractMigration;
+use MauticPlugin\MautomicCrmBundle\Database\AbstractCrmMigration;
 
 /**
  * Adds the type of a task's reminder and the time until which the task is snoozed.
  *
  * MySQL can't roll back an ALTER TABLE, so every step is safe to run again after a failure in between.
  */
-class Version_1_0_10 extends AbstractMigration
+class Version_1_0_10 extends AbstractCrmMigration
 {
     private bool $hasColumns = false;
 

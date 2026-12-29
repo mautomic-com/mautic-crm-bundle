@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Migrations;
 
 use Doctrine\DBAL\Schema\Schema;
-use Mautic\IntegrationsBundle\Migration\AbstractMigration;
+use MauticPlugin\MautomicCrmBundle\Database\AbstractCrmMigration;
 
 /**
  * Adds the history of stage changes, and who completed a task and when.
@@ -13,7 +13,7 @@ use Mautic\IntegrationsBundle\Migration\AbstractMigration;
  * Tasks that are already completed get the date and the author of their last change. Earlier stage changes are not
  * restored. MySQL can't roll back a CREATE or ALTER TABLE, so every step is safe to run again after a failure in between.
  */
-class Version_1_0_8 extends AbstractMigration
+class Version_1_0_08 extends AbstractCrmMigration
 {
     private bool $hasColumns = false;
 

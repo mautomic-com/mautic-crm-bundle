@@ -92,9 +92,20 @@ Releases are git tags on `main` plus a GitHub release; Packagist picks up the ta
 
    ```bash
    git checkout main && git pull
-   git tag 1.0.4-beta && git push origin 1.0.4-beta
-   gh release create 1.0.4-beta --generate-notes --title "1.0.4-beta"
+   git tag <version> && git push origin <version>
+   gh release create <version> --notes-file <file> --title "<version>"
    ```
 
 4. Test the tag as a user would: a fresh Mautic, the tag checked out in `plugins/MautomicCrmBundle`,
-   `mautic:plugins:reload`, smoke test.
+   `cache:clear`, `mautic:plugins:reload`, smoke test.
+
+## Changing the tables
+
+Mautic creates the tables of a new installation from the entities, and updates existing ones with the files in `Migrations/`.
+So every change of an entity needs both.
+
+- Extend `Database/AbstractCrmMigration`. It knows the table prefix also when it is set only in `config/local.php`.
+- Mautic runs all migrations on every update, in the order of the file names. Write the last number with two digits
+  (`Version_1_0_05`), otherwise 1.0.10 runs before 1.0.5.
+- Give keys and indexes the names that Doctrine would, with the prefix. The CI job "Update from 1.0.4-beta" fails when the
+  tables differ from the entities.

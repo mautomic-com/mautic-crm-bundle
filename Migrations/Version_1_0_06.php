@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Migrations;
 
 use Doctrine\DBAL\Schema\Schema;
-use Mautic\IntegrationsBundle\Migration\AbstractMigration;
+use MauticPlugin\MautomicCrmBundle\Database\AbstractCrmMigration;
 
 /**
  * Adds the reasons why deals were lost, and the date when a deal was won or lost.
@@ -13,7 +13,7 @@ use Mautic\IntegrationsBundle\Migration\AbstractMigration;
  * Deals that are already closed get the date of their last stage change from the audit log, or of their last change.
  * MySQL can't roll back a CREATE or ALTER TABLE, so every step is safe to run again after a failure in between.
  */
-class Version_1_0_6 extends AbstractMigration
+class Version_1_0_06 extends AbstractCrmMigration
 {
     private bool $hasColumns = false;
 
