@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Migrations;
 
 use Doctrine\DBAL\Schema\Schema;
-use Mautic\IntegrationsBundle\Migration\AbstractMigration;
+use MauticPlugin\MautomicCrmBundle\Database\AbstractCrmMigration;
 
 /**
  * Adds the people on a deal and moves the contact of every existing deal there.
  *
  * MySQL can't roll back a CREATE TABLE, so both steps are safe to run again after a failure in between.
  */
-class Version_1_0_5 extends AbstractMigration
+class Version_1_0_05 extends AbstractCrmMigration
 {
     private const TABLE = 'mautomic_deal_contacts';
 
@@ -39,7 +39,7 @@ class Version_1_0_5 extends AbstractMigration
                 role VARCHAR(32) DEFAULT NULL,
                 INDEX {$dealIdx} (deal_id),
                 INDEX {$personIx} (contact_id),
-                UNIQUE INDEX mautomic_deal_contact_uniq (deal_id, contact_id),
+                UNIQUE INDEX {$this->concatPrefix('mautomic_deal_contact_uniq')} (deal_id, contact_id),
                 PRIMARY KEY (id),
                 CONSTRAINT {$dealFk} FOREIGN KEY (deal_id) REFERENCES {$deals} (id) ON DELETE CASCADE,
                 CONSTRAINT {$personFk} FOREIGN KEY (contact_id) REFERENCES {$contacts} (id) ON DELETE CASCADE

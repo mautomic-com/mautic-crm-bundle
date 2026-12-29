@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Migrations;
 
 use Doctrine\DBAL\Schema\Schema;
-use Mautic\IntegrationsBundle\Migration\AbstractMigration;
+use MauticPlugin\MautomicCrmBundle\Database\AbstractCrmMigration;
 
 /**
  * Adds the CRM inbox: mailboxes, conversations and messages.
  *
  * MySQL can't roll back a CREATE TABLE, so every step is safe to run again after a failure in between.
  */
-class Version_1_0_12 extends AbstractMigration
+class Version_1_0_12 extends AbstractCrmMigration
 {
     private const TABLE_OPTIONS = 'DEFAULT CHARACTER SET utf8mb4 COLLATE `utf8mb4_unicode_ci` ENGINE = InnoDB ROW_FORMAT = DYNAMIC';
 
@@ -97,7 +97,7 @@ class Version_1_0_12 extends AbstractMigration
             folder VARCHAR(191) DEFAULT NULL,
             uid BIGINT DEFAULT NULL,
             sent_by_user VARCHAR(191) DEFAULT NULL,
-            UNIQUE INDEX mautomic_mail_message_uniq (mailbox_id, hash),
+            UNIQUE INDEX {$this->concatPrefix('mautomic_mail_message_uniq')} (mailbox_id, hash),
             INDEX {$this->concatPrefix('mautomic_mail_message_root')} (root_hash),
             PRIMARY KEY (id)
             {$this->foreignKey('mautomic_mail_messages', 'thread_id', 'mautomic_mail_threads', 'CASCADE')}

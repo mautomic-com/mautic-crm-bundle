@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Migrations;
 
 use Doctrine\DBAL\Schema\Schema;
-use Mautic\IntegrationsBundle\Migration\AbstractMigration;
+use MauticPlugin\MautomicCrmBundle\Database\AbstractCrmMigration;
 
 /**
  * Adds the saved views of the deal list.
  */
-class Version_1_0_7 extends AbstractMigration
+class Version_1_0_07 extends AbstractCrmMigration
 {
     protected function isApplicable(Schema $schema): bool
     {

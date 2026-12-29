@@ -143,6 +143,93 @@ jobs:
           rm -rf var/cache
           php -d zend.assertions=1 bin/phpunit -d memory_limit=1G --bootstrap vendor/autoload.php --configuration app/phpunit.xml.dist plugins/MautomicCrmBundle/Tests/Functional/ --testdox
 
+  # Mautic hides a failed or skipped migration well, so this updates a real installation and looks at its tables.
+  update:
+    name: "Update from 1.0.4-beta (prefix '${{ matrix.prefix }}')"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        prefix: ["", "mt_"]
+
+    services:
+      database:
+        image: mysql:8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: yes
+          MYSQL_DATABASE: mautic
+        ports:
+          - 3306
+        options: >-
+          --shm-size=2gb
+          --tmpfs=/var/lib/mysql
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      DB: mysql -h 127.0.0.1 -P ${{ job.services.database.ports[3306] }} -u root -N mautic
+      PREFIX: ${{ matrix.prefix }}
+
+    steps:
+      - name: Checkout plugin
+        uses: actions/checkout@v4
+        with:
+          path: plugin
+          fetch-depth: 0
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: mbstring, xml, ctype, iconv, intl, pdo_mysql, dom, filter, gd, json, zip
+
+      - name: Clone Mautic
+        run: git clone --depth 1 --branch 7.x https://github.com/mautic/mautic.git mautic
+
+      - name: Install dependencies
+        uses: ramsey/composer-install@v3
+        with:
+          working-directory: mautic
+
+      - name: Install Mautic with version 1.0.4-beta
+        working-directory: mautic
+        run: |
+          mkdir plugins/MautomicCrmBundle
+          git -C ../plugin archive 1.0.4-beta | tar -x -C plugins/MautomicCrmBundle
+          # The installer takes the prefix only from the environment. Later it comes from config/local.php, as on a real site.
+          MAUTIC_TABLE_PREFIX="$PREFIX" php -d memory_limit=1G bin/console mautic:install http://localhost --force \
+            --db_driver=pdo_mysql --db_host=127.0.0.1 --db_port=${{ job.services.database.ports[3306] }} --db_name=mautic --db_user=root \
+            --db_table_prefix="$PREFIX" --admin_firstname=Admin --admin_lastname=User --admin_username=admin \
+            --admin_email=admin@example.com --admin_password="$(openssl rand -base64 18)"
+          php -d memory_limit=1G bin/console cache:clear
+          php -d memory_limit=1G bin/console mautic:plugins:reload
+          $DB -e "INSERT INTO ${PREFIX}leads (is_published, points, email) VALUES (1, 0, 'anna@example.com');
+            INSERT INTO ${PREFIX}mautomic_pipelines (is_published, name, is_default) VALUES (1, 'Sales', 1);
+            INSERT INTO ${PREFIX}mautomic_stages (is_published, pipeline_id, name, stage_order, probability, stage_type) VALUES (1, 1, 'Won', 1, 100, 'won');
+            INSERT INTO ${PREFIX}mautomic_deals (is_published, name, amount, currency, pipeline_id, stage_id, contact_id, date_added) VALUES (1, 'Old deal', 1200, 'EUR', 1, 1, 1, '2026-01-05 10:00:00');"
+
+      - name: Update the plugin
+        working-directory: mautic
+        run: |
+          rm -r plugins/MautomicCrmBundle
+          mkdir plugins/MautomicCrmBundle
+          git -C ../plugin archive HEAD | tar -x -C plugins/MautomicCrmBundle
+          php -d memory_limit=1G bin/console cache:clear
+          php -d memory_limit=1G bin/console mautic:plugins:reload | tee /dev/stderr | grep -q "1 updated"
+
+      - name: The old deal is there, with its contact among the people
+        run: |
+          test "$($DB -e "SELECT CONCAT_WS('|', d.name, d.amount, d.closed_at, p.contact_id) FROM ${PREFIX}mautomic_deals d JOIN ${PREFIX}mautomic_deal_contacts p ON p.deal_id = d.id" | tee /dev/stderr)" \
+            = "Old deal|1200.00|2026-01-05 10:00:00|1"
+
+      - name: The tables are the same as in a new installation
+        working-directory: mautic
+        run: |
+          php -d memory_limit=1G bin/console doctrine:schema:update --dump-sql > schema.sql || { cat schema.sql; exit 1; }
+          ! grep -i mautomic schema.sql
+
   architecture:
     name: "Architecture Validation"
     runs-on: ubuntu-latest

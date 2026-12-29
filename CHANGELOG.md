@@ -7,6 +7,14 @@ Versions follow the git tags, which Packagist reads as releases.
 
 Versions 1.0.5 to 1.0.11 were never published, so this is the update from 1.0.4-beta.
 
+**Before you update**
+- Back up the database. After Composer, clear the cache and run `mautic:plugins:reload`, see
+  [Updating](README.md#updating).
+- Roles other than administrators need the new permissions: **CRM settings**, **Export of deals**, **Setting sales goals**
+  and **Shared inbox**. Without the first one they can't change deal fields any more.
+- Reminders by email, the inbox and imports in the background need cron jobs. The README has them.
+- Files of deals are in `var/mautomic_crm/files`. Add this folder to your backups.
+
 ### Added
 - **Inbox**: connect a mailbox of the team, such as sales@yourcompany.com, and all its messages come to **CRM > Inbox**. The
   team assigns conversations, answers them from the CRM with attachments, and marks them as done; an answer of the customer
@@ -134,6 +142,8 @@ Versions 1.0.5 to 1.0.11 were never published, so this is the update from 1.0.4-
   tasks (#79).
 
 ### Fixed
+- The installation steps in the README left out clearing the cache. Without it Mautic didn't find the plugin.
+- The questions before deleting a deal, a pipeline, a task, a task queue or a custom field showed a translation key.
 - In focus mode an urgent task has a red label and a high one a yellow label. Urgent had the same blue label as normal.
 - Contacts and companies after the first 200 could not be chosen for a deal, a task or a note, also through the API.
 - A deal with a custom field of the type date could not be edited any more, nor one with a number typed with a comma.
@@ -177,6 +187,7 @@ Versions 1.0.5 to 1.0.11 were never published, so this is the update from 1.0.4-
   closed. For deals closed before this version, the date of the last stage change is used.
 
 ### Development
+- CI updates a Mautic with version 1.0.4-beta, with and without a table prefix, and compares its tables with the entities.
 - Browser tests for campaigns, segments, the pipeline board and task queues, and an E2E workflow in GitHub Actions.
 
 ## [1.0.4-beta] - 2026-12-21

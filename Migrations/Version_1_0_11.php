@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Migrations;
 
 use Doctrine\DBAL\Schema\Schema;
-use Mautic\IntegrationsBundle\Migration\AbstractMigration;
+use MauticPlugin\MautomicCrmBundle\Database\AbstractCrmMigration;
 
 /**
  * Adds CRM settings, files of deals, the source of a deal, imports and goals.
  *
  * MySQL can't roll back an ALTER TABLE, so every step is safe to run again after a failure in between.
  */
-class Version_1_0_11 extends AbstractMigration
+class Version_1_0_11 extends AbstractCrmMigration
 {
     /** @var string[] columns that are already there, as table.column */
     private array $columns = [];
@@ -55,7 +55,7 @@ class Version_1_0_11 extends AbstractMigration
             id INT UNSIGNED AUTO_INCREMENT NOT NULL,
             name VARCHAR(191) NOT NULL,
             value LONGTEXT NOT NULL,
-            UNIQUE INDEX mautomic_setting_name_uniq (name),
+            UNIQUE INDEX {$this->concatPrefix('mautomic_setting_name_uniq')} (name),
             PRIMARY KEY (id)
         ) ".self::TABLE_OPTIONS);
 
@@ -101,7 +101,7 @@ class Version_1_0_11 extends AbstractMigration
             amount NUMERIC(15, 2) NOT NULL,
             currency VARCHAR(191) NOT NULL,
             period VARCHAR(191) NOT NULL,
-            UNIQUE INDEX mautomic_goal_uniq (user_id, since),
+            UNIQUE INDEX {$this->concatPrefix('mautomic_goal_uniq')} (user_id, since),
             PRIMARY KEY (id)
             {$this->foreignKey('mautomic_goals', 'user_id', 'users', 'CASCADE')}
         ) ".self::TABLE_OPTIONS);
@@ -114,7 +114,7 @@ class Version_1_0_11 extends AbstractMigration
             added_at DATETIME NOT NULL,
             expires_at DATETIME NOT NULL,
             last_used_at DATETIME DEFAULT NULL,
-            UNIQUE INDEX mautomic_access_key_uniq (hash),
+            UNIQUE INDEX {$this->concatPrefix('mautomic_access_key_uniq')} (hash),
             PRIMARY KEY (id)
             {$this->foreignKey('mautomic_access_keys', 'user_id', 'users', 'CASCADE')}
         ) ".self::TABLE_OPTIONS);

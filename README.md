@@ -263,16 +263,33 @@ Run in the root of a Composer-based Mautic installation:
 
 ```bash
 composer require mautomic/mautic-crm-bundle:^1.0@beta
+php bin/console cache:clear
 php bin/console mautic:plugins:reload
 ```
 
 Releases are still tagged as beta, so the `@beta` flag is needed until a stable 1.0.0 is out.
 
+The last command should say that a new plugin was installed. If it says `0 new plugins were installed`, clear the cache and run
+it again: Mautic finds new plugins only after its cache is cleared.
+
 ### Manual
 
 1. Download a release from [GitHub Releases](https://github.com/mautomic-com/mautic-crm-bundle/releases) and extract it to `plugins/MautomicCrmBundle/`
-2. Run `php bin/console mautic:plugins:reload`
-3. Clear cache: `php bin/console cache:clear`
+2. Clear the cache: `php bin/console cache:clear`
+3. Run `php bin/console mautic:plugins:reload`
+
+### Updating
+
+Back up the database first. Then run:
+
+```bash
+composer update mautomic/mautic-crm-bundle
+php bin/console cache:clear
+php bin/console mautic:plugins:reload
+```
+
+The last command also updates the tables of the plugin. It should say that 1 plugin was updated. Without Composer, delete
+`plugins/MautomicCrmBundle/`, extract the new release there and run the last two commands.
 
 ## Development
 

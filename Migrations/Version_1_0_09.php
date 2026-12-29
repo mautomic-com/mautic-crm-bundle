@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Migrations;
 
 use Doctrine\DBAL\Schema\Schema;
-use Mautic\IntegrationsBundle\Migration\AbstractMigration;
+use MauticPlugin\MautomicCrmBundle\Database\AbstractCrmMigration;
 
 /**
  * Adds the campaign that a stage starts, and the deal that brought a contact into a campaign.
  *
  * MySQL can't roll back a CREATE or ALTER TABLE, so every step is safe to run again after a failure in between.
  */
-class Version_1_0_9 extends AbstractMigration
+class Version_1_0_09 extends AbstractCrmMigration
 {
     private bool $hasColumns = false;
 
@@ -46,7 +46,7 @@ class Version_1_0_9 extends AbstractMigration
                 contact_id BIGINT UNSIGNED NOT NULL,
                 deal_id INT UNSIGNED DEFAULT NULL,
                 rotation INT NOT NULL,
-                UNIQUE INDEX mautomic_campaign_deal_uniq (campaign_id, contact_id, rotation),
+                UNIQUE INDEX {$this->concatPrefix('mautomic_campaign_deal_uniq')} (campaign_id, contact_id, rotation),
                 PRIMARY KEY (id)
                 {$keys}
             ) DEFAULT CHARACTER SET utf8mb4 COLLATE `utf8mb4_unicode_ci` ENGINE = InnoDB ROW_FORMAT = DYNAMIC
