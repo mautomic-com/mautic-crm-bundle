@@ -15,6 +15,9 @@ Versions follow the git tags, which Packagist reads as releases.
   administrators have it. New messages come while the page is open, and otherwise with the command `mautomic:mailboxes:sync`.
   See [docs/inbox.md](docs/inbox.md).
 
+### Fixed
+- In focus mode an urgent task has a red label and a high one a yellow label. Urgent had the same blue label as normal.
+
 ## 1.0.11-beta (not released yet)
 
 ### Added
