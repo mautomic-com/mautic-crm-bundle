@@ -110,12 +110,13 @@ class DealCustomFieldsTest extends MauticMysqlTestCase
         $this->assertStringContainsString('C-77777', $content);
     }
 
-    private function createDealField(string $label, string $alias, string $type): DealField
+    private function createDealField(string $label, string $alias, string $type, ?string $options = null): DealField
     {
         $field = new DealField();
         $field->setLabel($label);
         $field->setAlias($alias);
         $field->setType($type);
+        $field->setProperties($options);
         $field->setIsPublished(true);
         $this->em->persist($field);
         $this->em->flush();
@@ -185,5 +186,138 @@ class DealCustomFieldsTest extends MauticMysqlTestCase
         $this->connection->executeStatement('UPDATE '.MAUTIC_TABLE_PREFIX."mautomic_deal_field_values SET value = '12,5 or so'");
         $this->client->request(Request::METHOD_GET, $edit);
         $this->assertResponseIsSuccessful();
+    }
+
+    public function testAnOldOptionStaysOnTheDeal(): void
+    {
+        $field = $this->createDealField('Plan', 'plan', 'select', 'Basic|R&D');
+        $deal  = $this->createDealWithValue($field, 'Basic');
+        $this->setField($field, 'select', 'Starter|R&D');
+        $edit = '/s/mautomic/deals/edit/'.$deal->getId();
+
+        $page = $this->client->request(Request::METHOD_GET, $edit);
+        $this->assertSame('Basic (no longer on the list)', $page->filter('#deal_cf_plan option[selected]')->text());
+        $this->client->submit($page->selectButton('Save')->form());
+        $this->assertSame('Basic', $this->getValue($deal, $field));
+
+        // Another one can be chosen, and then the old one is gone
+        $form = $this->client->request(Request::METHOD_GET, $edit)->selectButton('Save')->form();
+        $form['deal[cf_plan]']->setValue('R&D');
+        $this->client->submit($form);
+        $this->assertSame('R&D', $this->getValue($deal, $field));
+        $page = $this->client->request(Request::METHOD_GET, $edit);
+        $this->assertSame(['', 'Starter', 'R&D'], $page->filter('#deal_cf_plan option')->extract(['value']));
+
+        // It can still be cleared
+        $form = $page->selectButton('Save')->form();
+        $form['deal[cf_plan]']->setValue('');
+        $this->client->submit($form);
+        $this->assertSame('', $this->getValue($deal, $field));
+    }
+
+    public function testAValueOfAnotherTypeIsNotErased(): void
+    {
+        $field = $this->createDealField('Seats', 'seats', 'text');
+        $deal  = $this->createDealWithValue($field, "about\ntwenty");
+        $edit  = '/s/mautomic/deals/edit/'.$deal->getId();
+
+        foreach (['text', 'number', 'date', 'boolean', 'select'] as $type) {
+            $this->setField($field, $type, 'One|Two');
+            $page = $this->client->request(Request::METHOD_GET, $edit);
+            $this->assertStringContainsString('The saved value “about twenty” doesn\'t fit this field any more.', $page->filter('#deal_cf_seats_help')->text(), $type);
+            $this->client->submit($page->selectButton('Save')->form());
+            $this->assertSame("about\ntwenty", $this->getValue($deal, $field), $type);
+        }
+
+        $this->setField($field, 'number');
+        $form = $this->client->request(Request::METHOD_GET, $edit)->selectButton('Save')->form();
+        $form['deal[cf_seats]']->setValue('20');
+        $this->client->submit($form);
+        $this->assertSame('20', $this->getValue($deal, $field));
+        $this->assertCount(0, $this->client->request(Request::METHOD_GET, $edit)->filter('#deal_cf_seats_help'));
+    }
+
+    public function testARequiredFieldMustBeFilledIn(): void
+    {
+        $code   = $this->createDealField('Code', 'code', 'text');
+        $deal   = $this->createDealWithValue($code, 'C-1');
+        $signed = $this->createDealField('Signed', 'signed', 'boolean');
+        foreach ([$code, $signed] as $field) {
+            $field = $this->em->find(DealField::class, $field->getId());
+            $field->setIsRequired(true);
+            $this->em->persist($field);
+        }
+        $this->em->flush();
+        $edit = '/s/mautomic/deals/edit/'.$deal->getId();
+
+        $form = $this->client->request(Request::METHOD_GET, $edit)->selectButton('Save')->form();
+        $form['deal[name]']->setValue('Changed');
+        $form['deal[cf_code]']->setValue('');
+        $page = $this->client->submit($form);
+        $this->assertStringContainsString('Fill in this field.', $page->filter('.has-error')->eq(0)->text());
+        $this->assertStringContainsString('Choose Yes or No.', $page->filter('.has-error')->eq(1)->text());
+        $this->assertSame('With value', $this->connection->fetchOne('SELECT name FROM '.MAUTIC_TABLE_PREFIX.'mautomic_deals WHERE id = ?', [$deal->getId()]));
+        $this->assertSame('C-1', $this->getValue($deal, $code));
+
+        // "No" is an answer, too
+        $form = $page->selectButton('Save')->form();
+        $form['deal[cf_code]']->setValue('C-2');
+        $form['deal[cf_signed]']->setValue('0');
+        $page = $this->client->submit($form);
+        $this->assertSame(['C-2', '0'], [$this->getValue($deal, $code), $this->getValue($deal, $signed)]);
+
+        $page = $this->client->request(Request::METHOD_GET, '/s/mautomic/deals/view/'.$deal->getId());
+        $this->assertStringContainsString('Signed No', $page->filter('#deal-about')->text());
+    }
+
+    public function testADealWithoutARequiredValueCanStillBeMoved(): void
+    {
+        $code = $this->createDealField('Code', 'code', 'text');
+        $deal = $this->createDealWithValue($code, '');
+        $code = $this->em->find(DealField::class, $code->getId());
+        $code->setIsRequired(true);
+        $this->em->persist($code);
+        $this->em->flush();
+
+        $this->client->request(Request::METHOD_POST, '/s/mautomic/deals/'.$deal->getId().'/stage', ['stageId' => $deal->getStage()->getId()]);
+        $this->assertResponseIsSuccessful();
+    }
+
+    private function createDealWithValue(DealField $field, string $text): Deal
+    {
+        $pipeline = $this->createPipelineWithStage();
+        $deal     = new Deal();
+        $deal->setName('With value');
+        $deal->setPipeline($pipeline);
+        $deal->setStage($pipeline->getStages()->first());
+        $deal->setIsPublished(true);
+        $value = new DealFieldValue();
+        $value->setDeal($deal);
+        $value->setField($field);
+        $value->setValue($text);
+        $this->em->persist($deal);
+        $this->em->persist($value);
+        $this->em->flush();
+
+        return $deal;
+    }
+
+    private function setField(DealField $field, string $type, string $options = ''): void
+    {
+        $field = $this->em->find(DealField::class, $field->getId());
+        $field->setType($type);
+        $field->setProperties($options);
+        $this->em->persist($field);
+        $this->em->flush();
+    }
+
+    /**
+     * @phpstan-impure
+     */
+    private function getValue(Deal $deal, DealField $field): ?string
+    {
+        $value = $this->connection->fetchOne('SELECT value FROM '.MAUTIC_TABLE_PREFIX.'mautomic_deal_field_values WHERE deal_id = ? AND field_id = ?', [$deal->getId(), $field->getId()]);
+
+        return false === $value ? null : $value;
     }
 }

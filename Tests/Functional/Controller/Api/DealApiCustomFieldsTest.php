@@ -99,4 +99,52 @@ class DealApiCustomFieldsTest extends MauticMysqlTestCase
         $this->assertArrayHasKey('customFieldValues', $response['deal']);
         $this->assertSame('Referral', $response['deal']['customFieldValues']['source']);
     }
+
+    public function testARequiredFieldIsNeededForANewDealOrWhenItIsSent(): void
+    {
+        $field = new DealField();
+        $field->setLabel('Contract Number');
+        $field->setAlias('contract_number');
+        $field->setType('text');
+        $field->setIsRequired(true);
+        $field->setIsPublished(true);
+        $this->em->persist($field);
+        $this->em->flush();
+
+        $deal = ['name' => 'Required', 'pipeline' => $this->pipelineId, 'stage' => $this->stageId];
+        $this->send('POST', 'new', $deal, Response::HTTP_BAD_REQUEST);
+        $created = $this->send('POST', 'new', $deal + ['customFields' => ['contract_number' => 'C-1']], Response::HTTP_CREATED);
+
+        foreach (['PATCH', 'PUT'] as $method) {
+            $changed = $this->send($method, $created['id'].'/edit', ['name' => 'By '.$method], Response::HTTP_OK);
+            $this->assertSame(['By '.$method, 'C-1'], [$changed['name'], $changed['customFieldValues']['contract_number']]);
+            $this->send($method, $created['id'].'/edit', ['name' => 'Empty', 'customFields' => ['contract_number' => '']], Response::HTTP_BAD_REQUEST);
+        }
+    }
+
+    public function testANewDealGetsTheUsualCurrency(): void
+    {
+        $deal = ['name' => 'Currency', 'pipeline' => $this->pipelineId, 'stage' => $this->stageId];
+        $this->assertSame('PLN', $this->send('POST', 'new', $deal + ['currency' => 'PLN'], Response::HTTP_CREATED)['currency']);
+        $usual = $this->send('POST', 'new', $deal, Response::HTTP_CREATED);
+        $this->assertSame('PLN', $usual['currency']);
+        $this->assertSame('PLN', $this->send('PATCH', $usual['id'].'/edit', ['amount' => '5'], Response::HTTP_OK)['currency']);
+
+        // Empty on purpose
+        $this->assertNull($this->send('POST', 'new', $deal + ['currency' => ''], Response::HTTP_CREATED)['currency']);
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, mixed>
+     */
+    private function send(string $method, string $path, array $data, int $status): array
+    {
+        $this->client->request($method, '/api/mautomic/deals/'.$path, $data);
+        $response = $this->client->getResponse();
+        $this->assertSame($status, $response->getStatusCode(), (string) $response->getContent());
+
+        return json_decode((string) $response->getContent(), true)['deal'] ?? [];
+    }
 }

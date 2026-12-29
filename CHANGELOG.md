@@ -3,6 +3,39 @@
 All notable changes to this plugin are documented here.
 Versions follow the git tags, which Packagist reads as releases.
 
+## [1.0.13-beta] - 2026-12-29
+
+**Before you update**
+- Deleting a deal now deletes its notes that aren't about a contact, and deleting a contact those that aren't on a deal. Until
+  now they stayed in the database, where nobody could see them. The update doesn't touch notes left by earlier versions. To
+  delete them, run `mautomic:notes:delete-lost`; it says how many there are and asks first.
+- Required custom fields are now really required, also for new deals sent through the API.
+
+### Added
+- **Owner** in the campaign action **Create deal**: the owner of the contact, a chosen user or nobody. The new owner gets a
+  notification. Campaigns you already have keep creating deals without an owner until you choose one (#105).
+
+### Changed
+- `is:mine` in the search of deals and tasks finds those you own, like **Only mine** and **Mine**. It used to find those you
+  created (#107).
+- A deal created through the API or by a campaign without a currency gets the one most deals have, as in the form. An empty
+  currency sent on purpose stays empty (#102).
+- The sales dashboard says which period **Win Rate**, **Avg Deal Size** and **Avg Sales Cycle** are about (#107).
+
+### Fixed
+- Saving a deal erased the value of a Select field when that option had been renamed or removed. The value stays now, marked as
+  no longer on the list. The same goes for values that don't fit after the type of a field was changed (#99).
+- A deal could be saved with an empty required custom field. Deals that already lack one can still be moved on the board, and
+  the import only warns about it (#101).
+- The columns of the pipeline board added up amounts in different currencies. Each currency has its own total now (#100).
+- People whose role has only tasks didn't see **CRM** in the menu (#104).
+- The timeline of a deal showed buttons for notes, and the task list showed queues, to people who may not change them (#104).
+- The permission to export deals had the wrong name in the settings of a role (#104).
+- Uploaded import files older than 30 days were deleted only when somebody uploaded another one. The command `mautomic:import`
+  does it, too (#106).
+- Choosing another pipeline or currency on the sales dashboard changed the period of the goals back to the month (#103).
+- Yes/No fields showed 1 or 0 on the deal page, and lost reasons counted a slightly different year than the other charts (#107).
+
 ## [1.0.12-beta] - 2026-12-29
 
 Versions 1.0.5 to 1.0.11 were never published, so this is the update from 1.0.4-beta.
@@ -29,7 +62,7 @@ Versions 1.0.5 to 1.0.11 were never published, so this is the update from 1.0.4-
 - Tasks are completed and opened again with one click, on the task list, on the deal page and on the contact page. The
   task list has the tabs **Open**, **Mine**, **Overdue** and **Completed**, and shows the deal, the contact and who it is
   assigned to.
-- **New deal** on the pipeline board, which starts in that pipeline. Cards show the company and the expected close date, and
+- **New Deal** on the pipeline board, which starts in that pipeline. Cards show the company and the expected close date, and
   a date that has passed is red.
 - **Ask Claude**: connect Claude, or another assistant that speaks MCP, and ask it about deals, tasks, notes and the forecast.
   It can only read, and only what the person who made the key may see. It is off by default; an administrator turns it on in
@@ -169,7 +202,7 @@ Versions 1.0.5 to 1.0.11 were never published, so this is the update from 1.0.4-
 - The due date in a reminder is in the time zone of the person who gets it.
 - Focus mode asks for permission to view tasks, and **Done** and **Skip** for permission to edit them. It checked neither.
 - **Add Stage** in the pipeline settings could overwrite an existing stage, and with it the stage of its deals.
-- New deals keep the stage chosen in the campaign action **Create Deal** or in the deal form. They always
+- New deals keep the stage chosen in the campaign action **Create deal** or in the deal form. They always
   landed in the pipeline's first stage. A stage of another pipeline still falls back to the first one.
 - Segment filters **Deal Pipeline** and **Deal Stage** list the pipelines and stages to choose from, and
   offer only the operators that fit a list (#51).
@@ -206,7 +239,7 @@ Versions 1.0.5 to 1.0.11 were never published, so this is the update from 1.0.4-
 ## [1.0.3-beta] - 2026-04-07
 
 ### Added
-- Campaign action **Create Deal** with contact field tokens in the deal name (#42).
+- Campaign action **Create deal** with contact field tokens in the deal name (#42).
 
 ### Fixed
 - Removed broken campaign code that the action replaces.

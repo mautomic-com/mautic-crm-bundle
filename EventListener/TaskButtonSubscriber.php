@@ -9,7 +9,9 @@ use Mautic\CoreBundle\Event\CustomButtonEvent;
 use Mautic\CoreBundle\Helper\UserHelper;
 use Mautic\CoreBundle\Security\Permissions\CorePermissions;
 use Mautic\CoreBundle\Twig\Helper\ButtonHelper;
+use MauticPlugin\MautomicCrmBundle\Entity\TaskQueue;
 use MauticPlugin\MautomicCrmBundle\Entity\TaskQueueRepository;
+use MauticPlugin\MautomicCrmBundle\Helper\RecordVisibility;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Routing\RouterInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -22,6 +24,7 @@ class TaskButtonSubscriber implements EventSubscriberInterface
         private CorePermissions $security,
         private TaskQueueRepository $taskQueueRepository,
         private UserHelper $userHelper,
+        private RecordVisibility $visibility,
     ) {
     }
 
@@ -42,8 +45,10 @@ class TaskButtonSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $queues = $this->taskQueueRepository->findAccessibleQueues(
-            (int) ($this->userHelper->getUser()->getId() ?? 0)
+        // A shared queue is for everyone to work through, but not for everyone to change
+        $queues = array_filter(
+            $this->taskQueueRepository->findAccessibleQueues((int) ($this->userHelper->getUser()->getId() ?? 0)),
+            fn (TaskQueue $queue): bool => $this->visibility->canChange('tasks', $queue)
         );
 
         if (0 === \count($queues)) {

@@ -20,7 +20,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(
     name: 'mautomic:import',
-    description: 'Finish imports of deals, tasks and notes that were started in Mautic when nobody has their page open.',
+    description: 'Finish imports of deals, tasks and notes that were started in Mautic when nobody has their page open, and delete files older than 30 days.',
 )]
 class ImportCommand extends Command
 {
@@ -43,6 +43,8 @@ class ImportCommand extends Command
         $failed = false;
         $userId = null;
         $zone   = date_default_timezone_get();
+
+        $this->runner->deleteOld();
 
         foreach ($this->imports->findRunningIds() as $id) {
             while (null !== ($import = $this->imports->reload($id)) && Import::STATUS_RUNNING === $import->getStatus()) {

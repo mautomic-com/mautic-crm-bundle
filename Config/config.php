@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'name'        => 'Mautomic CRM',
     'description' => 'HubSpot-style CRM for Mautic — deals, pipelines, tasks, and notes.',
-    'version'     => '1.0.12-beta',
+    'version'     => '1.0.13-beta',
     'author'      => 'Mautomic',
 
     'routes' => [
@@ -306,7 +306,7 @@ return [
             'mautomic_crm.crm' => [
                 'id'        => 'mautomic_crm_root',
                 'iconClass' => 'ri-briefcase-line',
-                'access'    => ['mautomic_crm:deals:view', 'mautomic_crm:pipelines:view', 'mautomic_crm:inbox:enable'],
+                'access'    => ['mautomic_crm:deals:view', 'mautomic_crm:pipelines:view', 'mautomic_crm:tasks:view', 'mautomic_crm:inbox:enable'],
                 'priority'  => 60,
             ],
             'mautomic_crm.dashboard' => [

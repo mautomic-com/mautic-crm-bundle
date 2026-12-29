@@ -30,7 +30,7 @@ or 143 and 587 with STARTTLS.
 - **Open**, **Mine**, **Unassigned** and **Done** show conversations; the search looks in all of them.
 - **Assigned to** says who handles a conversation. They get a notification. Whoever answers an unassigned one takes it over.
 - **Send and mark as done** answers and puts the conversation away. When the customer writes again, it is open again.
-- **Add to contacts** creates a contact from the sender. **New deal** does that, too, and opens the form of a deal with the subject
+- **Add to contacts** creates a contact from the sender. **New Deal** does that, too, and opens the form of a deal with the subject
   as its name. The conversation belongs to the deal from then on.
 - New conversations of a known contact are linked to them. If they have exactly one open deal, the conversation is linked to it.
 - Emails of a deal are on its timeline, and those of a contact on the **CRM** tab.

@@ -11,12 +11,15 @@ use Mautic\CampaignBundle\Event\CampaignBuilderEvent;
 use Mautic\CampaignBundle\Event\PendingEvent;
 use Mautic\CoreBundle\Factory\ModelFactory;
 use Mautic\LeadBundle\Entity\Lead;
+use Mautic\UserBundle\Entity\UserRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
+use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use MauticPlugin\MautomicCrmBundle\Entity\StageRepository;
 use MauticPlugin\MautomicCrmBundle\EventListener\CampaignSubscriber;
+use MauticPlugin\MautomicCrmBundle\Helper\DealNotifier;
 use MauticPlugin\MautomicCrmBundle\Model\DealModel;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -46,6 +49,9 @@ class CampaignSubscriberTest extends TestCase
             $modelFactory,
             $this->pipelineRepository,
             $this->stageRepository,
+            $this->createMock(DealRepository::class),
+            $this->createMock(UserRepository::class),
+            $this->createMock(DealNotifier::class),
         );
     }
 

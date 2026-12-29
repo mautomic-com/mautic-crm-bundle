@@ -12,6 +12,7 @@ use MauticPlugin\MautomicCrmBundle\Entity\DealContact;
 use MauticPlugin\MautomicCrmBundle\Entity\DealRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\DealStageChange;
 use MauticPlugin\MautomicCrmBundle\Entity\DealStageChangeRepository;
+use MauticPlugin\MautomicCrmBundle\Entity\NoteRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Entity\PipelineRepository;
 use MauticPlugin\MautomicCrmBundle\Entity\Stage;
@@ -45,6 +46,8 @@ class DealModel extends FormModel implements GlobalSearchInterface
 
     private DealSource $dealSource;
 
+    private NoteRepository $noteRepository;
+
     /** An import copies what has already happened, so nothing starts because of it */
     private bool $isImport = false;
 
@@ -59,6 +62,7 @@ class DealModel extends FormModel implements GlobalSearchInterface
         DealStageChangeRepository $stageChangeRepository,
         DealFileStorage $fileStorage,
         DealSource $dealSource,
+        NoteRepository $noteRepository,
     ): void {
         $this->dealRepository = $dealRepository;
         $this->pipelineRepository = $pipelineRepository;
@@ -66,6 +70,7 @@ class DealModel extends FormModel implements GlobalSearchInterface
         $this->stageChangeRepository = $stageChangeRepository;
         $this->fileStorage = $fileStorage;
         $this->dealSource = $dealSource;
+        $this->noteRepository = $noteRepository;
     }
 
     public function getActionRouteBase(): string
@@ -194,15 +199,17 @@ class DealModel extends FormModel implements GlobalSearchInterface
     }
 
     /**
-     * The files of a deal go with it.
+     * The files of a deal go with it, and so do the notes that no page would show any more.
      *
      * @param Deal $entity
      */
     public function deleteEntity($entity): void
     {
-        $id = (int) $entity->getId();
+        $id    = (int) $entity->getId();
+        $notes = $this->noteRepository->findOnlyOnDeals([$id]);
         parent::deleteEntity($entity);
         $this->fileStorage->deleteOfDeal($id);
+        $this->noteRepository->deleteByIds($notes);
     }
 
     /**
@@ -212,9 +219,15 @@ class DealModel extends FormModel implements GlobalSearchInterface
      */
     public function deleteEntities($ids): array
     {
+        $notes = [];
+        foreach ($ids as $id) {
+            $notes[(int) $id] = $this->noteRepository->findOnlyOnDeals([(int) $id]);
+        }
+
         $deleted = parent::deleteEntities($ids);
         foreach (array_keys($deleted) as $id) {
             $this->fileStorage->deleteOfDeal((int) $id);
+            $this->noteRepository->deleteByIds($notes[(int) $id]);
         }
 
         return $deleted;

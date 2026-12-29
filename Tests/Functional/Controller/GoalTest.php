@@ -65,6 +65,16 @@ class GoalTest extends MauticMysqlTestCase
         $this->assertStringContainsString('Julia Test 500 of 40,000 EUR 1% · 39,500 EUR short', implode('|', $this->rows($page)));
     }
 
+    public function testAnotherPipelineKeepsThePeriodOfTheGoals(): void
+    {
+        $this->em->flush();
+        $page = $this->client->request('GET', '/s/mautomic/dashboard?goals=quarter');
+        $this->assertSame('quarter', $page->filter('.crm-dashboard-filters input[name=goals]')->attr('value'));
+
+        $page = $this->client->request('GET', '/s/mautomic/dashboard');
+        $this->assertCount(0, $page->filter('.crm-dashboard-filters input[name=goals]'));
+    }
+
     public function testOnlyTheOwnGoalOfASalesperson(): void
     {
         $this->win($this->julia, '100');

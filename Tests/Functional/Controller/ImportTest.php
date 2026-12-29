@@ -9,6 +9,7 @@ use Mautic\LeadBundle\Entity\Company;
 use Mautic\LeadBundle\Entity\Lead;
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
+use MauticPlugin\MautomicCrmBundle\Entity\DealField;
 use MauticPlugin\MautomicCrmBundle\Entity\Import;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Tests\Functional\ImportTrait;
@@ -166,6 +167,40 @@ class ImportTest extends MauticMysqlTestCase
         $this->assertStringContainsString('2 created, 0 updated, 2 skipped', $output->getDisplay());
         $this->assertCount(2, $this->deals());
         $this->assertSame('admin', $this->em->find(User::class, $this->deals()['Website for Acme']->getCreatedBy())?->getUserIdentifier());
+    }
+
+    public function testTheCommandDeletesOldFiles(): void
+    {
+        $this->import($this->upload(self::HUBSPOT));
+        $this->upload(self::HUBSPOT);
+        $table = MAUTIC_TABLE_PREFIX.'mautomic_imports';
+        $this->connection->executeStatement("UPDATE {$table} SET added_at = :old", ['old' => (new \DateTime('-31 days'))->format('Y-m-d H:i:s')]);
+        $this->assertNotEmpty(glob($this->folder.'/imports/*'));
+
+        $this->testSymfonyCommand('mautomic:import');
+        $this->assertSame([], glob($this->folder.'/imports/*'));
+        // What was imported stays on the list, without the file
+        $this->assertSame([Import::STATUS_DONE], $this->connection->fetchFirstColumn("SELECT status FROM {$table}"));
+    }
+
+    public function testAnEmptyRequiredFieldIsAWarning(): void
+    {
+        $field = new DealField();
+        $field->setLabel('Source');
+        $field->setAlias('source');
+        $field->setType('text');
+        $field->setIsRequired(true);
+        $field->setIsPublished(true);
+        $this->em->persist($field);
+        $this->em->flush();
+
+        $page = $this->upload("Record ID,Deal Name,Stage\n101,First,Lead");
+        $this->assertStringContainsString('“Source” is required and empty.', $page->text());
+        $this->assertSame(['1', '0', '0'], $this->counts($this->import($page)));
+
+        // An update says nothing about a field that isn't in the file
+        $page = $this->upload("Record ID,Deal Name,Stage\n101,Second,Lead");
+        $this->assertStringNotContainsString('is required and empty', $page->text());
     }
 
     public function testTheCommandReadsTimesInTheTimeZoneOfThePerson(): void

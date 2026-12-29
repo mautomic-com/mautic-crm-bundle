@@ -151,7 +151,7 @@ class TaskRepository extends CommonRepository
      */
     protected function addSearchCommandWhereClause($q, $filter): array
     {
-        return $this->addStandardSearchCommandWhereClause($q, $filter);
+        return $this->addOwnerSearchCommand($q, $filter);
     }
 
     /**

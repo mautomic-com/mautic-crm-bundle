@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace MauticPlugin\MautomicCrmBundle\Tests\Functional\Controller;
 
+use Mautic\CoreBundle\CoreEvents;
+use Mautic\CoreBundle\Event\MenuEvent;
+use Mautic\CoreBundle\Menu\MenuHelper;
 use Mautic\CoreBundle\Test\MauticMysqlTestCase;
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
@@ -14,6 +17,7 @@ use MauticPlugin\MautomicCrmBundle\Entity\TaskQueue;
 use MauticPlugin\MautomicCrmBundle\Tests\Functional\RecordsTrait;
 use MauticPlugin\MautomicCrmBundle\Tests\Functional\UsersTrait;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 /**
  * What a user may see and change without the permissions for records of others.
@@ -158,6 +162,75 @@ class OwnRecordsTest extends MauticMysqlTestCase
 
         $this->em->clear();
         $this->assertCount(1, $this->em->getRepository(Note::class)->findAll());
+    }
+
+    public function testTheTimelineOffersOnlyWhatIsAllowed(): void
+    {
+        $this->createNote('Mine', $this->deals['assigned'], $this->julia);
+        $this->createNote('Of the admin', $this->deals['assigned'], $this->admin);
+        $reader = $this->createUser('reader', ['mautomic_crm:deals' => ['viewother', 'viewown'], 'mautomic_crm:notes' => ['viewown', 'viewother']]);
+        $this->em->flush();
+        $url = '/s/mautomic/deals/view/'.$this->deals['assigned']->getId();
+
+        $this->loginAs($this->julia);
+        $timeline = $this->client->request('GET', $url)->filter('#deal-timeline');
+        $this->assertCount(1, $timeline->filter('a[href*="/notes/new"]'));
+        $this->assertCount(1, $timeline->filter('a[href*="/notes/edit/"]'));
+        $this->assertCount(1, $timeline->filter('a[href*="/notes/delete/"]'));
+
+        $this->loginAs($reader);
+        $timeline = $this->client->request('GET', $url)->filter('#deal-timeline');
+        $this->assertCount(1, $timeline);
+        $this->assertCount(0, $timeline->filter('a[href*="/notes/"]'));
+    }
+
+    public function testMineMeansTheOwner(): void
+    {
+        $this->loginAs($this->julia);
+        $list = $this->client->request('GET', '/s/mautomic/deals?search=is:mine')->text();
+        $this->assertStringContainsString('Assigned to Julia', $list);
+        $this->assertStringNotContainsString('Created by Julia', $list);
+
+        $this->loginAs($this->admin);
+        $list = $this->client->request('GET', '/s/mautomic/deals?search='.urlencode('!is:mine'))->text();
+        $this->assertStringContainsString('Assigned to Julia', $list);
+        $this->assertStringContainsString('Created by Julia', $list);
+        $this->assertStringNotContainsString('Handed over by Julia', $list);
+
+        $list = $this->client->request('GET', '/s/mautomic/tasks?show=all&search=is:mine')->text();
+        $this->assertStringContainsString('Task of the admin', $list);
+        $this->assertStringNotContainsString('Task for Julia', $list);
+    }
+
+    public function testTheMenuShowsTasksToSomebodyWithTasksOnly(): void
+    {
+        $user = $this->createUser('caller', ['mautomic_crm:tasks' => ['viewown', 'editown']]);
+        $this->loginAs($user);
+
+        $this->assertStatus(200, '/s/mautomic/tasks');
+
+        // The page has the menu of whoever opened the first one in this test, so build another
+        $event = new MenuEvent(static::getContainer()->get(MenuHelper::class), 'main');
+        static::getContainer()->get(EventDispatcherInterface::class)->dispatch($event, CoreEvents::BUILD_MENU);
+        $this->assertSame(['mautomic_crm.tasks', 'mautomic_crm.task_queues'], array_keys($event->getMenuItems()['children']['mautomic_crm.crm']['children'] ?? []));
+    }
+
+    public function testTheMenuOfTasksHasOnlyQueuesThatCanBeChanged(): void
+    {
+        foreach (['Of Julia' => $this->julia, 'Of the admin' => $this->admin] as $name => $owner) {
+            $queue = new TaskQueue();
+            $queue->setName($name);
+            $queue->setOwner($owner);
+            $queue->setCreatedBy($owner);
+            $queue->setIsShared(true);
+            $queue->setIsPublished(true);
+            $this->em->persist($queue);
+        }
+        $this->em->flush();
+        $this->loginAs($this->julia);
+
+        $links = $this->client->request('GET', '/s/mautomic/tasks')->filter('a[href*="batchAddToQueue"]')->each(static fn (Crawler $link): string => trim($link->text()));
+        $this->assertSame(['Of Julia'], array_values(array_unique($links)));
     }
 
     public function testSharedQueuesAreForEveryone(): void

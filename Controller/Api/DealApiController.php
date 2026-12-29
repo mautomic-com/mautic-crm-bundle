@@ -75,6 +75,17 @@ class DealApiController extends CommonApiController
 
         $form->remove('owner');
 
+        // Fields that aren't in the request keep their values, so a required one isn't missed when a deal is changed
+        if (null !== $entity->getId()) {
+            $customFields = $this->entityRequestParameters['customFields'] ?? [];
+            $sent         = array_map(static fn (int|string $alias): string => CustomFieldValues::PREFIX.$alias, \is_array($customFields) ? array_keys($customFields) : []);
+            foreach (array_keys($form->all()) as $name) {
+                if (str_starts_with((string) $name, CustomFieldValues::PREFIX) && !\in_array((string) $name, $sent, true)) {
+                    $form->remove((string) $name);
+                }
+            }
+        }
+
         return $form;
     }
 
@@ -94,6 +105,11 @@ class DealApiController extends CommonApiController
 
         if (!array_key_exists('stage', $parameters) && $entity->getStage()) {
             $parameters['stage'] = $entity->getStage()->getId();
+        }
+
+        // $parameters already have empty values for everything the request of a new deal leaves out
+        if (null === $entity->getId() && !\array_key_exists('currency', $this->entityRequestParameters)) {
+            $parameters['currency'] = $entity->getCurrency();
         }
 
         // The form checks them, too

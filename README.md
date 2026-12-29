@@ -29,7 +29,7 @@ The screenshots show Mautic in its default look. The people, companies and amoun
 - **Sales Dashboard**: open deals, weighted forecast, win rate, average deal size and sales cycle, open pipeline by stage, won deals per month, at-risk and top deals, and why deals were lost — by pipeline and currency
 - **Pipelines & Stages**: Configurable sales pipelines with ordered stages, probabilities, and win/loss types — includes Kanban board view with filters by owner, company, close date and amount
 - **Deals**: Track revenue opportunities linked to a company, a pipeline stage, and several contacts, each with a role, and why they were lost; the list has filters, also by custom fields, and saves them as views, private or shared with the team
-- **Timeline**: Notes, stage changes, and completed tasks of a deal in one list, with who and when
+- **Timeline**: Notes, emails, stage changes, completed tasks and files of a deal in one list, with who and when
 - **Source**: Every new deal knows the campaign or the UTM tags it came from, and the dashboard shows which sources bring won deals
 - **Inbox**: The mailbox of your team in the CRM: assign, answer, and turn messages into deals ([how to connect](docs/inbox.md))
 - **Ask Claude**: Claude and other assistants can answer questions about your CRM, without changing anything ([how to connect](docs/assistant.md))
@@ -46,24 +46,24 @@ The screenshots show Mautic in its default look. The people, companies and amoun
 - **Permissions**: Full role-based access control. A deal, task or task queue belongs to its owner, or to its creator when nobody owns it
 - **REST API**: Full CRUD API for deals, pipelines, tasks, and forecast data
 
-## Campaign Integration: Create Deal Action
+## Campaign Integration: Create deal
 
-The plugin adds a **Create Deal** action to Mautic's campaign builder. When a contact reaches this action in a campaign flow, a new deal is automatically created and linked to that contact.
+The plugin adds a **Create deal** action to Mautic's campaign builder. When a contact reaches this action in a campaign flow, a new deal is automatically created and linked to that contact.
 
 ### Setting Up a Campaign with Deal Creation
 
 1. **Create a segment** to define which contacts will enter the campaign (e.g. "New Leads", "Enterprise Prospects")
 2. **Create a new campaign** and select the segment as the contact source
-3. **Add the "Create Deal" action** from the action menu in the campaign builder
+3. **Add the "Create deal" action** from the action menu in the campaign builder
 
 ![Campaign Builder](docs/images/campaign-builder.png)
 *A campaign that creates a deal for webinar guests, then gives a different task when the deal reaches a stage and when it does not*
 
-### Configuring the Create Deal Action
+### Configuring the Create deal action
 
 The action form lets you configure all deal properties:
 
-![Create Deal Action Form](docs/images/campaign-create-deal-form.png)
+![Form of the Create deal action](docs/images/campaign-create-deal-form.png)
 *The form of the Create deal action*
 
 | Field | Required | Description |
@@ -71,11 +71,14 @@ The action form lets you configure all deal properties:
 | **Deal Name** | Yes | Name for the created deal. Supports contact field tokens (see below). |
 | **Description** | No | Optional description for the deal. |
 | **Amount** | No | Deal value. Leave empty if not applicable. |
-| **Currency** | No | Three-letter currency code (e.g. `USD`, `EUR`, `GBP`). |
+| **Currency** | No | Three-letter currency code (e.g. `USD`, `EUR`, `GBP`). When it is empty, the deal gets the currency that most deals have. |
+| **Owner** | No | The owner of the contact, nobody, or a user you choose. |
 | **Pipeline** | Yes | Which sales pipeline to create the deal in. |
 | **Stage** | No | Starting stage within the pipeline. Defaults to the first stage if not specified or if it belongs to another pipeline. |
 
-The new deal has no owner. Until somebody sets one, people who may view only their own deals don't see it.
+The new owner gets a notification in Mautic, one for all deals of the same run. When the contact has no owner, the deal has none
+either, and people who may view only their own deals don't see it. The same goes for campaigns made before version 1.0.13: they
+keep creating deals without an owner until you choose one.
 
 ### Contact Field Tokens
 
@@ -239,12 +242,15 @@ Good to know:
 
 - Map the ID of the deals ("Record ID" in HubSpot). With it, importing the file again updates the deals; without it, they
   are created again. A file from **Export** has the "Mautic deal ID", so you can change deals in Excel and import them back.
+- A new deal needs a name, so the file needs the column **Deal Name**.
 - An empty cell never deletes a value.
+- A new deal without a value in a required custom field is imported, with a warning in the preview.
 - People are matched by email address and companies by name. Missing ones are created if you may create contacts.
 - A won or lost deal is closed on "Closed on", or on its close date, not today. Campaigns don't start for imported deals.
 - Rows with errors are skipped and can be downloaded with the reason, corrected and imported.
 
-The import runs while its page is open. To finish imports whose page was closed, add a cron job:
+The import runs while its page is open. A cron job finishes imports whose page was closed, and deletes uploaded files after 30
+days:
 
 ```bash
 */5 * * * * php /path/to/mautic/bin/console mautomic:import
