@@ -17,7 +17,7 @@ use MauticPlugin\MautomicCrmBundle\Tests\Functional\UsersTrait;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Assistants such as Claude read the CRM over MCP.
+ * AI assistants read the CRM over MCP.
  */
 class McpTest extends MauticMysqlTestCase
 {
@@ -308,11 +308,12 @@ class McpTest extends MauticMysqlTestCase
         $keys = $this->client->request('GET', '/s/mautomic/assistant')->filter('#assistant-keys')->text();
         $this->assertStringContainsString('Anna', $keys);
 
+        $this->assertSame('MCP server', trim($this->client->request('GET', '/s/mautomic/dashboard')->filter('#mcp-server')->text()));
         $form = $this->client->request('GET', '/s/mautomic-crm/settings')->filter('form[name=crm_settings]')->form();
         $this->assertSame('1', $form['crm_settings[assistant]']->getValue());
         $form['crm_settings[assistant]']->setValue('0');
         $this->client->submit($form);
-        $this->assertCount(0, $this->client->request('GET', '/s/mautomic/dashboard')->filter('#ask-claude'));
+        $this->assertCount(0, $this->client->request('GET', '/s/mautomic/dashboard')->filter('#mcp-server'));
         $this->assertCount(1, $this->client->request('GET', '/s/mautomic/assistant')->filter('#assistant-off'));
     }
 

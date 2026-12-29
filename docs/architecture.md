@@ -49,7 +49,7 @@ exactly these filters. An owner `me` stands for whoever looks at the list. Views
 `DealStageChange::$fromSince`, so the time in a stage needs no look at other changes. `Deal::isStuck()` and
 `DealRepository::addStuckCondition()` must give the same answer.
 
-`AccessKey` lets an assistant read the CRM as its user, see [assistant.md](assistant.md).
+`AccessKey` lets an assistant read the CRM as its user, see [mcp-server.md](mcp-server.md).
 
 `Mail/MailboxSync` reads the inbox and the folder with sent messages of a `Mailbox`, always read-only, and remembers the last
 message of each folder. The page of the inbox and the cron job both run it, so it takes a lock in the database. A message is
@@ -136,7 +136,7 @@ so they follow whatever admin theme is active. The plugin ships no CSS for other
   deleteown). Setting goals, the export of deals, the shared inbox and the CRM settings have their own permissions.
 - Pages that aren't about one entity: inbox (`Controller/InboxController.php`), import, export, files, goals, settings, and the tick that completes a task
   (`Controller/TaskCompletionController.php`). The assistant answers at a public address with its own keys, see
-  `docs/assistant.md`.
+  `docs/mcp-server.md`.
 - `getPermissionUser()` of deals, tasks and task queues says whose record it is: its owner, or its creator when it has no
   owner. Mautic uses it for pages and the API. Queries do the same through `Helper/OwnRecordsTrait.php`, and other
   code asks `Helper/RecordVisibility.php`. Never compare `createdBy` yourself.

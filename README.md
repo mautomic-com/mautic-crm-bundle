@@ -32,7 +32,7 @@ The screenshots show Mautic in its default look. The people, companies and amoun
 - **Timeline**: Notes, emails, stage changes, completed tasks and files of a deal in one list, with who and when
 - **Source**: Every new deal knows the campaign or the UTM tags it came from, and the dashboard shows which sources bring won deals
 - **Inbox**: The mailbox of your team in the CRM: assign, answer, and turn messages into deals ([how to connect](docs/inbox.md))
-- **Ask Claude**: Claude and other assistants can answer questions about your CRM, without changing anything ([how to connect](docs/assistant.md))
+- **MCP server**: Your AI assistant can answer questions about your CRM, without changing anything ([how to connect](docs/mcp-server.md))
 - **Stuck deals**: Days in the stage on every card, a limit for each stage and a warning when a deal reaches it
 - **Goals**: What each person should win in a month, quarter or year, and how much is missing
 - **Import**: Deals from a CSV file of HubSpot, Excel or another CRM, with a preview before anything is saved
