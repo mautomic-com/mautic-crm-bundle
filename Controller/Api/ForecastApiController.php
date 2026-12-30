@@ -52,7 +52,7 @@ class ForecastApiController extends CommonApiController
             return $this->accessDenied();
         }
 
-        $pipelineId = $request->query->getInt('pipeline', 0) ?: null;
+        $pipelineId = (int) $request->query->get('pipeline') ?: null;
 
         $data = $this->forecastModel->getForecastData($pipelineId, $request->query->get('currency'));
 

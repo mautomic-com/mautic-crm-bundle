@@ -227,6 +227,30 @@ final class DealLostReasonTest extends MauticMysqlTestCase
         $this->assertStringContainsString('No lost deals in the last 12 months.', (string) $this->client->getResponse()->getContent());
     }
 
+    /**
+     * As in the browser: "All pipelines" sends an empty value.
+     */
+    public function testDashboardFiltersCanBeSubmitted(): void
+    {
+        $this->deal->setCurrency('EUR');
+        $this->createDeal('Another currency', 'Proposal')->setCurrency('PLN');
+        $this->em->flush();
+
+        $form = $this->client->request('GET', '/s/mautomic/dashboard')->filter('.crm-dashboard-filters')->form();
+        foreach (['', (string) $this->pipeline->getId(), ''] as $pipeline) {
+            $form['pipeline']->setValue($pipeline);
+            $form['currency']->setValue('PLN');
+            $page = $this->client->submit($form);
+            $this->assertResponseIsSuccessful();
+            $this->assertSame($pipeline, $page->filter('.crm-dashboard-filters')->form()['pipeline']->getValue());
+            $this->assertSame('PLN', $page->filter('#currency-filter option[selected]')->attr('value'));
+            $form = $page->filter('.crm-dashboard-filters')->form();
+        }
+
+        $this->client->request('GET', '/api/mautomic/forecast?pipeline=');
+        $this->assertResponseIsSuccessful();
+    }
+
     public function testDeletingAReasonKeepsTheDeal(): void
     {
         $this->moveTo('Lost', ['lostReason' => (string) $this->price->getId()]);

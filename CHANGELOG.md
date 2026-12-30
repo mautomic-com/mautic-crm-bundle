@@ -9,6 +9,9 @@ Versions follow the git tags, which Packagist reads as releases.
 - **Ask Claude** is now called **MCP server**, because it works with every assistant that supports MCP. The page with the keys
   shows the header to copy, too. Existing keys and the address of the server stay the same.
 
+### Fixed
+- The sales dashboard showed an error after choosing **All pipelines**, or another currency while all pipelines were shown.
+
 ## [1.0.13-beta] - 2026-12-29
 
 **Before you update**
