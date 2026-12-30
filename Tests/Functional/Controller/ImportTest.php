@@ -10,11 +10,13 @@ use Mautic\LeadBundle\Entity\Lead;
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealField;
+use MauticPlugin\MautomicCrmBundle\Entity\DealStageChange;
 use MauticPlugin\MautomicCrmBundle\Entity\Import;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Tests\Functional\ImportTrait;
 use MauticPlugin\MautomicCrmBundle\Tests\Functional\RecordsTrait;
 use MauticPlugin\MautomicCrmBundle\Tests\Functional\UsersTrait;
+use Symfony\Component\DomCrawler\Crawler;
 
 class ImportTest extends MauticMysqlTestCase
 {
@@ -104,6 +106,49 @@ class ImportTest extends MauticMysqlTestCase
         $this->assertCount(3, $deals);
         $this->assertSame('13000.00', $deals['Website for Acme']->getAmount());
         $this->assertCount(1, $deals['Website for Acme']->getPeople());
+    }
+
+    public function testDealsKeepTheDayTheyCameToTheirStage(): void
+    {
+        $file = <<<'CSV'
+            Record ID,Deal Name,Deal Stage,Close Date,Date entered current stage
+            1,Waiting,Proposal,,2026-03-01 12:00
+            2,Lost without a date,Lost,,2026-02-16 19:08
+            3,Won,Won,2026-01-10 12:00,2026-01-12 12:00
+            4,Nobody knows when,Lost,,
+            5,From the future,Lead,,2099-01-01 12:00
+            CSV;
+        $page = $this->upload($file);
+        $this->assertSame(['Row 5: The deal is closed, but the file doesn\'t say when. It will count as closed today.'], $page->filter('#import-row-warnings li')->each(static fn (Crawler $row): string => $row->text()));
+        $this->import($page);
+
+        $deals = $this->deals();
+        $today = (new \DateTime())->format('Y-m-d');
+        $this->assertSame('2026-03-01', $deals['Waiting']->getStageSince()?->format('Y-m-d'));
+        $this->assertNull($deals['Waiting']->getClosedAt());
+        $this->assertSame('2026-02-16', $deals['Lost without a date']->getClosedAt()?->format('Y-m-d'));
+        $this->assertNull($deals['Lost without a date']->getCloseDate());
+        $this->assertSame('2026-01-10', $deals['Won']->getClosedAt()?->format('Y-m-d'));
+        $this->assertSame('2026-01-12', $deals['Won']->getStageSince()?->format('Y-m-d'));
+        $this->assertSame($today, $deals['Nobody knows when']->getClosedAt()?->format('Y-m-d'));
+        $this->assertSame($today, $deals['From the future']->getStageSince()?->format('Y-m-d'));
+
+        // Imported before this column was known
+        $deals['Waiting']->setStageSince(new \DateTime());
+        $this->em->persist($deals['Waiting']);
+        $this->em->flush();
+        $this->assertStringStartsWith($today, (string) $this->connection->fetchOne('SELECT stage_since FROM '.MAUTIC_TABLE_PREFIX."mautomic_deals WHERE name = 'Waiting'"));
+        $this->import($this->upload($file));
+        $this->assertSame('2026-03-01', $this->deals()['Waiting']->getStageSince()?->format('Y-m-d'));
+        $this->assertCount(0, $this->em->getRepository(DealStageChange::class)->findAll());
+
+        // A later file has the next stage, and a file without a stage changes nothing
+        $this->import($this->upload("Record ID,Deal Name,Deal Stage,Date entered current stage\n1,Waiting,Won,2026-04-01 12:00"));
+        $this->import($this->upload("Record ID,Deal Name,Date entered current stage\n1,Waiting,2026-05-01 12:00"));
+        $this->assertSame('2026-04-01', $this->deals()['Waiting']->getStageSince()?->format('Y-m-d'));
+        $changes = $this->em->getRepository(DealStageChange::class)->findAll();
+        $this->assertCount(1, $changes);
+        $this->assertSame(['2026-03-01', '2026-04-01'], [$changes[0]->getFromSince()?->format('Y-m-d'), $changes[0]->getChangedAt()->format('Y-m-d')]);
     }
 
     public function testAnEmptyCellDoesNotDeleteAnything(): void
@@ -214,6 +259,57 @@ class ImportTest extends MauticMysqlTestCase
         $this->testSymfonyCommand('mautomic:import');
 
         $this->assertSame('2027-01-05 00:30:00', $this->connection->fetchOne('SELECT due_date FROM '.MAUTIC_TABLE_PREFIX.'mautomic_tasks'));
+    }
+
+    public function testDealsWithoutAStageAreCounted(): void
+    {
+        $file = "Record ID,Deal Name,Pipeline,Deal Stage\n1,Nothing,,\n2,Only the pipeline,Sales,\n3,Both,Sales,Proposal";
+        $page = $this->upload($file);
+        $this->assertSame('2 deals have no stage in the file. They will be open deals in the first stage of their pipeline.', trim($page->filter('#import-without-stage')->text()));
+        $this->assertCount(0, $page->filter('#import-row-warnings'));
+        $this->import($page);
+        $this->assertSame(['Lead', 'Lead', 'Proposal'], array_values(array_map(static fn (Deal $deal): ?string => $deal->getStage()?->getName(), $this->deals())));
+
+        // They are here now, so an update leaves them where they are
+        $this->assertCount(0, $this->upload($file)->filter('#import-without-stage'));
+    }
+
+    public function testColumnsThatAreLeftOutAreFolded(): void
+    {
+        $headers = static fn (Crawler $page, string $table): array => $page->filter($table.' tbody label')->each(static fn (Crawler $label): string => $label->text());
+        $page    = $this->upload("Empty,Deal ID,Unknown,Deal Name\n,7,x,Website");
+        $this->assertSame(['Deal ID', 'Deal Name'], $headers($page, '#import-columns'));
+        $this->assertSame(['Unknown', 'Empty'], $headers($page, '#import-unused-columns'));
+        $this->assertSame('2 columns are left out', $page->filter('details summary')->text());
+        $this->assertNull($page->filter('details')->attr('open'));
+
+        // Another column takes the place of the first one
+        $form = $page->filter('#import-options')->form();
+        $form['mapping[3]']->setValue('');
+        $form['mapping[2]']->setValue('name');
+        $page = $this->send($form, 'update');
+        $this->assertSame(['Deal ID', 'Unknown'], $headers($page, '#import-columns'));
+        $this->import($page);
+        $this->assertSame(['x'], array_keys($this->deals()));
+
+        // Something is missing, so all columns are there to choose from
+        $this->assertNotNull($this->upload("Something\nx")->filter('details')->attr('open'));
+    }
+
+    public function testTimesInAnotherTimeZone(): void
+    {
+        $page = $this->upload("Record ID,Deal Name,Deal Stage,Close Date,Create Date\n1,Won,Won,2026-01-10 23:30,2026-01-05 22:00\n2,Open,Lead,2026-01-10,2026-01-05");
+        $form = $page->filter('#import-options')->form();
+        $this->assertSame('UTC', $form['timeZone']->getValue());
+        $form['timeZone']->setValue('America/New_York');
+        $page = $this->send($form, 'update');
+        $this->assertSame('America/New_York', $page->filter('#import-time-zone option[selected]')->attr('value'));
+        $this->send($page->filter('#import-options')->form(), 'import');
+        $this->testSymfonyCommand('mautomic:import');
+
+        $rows = $this->connection->fetchAllAssociative('SELECT date_added, close_date, closed_at FROM '.MAUTIC_TABLE_PREFIX.'mautomic_deals ORDER BY external_id');
+        $this->assertSame(['date_added' => '2026-01-06 03:00:00', 'close_date' => '2026-01-10', 'closed_at' => '2026-01-11 04:30:00'], $rows[0]);
+        $this->assertSame(['date_added' => '2026-01-05 00:00:00', 'close_date' => '2026-01-10', 'closed_at' => null], $rows[1]);
     }
 
     public function testPermissions(): void

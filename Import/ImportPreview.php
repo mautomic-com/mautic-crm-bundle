@@ -26,6 +26,9 @@ final class ImportPreview
     /** Rows with an error because their deal isn't in Mautic. */
     public int $withoutDeal = 0;
 
+    /** New deals for which the file has no stage. */
+    public int $withoutStage = 0;
+
     /** @var array<int, string[]> row => messages, only the first ones */
     public array $errors = [];
 
@@ -69,6 +72,7 @@ final class ImportPreview
         }
 
         ++$this->{$isUpdate ? 'updated' : 'created'};
+        $this->withoutStage += (int) $row->isStageMissing;
         if ([] !== $row->warnings && ++$this->warned <= self::SHOWN) {
             $this->warnings[$number] = $row->warnings;
         }

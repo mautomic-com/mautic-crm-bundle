@@ -256,6 +256,7 @@ class ImportController extends CommonController
                 stages: $this->settings->getImportStages(),
                 users: $this->settings->getImportUsers(),
                 isHubSpot: $isHubSpot,
+                timeZone: $user->getTimezone() ?: $this->coreParametersHelper->getDefaultTimezone(),
             ), $user);
         } catch (ImportException $e) {
             $this->addFlashMessage($this->translator->trans($e->getMessage(), $e->parameters), [], FlashBag::LEVEL_ERROR, null);
@@ -294,6 +295,7 @@ class ImportController extends CommonController
             'pipeline'   => $post->getInt('pipeline') ?: $options->pipeline,
             'currency'   => mb_substr(strtoupper(trim($post->getString('currency', (string) $options->currency))), 0, 3),
             'isDayFirst' => 'month' !== $post->get('dates'),
+            'timeZone'   => in_array($post->get('timeZone'), $this->getTimeZones($options), true) ? $post->get('timeZone') : $options->timeZone,
         ] + $choices));
         $this->imports->saveEntity($import);
 
@@ -339,7 +341,16 @@ class ImportController extends CommonController
             'stages'    => 'deals' === $import->getType() ? $this->records->getStages() : [],
             'pipelines' => 'deals' === $import->getType() ? $this->pipelines->getChoices() : [],
             'users'     => $users,
+            'timeZones' => $this->getTimeZones($import->getOptions()),
         ];
+    }
+
+    /**
+     * @return string[] also the zone of the user when it has an old name
+     */
+    private function getTimeZones(ImportOptions $options): array
+    {
+        return array_values(array_unique([...\DateTimeZone::listIdentifiers(), $options->getTimeZone()->getName()]));
     }
 
     private function getImport(int $importId): Import

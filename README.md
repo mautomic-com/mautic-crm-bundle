@@ -201,8 +201,9 @@ doesn't. Won and lost deals have no days.
 
 The dashboard shows the average time in each stage, from the deals that left it in the last 12 months.
 
-The days are counted from what is known: a deal from a file came to its stage on the day of the import, and a deal that hasn't
-moved since version 1.0.8, the first one to record stage changes, on the day it was added.
+The days are counted from what is known: a deal from a file came to its stage on the day in the column "In this stage since"
+("Date entered current stage" in HubSpot), or without it on the day of the import. A deal that hasn't moved since version 1.0.8,
+the first one to record stage changes, came there on the day it was added.
 
 ## Sales Goals
 
@@ -236,6 +237,9 @@ and for others you choose what they are. Then you see a preview:
 
 - **New**, **To update** and **Errors**, with the reason for every row that can't be imported.
 - **Match stages** and **Match users**: for names that don't exist in Mautic. The choices are remembered for the next files.
+- **The whole file**: pipeline, currency, the order of day and month, and the time zone of the times in the file. Your own time
+  zone is suggested.
+- **Columns**: what goes where. Columns that are left out are folded.
 - **Update preview** after a change. Nothing is saved until you click **Import**.
 
 Good to know:
@@ -246,7 +250,9 @@ Good to know:
 - An empty cell never deletes a value.
 - A new deal without a value in a required custom field is imported, with a warning in the preview.
 - People are matched by email address and companies by name. Missing ones are created if you may create contacts.
-- A won or lost deal is closed on "Closed on", or on its close date, not today. Campaigns don't start for imported deals.
+- A won or lost deal is closed on "Closed on", on its close date, or on the day it came to its stage. The preview warns when the
+  file has none of them, because the deal then counts as closed today. Campaigns don't start for imported deals.
+- A deal without a stage goes to the first stage of its pipeline. The preview says how many there are.
 - Rows with errors are skipped and can be downloaded with the reason, corrected and imported.
 
 The import runs while its page is open. A cron job finishes imports whose page was closed, and deletes uploaded files after 30

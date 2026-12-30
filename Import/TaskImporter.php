@@ -111,7 +111,7 @@ final class TaskImporter extends RecordImporter
         }
 
         foreach (['due_date', 'completed_at', 'created'] as $field) {
-            $this->parse($row, $field, static fn (): ?\DateTime => ValueParser::date($row->get($field), $options->isDayFirst));
+            $this->parseDate($row, $field, $options);
         }
         $this->findUser($row, 'owner', $options);
         $this->findDeal($row);
@@ -129,6 +129,8 @@ final class TaskImporter extends RecordImporter
         if (null === $row->recordId) {
             $task->setIsPublished(true);
             $task->setDateAdded($data['created'] ?? new \DateTime());
+        } elseif ($row->isHubSpot && null !== $data['created']) {
+            $task->setDateAdded($data['created']);
         }
 
         $task->setExternalId(self::getId($row));
