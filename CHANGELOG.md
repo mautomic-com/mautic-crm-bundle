@@ -5,6 +5,12 @@ Versions follow the git tags, which Packagist reads as releases.
 
 ## Unreleased
 
+## [1.0.14-beta] - 2026-12-30
+
+**After you update**
+- If you moved from HubSpot with an earlier version, import the same files again: this corrects the days and the notes, and
+  nothing is created twice. Changes made in Mautic since then to the same fields are replaced by what is in the files.
+
 ### Changed
 - **Ask Claude** is now called **MCP server**, because it works with every assistant that supports MCP. The page with the keys
   shows the header to copy, too. Existing keys and the address of the server stay the same.
@@ -30,9 +36,6 @@ Versions follow the git tags, which Packagist reads as releases.
 - Names with "ą" were cut in the import, and a person whose name was an email address got this one instead of their own (#115).
 - Importing the files again in **Move from HubSpot** kept the days on which records were created and closed, even when they were
   wrong. It corrects them now (#111).
-
-If you have already moved from HubSpot, you can import the same files again: this corrects the days and the notes, and nothing is
-created twice. Changes made in Mautic since then to the same fields are replaced by what is in the files.
 
 ## [1.0.13-beta] - 2026-12-29
 
@@ -304,6 +307,8 @@ First release: deals, pipelines and stages, tasks, notes with an activity timeli
 custom deal fields, pipeline board view, campaign and segment integration, permissions,
 REST API and E2E tests.
 
+[1.0.14-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.13-beta...1.0.14-beta
+[1.0.13-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.12-beta...1.0.13-beta
 [1.0.12-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.4-beta...1.0.12-beta
 [1.0.4-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.3-beta...1.0.4-beta
 [1.0.3-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.2-beta...1.0.3-beta
