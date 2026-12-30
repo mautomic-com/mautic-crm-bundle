@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Tests\Functional\Controller;
 
 use Mautic\CoreBundle\Test\MauticMysqlTestCase;
+use Mautic\LeadBundle\Entity\Lead;
 use MauticPlugin\MautomicCrmBundle\Entity\Note;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
 use MauticPlugin\MautomicCrmBundle\Tests\Functional\ImportTrait;
@@ -119,6 +120,89 @@ class HubSpotTest extends MauticMysqlTestCase
 
         $this->import($this->upload(self::DEALS, 'deals', true));
         $this->assertSame('admin', $this->deals()['Shop']->getOwner()?->getUserIdentifier());
+    }
+
+    /**
+     * Columns of an export with all properties, sorted by name as in HubSpot.
+     */
+    public function testNotesKeepTheirWholeText(): void
+    {
+        $this->import($this->upload(self::DEALS, 'deals', true));
+        $page = $this->import($this->upload(<<<'CSV'
+            Record ID,Activity assigned to,Activity created by,Activity date,Body preview,Create date,Created by user ID,Note body,Associated Deal,Associated Deal IDs
+            901,Anna Test,12345678,2025-03-04 10:15,They want it Second…,2025-03-05 10:15,Old Colleague,<p>They want it</p><p>Second line</p>,Website,101
+            CSV, 'notes', true));
+        $this->assertSame(['1', '0', '0'], $this->counts($page));
+
+        $this->em->clear();
+        $note = $this->em->getRepository(Note::class)->findOneBy([]);
+        $this->assertSame("They want it\nSecond line", $note?->getText());
+        $this->assertSame('Anna Test', $note->getCreatedByUser());
+        $this->assertSame('2025-03-04', $note->getDateAdded()?->format('Y-m-d'));
+    }
+
+    public function testImportingAgainCorrectsTheDays(): void
+    {
+        $files = [
+            'deals' => "Record ID,Deal Name,Deal Stage,Close Date,Create Date,Date entered current stage\n1,Won,Won,2026-01-10 12:00,2026-01-05 12:00,2026-01-09 12:00\n2,No date,Lost,,2026-01-05 12:00,2026-01-09 12:00",
+            'tasks' => "Record ID,Task Title,Associated Deal IDs,Created at\n3,Call,1,2026-01-05 12:00",
+            'notes' => "Record ID,Note body,Associated Deal IDs,Activity date\n4,Hello,1,2026-01-05 12:00",
+        ];
+        $this->import($this->upload($files['deals'], 'deals', true));
+        foreach ($this->deals() as $deal) {
+            $deal->setClosedAt(new \DateTime());
+            $this->em->persist($deal);
+        }
+        $this->em->flush();
+
+        // From Deals > Import, a deal keeps the day it was closed here
+        $this->import($this->upload($files['deals']));
+        $this->assertSame((new \DateTime())->format('Y-m-d'), $this->deals()['Won']->getClosedAt()?->format('Y-m-d'));
+
+        foreach (['UTC' => '12:00', 'America/New_York' => '17:00'] as $zone => $time) {
+            foreach ($files as $type => $file) {
+                $form = $this->upload($file, $type, true)->filter('#import-options')->form();
+                $form['timeZone']->setValue($zone);
+                $this->import($this->send($form, 'update'));
+            }
+            $deals = $this->deals();
+            $this->assertSame('2026-01-05 '.$time, $deals['Won']->getDateAdded()?->format('Y-m-d H:i'));
+            $this->assertSame('2026-01-10 '.$time, $deals['Won']->getClosedAt()?->format('Y-m-d H:i'));
+            $this->assertSame('2026-01-09 '.$time, $deals['No date']->getClosedAt()?->format('Y-m-d H:i'));
+            $this->assertSame('2026-01-05 '.$time, $this->em->getRepository(Task::class)->findOneBy([])?->getDateAdded()?->format('Y-m-d H:i'));
+            $this->assertSame('2026-01-05 '.$time, $this->em->getRepository(Note::class)->findOneBy([])?->getDateAdded()?->format('Y-m-d H:i'));
+        }
+    }
+
+    public function testMissingContactsAreNamed(): void
+    {
+        $contact = new Lead();
+        $contact->setEmail('jane@acme.example');
+        $this->em->persist($contact);
+        $this->em->flush();
+        $this->import($this->upload(self::DEALS, 'deals', true));
+
+        $page = $this->upload(<<<'CSV'
+            Record ID,Task Title,Contact email,Associated Contact
+            1,Somebody is here,,Tom Nowak (tom@acme.example);Jane Doe (jane@acme.example)
+            2,Nobody is here,,Tom Nowak (tom@acme.example)
+            3,No address,,Bob Smith
+            4,Nobody at all,,
+            CSV, 'tasks', true);
+        $this->assertSame(['4', '0', '0'], $this->counts($page));
+        $this->assertSame([
+            "Row 3: Contact Tom Nowak isn't in Mautic, so it will be left out.",
+            "Row 4: “Bob Smith” has no email address, so this person can't be matched.",
+        ], $page->filter('#import-row-warnings li')->each(static fn (Crawler $row): string => $row->text()));
+        $this->import($page);
+        $this->em->clear();
+        $tasks = $this->em->getRepository(Task::class)->findBy([], ['id' => 'ASC']);
+        $this->assertSame(['jane@acme.example', null, null, null], array_map(static fn (Task $task): ?string => $task->getContact()?->getEmail(), $tasks));
+
+        // A note without a deal has nowhere to go
+        $page = $this->upload("Record ID,Note body,Associated Deal IDs,Associated Contact\n1,On the deal,101,Tom (tom@acme.example)\n2,Lost,,Tom (tom@acme.example)", 'notes', true);
+        $this->assertSame(['1', '0', '1'], $this->counts($page));
+        $this->assertStringContainsString("Contact Tom isn't in Mautic", $page->filter('#import-row-warnings')->text());
     }
 
     public function testNotesWithoutAnIdAreNotImportedTwice(): void

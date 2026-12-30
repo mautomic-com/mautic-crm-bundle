@@ -64,9 +64,10 @@ final class ValueParser
     }
 
     /**
-     * @param bool $isDayFirst whether 03/04/2027 is the 3rd of April; dates with a year first or with dots are clear
+     * @param bool               $isDayFirst whether 03/04/2027 is the 3rd of April; dates with a year first or with dots are clear
+     * @param \DateTimeZone|null $timeZone   of a time that comes without one. A day without a time stays the same day.
      */
-    public static function date(string $text, bool $isDayFirst): ?\DateTime
+    public static function date(string $text, bool $isDayFirst, ?\DateTimeZone $timeZone = null): ?\DateTime
     {
         if ('' === $text) {
             return null;
@@ -99,7 +100,12 @@ final class ValueParser
         }
 
         $zone = $match[8] ?? '';
-        $date = new \DateTime('now', '' === $zone ? null : new \DateTimeZone('Z' === strtoupper($zone) ? 'UTC' : $zone));
+        if ('' !== $zone) {
+            $timeZone = new \DateTimeZone('Z' === strtoupper($zone) ? 'UTC' : $zone);
+        } elseif ('' === ($match[4] ?? '')) {
+            $timeZone = null;
+        }
+        $date = new \DateTime('now', $timeZone);
         $date->setDate((int) $year, (int) $month, (int) $day)->setTime($hour, (int) ($match[5] ?? 0), (int) ($match[6] ?? 0));
 
         return $date->setTimezone(new \DateTimeZone(date_default_timezone_get()));
@@ -107,7 +113,8 @@ final class ValueParser
 
     /**
      * People separated by semicolons, or by commas or line breaks after an address: "Jane Doe (jane@example.com)",
-     * "Jane Doe <jane@example.com>" or just the address.
+     * "Jane Doe <jane@example.com>" or just the address. The address in brackets at the end counts, also when the name
+     * is an address too.
      *
      * @return array{people: array<string, string>, unknown: string[]} name by address in small letters, and entries without
      *                                                                 an address
@@ -116,19 +123,20 @@ final class ValueParser
     {
         $people  = [];
         $unknown = [];
-        foreach (preg_split('/;|\R|(?<=[)>]),|,(?=[^,]*@)/', $text) ?: [] as $entry) {
+        foreach (preg_split('/;|\R|(?<=[)>]),|,(?=[^,]*@)/u', $text) ?: [] as $entry) {
             $entry = trim($entry, " \t,");
             if ('' === $entry) {
                 continue;
             }
 
-            if (1 !== preg_match('/[^\s<>(),:]+@[^\s<>(),:]+\.[^\s<>(),:]+/', $entry, $match)) {
+            $address = '[^\s<>(),:]+@[^\s<>(),:]+\.[^\s<>(),:]+';
+            if (1 !== preg_match('/(?<=[(<])'.$address.'(?=[)>]$)/u', $entry, $match) && 1 !== preg_match('/'.$address.'/u', $entry, $match)) {
                 $unknown[] = $entry;
                 continue;
             }
 
             $email = mb_strtolower($match[0]);
-            $people[$email] ??= trim(preg_replace('/\s+/', ' ', str_replace([$match[0], '<', '>', '(', ')'], ' ', $entry)) ?? '');
+            $people[$email] ??= trim(preg_replace('/\s+/u', ' ', str_replace([$match[0], '<', '>', '(', ')'], ' ', $entry)) ?? '');
         }
 
         return ['people' => $people, 'unknown' => $unknown];

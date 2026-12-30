@@ -8,6 +8,31 @@ Versions follow the git tags, which Packagist reads as releases.
 ### Changed
 - **Ask Claude** is now called **MCP server**, because it works with every assistant that supports MCP. The page with the keys
   shows the header to copy, too. Existing keys and the address of the server stay the same.
+- The preview of an import has the options for the whole file first, then the columns that go to Mautic. Columns that are left
+  out are folded, because an export from HubSpot can have hundreds of them (#118).
+- The guide to [moving from HubSpot](docs/hubspot.md) says where to export notes, to clear the filters of tasks, and what isn't
+  moved (#119).
+
+### Added
+- The import asks in which **time zone** the times in the file are, and suggests yours. Exports from HubSpot don't say it, so
+  times could be a few hours off without a warning (#116).
+- The preview says how many deals have no stage in the file. They become open deals in the first stage of their pipeline (#113).
+- The preview of tasks and notes names contacts that aren't in Mautic. They used to be left out without a word (#117).
+
+### Fixed
+- Imported deals seemed to have come to their stage on the day of the import, so nothing was stuck for weeks after a move. The
+  import now reads **Date entered current stage** (#111).
+- Closed deals without a close date counted as closed on the day of the import. They now count on the day they came to their
+  stage, and the preview warns when the file doesn't have it either (#112).
+- Notes from HubSpot lost their line breaks, and the end when they were long, because the import took "Body preview" instead of
+  "Note body" (#114).
+- Names with "ą" were cut in the import, and a person whose name was an email address got this one instead of their own (#115).
+
+- Importing the files again in **Move from HubSpot** kept the days on which records were created and closed, even when they were
+  wrong. It corrects them now (#111).
+
+If you have already moved from HubSpot, you can import the same files again: this corrects the days and the notes, and nothing is
+created twice. Changes made in Mautic since then to the same fields are replaced by what is in the files.
 
 ### Fixed
 - The sales dashboard showed an error after choosing **All pipelines**, or another currency while all pipelines were shown.

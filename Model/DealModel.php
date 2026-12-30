@@ -51,6 +51,8 @@ class DealModel extends FormModel implements GlobalSearchInterface
     /** An import copies what has already happened, so nothing starts because of it */
     private bool $isImport = false;
 
+    private ?\DateTimeInterface $importedStageSince = null;
+
     /** Set while a campaign saves a deal */
     private ?string $campaignName = null;
 
@@ -162,9 +164,11 @@ class DealModel extends FormModel implements GlobalSearchInterface
 
             $now = new \DateTime();
             $entity->updateClosing($now);
-            $stageChange = $this->recordStageChange($entity, $now);
-            if (null !== $stageChange || null === $entity->getStageSince()) {
-                $entity->setStageSince($now);
+            $since       = null === $this->importedStageSince ? $now : min($this->importedStageSince, $now);
+            // It can't leave a stage before it came there
+            $stageChange = $this->recordStageChange($entity, max($since, $entity->getStageSince() ?? $since));
+            if (null !== $stageChange || null !== $this->importedStageSince || null === $entity->getStageSince()) {
+                $entity->setStageSince($since);
             }
         }
 
@@ -187,14 +191,18 @@ class DealModel extends FormModel implements GlobalSearchInterface
 
     /**
      * Saves a deal from a file: no campaign starts, and its source stays unknown when the file doesn't say.
+     *
+     * @param \DateTimeInterface|null $stageSince when the deal came to its stage in the other system
      */
-    public function saveImported(Deal $deal): void
+    public function saveImported(Deal $deal, ?\DateTimeInterface $stageSince = null): void
     {
-        $this->isImport = true;
+        $this->isImport           = true;
+        $this->importedStageSince = $stageSince;
         try {
             $this->saveEntity($deal);
         } finally {
-            $this->isImport = false;
+            $this->isImport           = false;
+            $this->importedStageSince = null;
         }
     }
 
