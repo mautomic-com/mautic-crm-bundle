@@ -5,6 +5,12 @@ Versions follow the git tags, which Packagist reads as releases.
 
 ## Unreleased
 
+### Added
+- Deals in Mautic's **Reports**, as two data sources: **Deals**, by the day they were created, and **Won and lost deals**, by the
+  day they were closed. With columns of the deal, custom fields, the primary contact and the company, filters, sums for each
+  currency, five graphs, export, sending by email and widgets on Mautic's dashboard. Everybody sees only the deals they may see
+  in the CRM (#121).
+
 ## [1.0.14-beta] - 2026-12-30
 
 **After you update**

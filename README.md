@@ -38,6 +38,7 @@ The screenshots show Mautic in its default look. The people, companies and amoun
 - **Import**: Deals from a CSV file of HubSpot, Excel or another CRM, with a preview before anything is saved
 - **Move from HubSpot**: Deals, tasks and notes with their authors and dates; see the [guide](docs/hubspot.md)
 - **Export**: The deal list, a filtered one or a saved view, as a CSV file for Excel
+- **Reports**: Deals in Mautic's reports, with filters, sums, graphs, export and sending by email ([more](#reports-about-deals))
 - **Files**: Quotes and contracts attached to a deal, visible only to people who may view it
 - **Tasks**: Action items with due dates, priorities, and user assignment, completed with one click
 - **Search**: Deals and tasks in Mautic's search, also by company and contact
@@ -219,6 +220,28 @@ The dashboard compares it with the deals won in the chosen period, by the day th
 - A quarter has three monthly goals, and a month a third of a quarterly one.
 - Deals in another currency than the goal are mentioned, but not added.
 - Whoever may view only their own deals sees only their own goal.
+
+## Reports About Deals
+
+**Reports > New** has two data sources in the group **CRM**. They have the same columns, but the dates at the top of a report mean
+something else:
+
+| Data source | Deals in it | The dates are about |
+|---|---|---|
+| **Deals** | all published deals | the day a deal was created |
+| **Won and lost deals** | closed ones | the day a deal was won or lost |
+
+So for "won value by source this quarter" choose **Won and lost deals**, filter by **Outcome** = Won, group by **Source** and add up
+**Amount**. The columns are those of the deal, your custom fields, the primary contact and the company. Graphs show created deals,
+deals by stage, the value of won deals, won and lost deals, and reasons for losing. They can be widgets on Mautic's dashboard, too.
+
+- **Who sees what:** everybody sees in a report only the deals they may see in the CRM, also on Mautic's dashboard. A report sent by
+  email on a schedule has the deals its author may see, whoever gets it. It is empty when the author was deleted or can't sign in
+  any more. To export, a user needs Mautic's own permission for exporting reports, not the one for the export of deals.
+- **Currencies:** a report that adds up amounts gets a row for each currency when you save it, unless it has a filter by one
+  currency. Mautic's row **Totals** still adds everything up, so ignore it when there is more than one currency. The page of the
+  report warns about it, an exported file doesn't.
+- In exported files Mautic writes sums without cents.
 
 ## Inbox
 

@@ -95,6 +95,7 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Audit log | Deal create/update entries | `EventListener/DealSubscriber.php` |
 | Task list | "Add to queue" batch button | `EventListener/TaskButtonSubscriber.php` |
 | Main dashboard | "My tasks" widget | `EventListener/DashboardSubscriber.php` |
+| Reports | The data sources "Deals" and "Won and lost deals" | `EventListener/ReportSubscriber.php`, `Report/` |
 | Notifications and email | Task reminders, sent by `mautomic:tasks:send-reminders` (cron) | `Command/SendTaskRemindersCommand.php`, `Helper/TaskReminder.php` |
 | Plugin install and update | The list of lost reasons to start with | `EventListener/DefaultLostReasonsSubscriber.php` |
 | Own events | Pre/post save and delete for each entity, `DEAL_STAGE_CHANGED` with the `DealStageChange`, and `DEAL_STAGE_ENTERED`, also for a new deal | `MautomicCrmEvents.php` |
@@ -119,6 +120,17 @@ also when cron runs them hours apart.
 follow the same rules. The cron job marks a reminder as sent before it sends it (`TaskRepository::claimReminder()`): with two jobs
 at the same time nobody gets it twice. Whether a user wants emails is one of Mautic's user preferences. A snoozed task has a
 later due date and `snoozedUntil`, which hides it from the queues also when both times are on the same day.
+
+Reports need care, because Mautic checks who may open a report but not what is in it:
+
+- `ReportVisibility` says whose deals a report may show. In the cron job for scheduled reports nobody is logged in, so the author
+  of the report counts. It reads the author's permissions itself, because `CorePermissions::isGranted()` remembers its answers
+  without the user, and the next report can be by somebody else.
+- Mautic keeps the content of a dashboard widget in a cache which users share. `ReportSubscriber` adds the user to the parameters
+  of a widget with deals, which are a part of the key.
+- Mautic ignores the `formula` of a filter for "not equal", "empty" and "not empty", and fails on "contains" for numbers and days.
+  `DealColumns` therefore uses real columns as keys, and lists the operators that work.
+- A report that adds up `d.amount` is grouped by currency when it is saved, see `onReportPreSave()`.
 
 Templates style themselves with Mautic's CSS custom properties (`--layer-01`, `--text-primary`, …) with fallbacks,
 so they follow whatever admin theme is active. The plugin ships no CSS for other plugins and expects none.
