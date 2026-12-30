@@ -138,12 +138,17 @@ final class DealImporter extends RecordImporter
 
         $this->findStage($row, $options);
         $this->parse($row, 'amount', static fn (): ?string => ValueParser::amount($row->get('amount')));
-        foreach (['close_date', 'closed_at', 'stage_since', 'created'] as $field) {
-            $this->parse($row, $field, static fn (): ?\DateTime => ValueParser::date($row->get($field), $options->isDayFirst));
+        foreach (['closed_at', 'stage_since', 'created'] as $field) {
+            $this->parseDate($row, $field, $options);
+        }
+        // The expected close date is a day: the one in the file, in every time zone. A closed deal was closed at that moment.
+        $this->parse($row, 'close_date', static fn (): ?\DateTime => ValueParser::date($row->get('close_date'), $options->isDayFirst));
+        if (isset($row->data['close_date'])) {
+            $row->data['closed_on'] = ValueParser::date($row->get('close_date'), $options->isDayFirst, $options->getTimeZone());
         }
 
         $isClosed = in_array($row->data['type'] ?? null, [Stage::TYPE_WON, Stage::TYPE_LOST], true);
-        if ($isClosed && null === $row->recordId && [] === $row->errors && null === ($row->data['closed_at'] ?? $row->data['close_date'] ?? $row->data['stage_since'])) {
+        if ($isClosed && null === $row->recordId && [] === $row->errors && null === ($row->data['closed_at'] ?? $row->data['closed_on'] ?? $row->data['stage_since'])) {
             $row->warnings[] = $this->trans('warning.closed_today');
         }
 
@@ -374,7 +379,7 @@ final class DealImporter extends RecordImporter
         }
 
         // The expected date is only a guess for deals this file closes, others know their day
-        $closedAt = $row->data['closed_at'] ?? (null === $deal->getClosedAt() ? $row->data['close_date'] ?? $row->data['stage_since'] ?? null : null);
+        $closedAt = $row->data['closed_at'] ?? (null === $deal->getClosedAt() ? $row->data['closed_on'] ?? $row->data['stage_since'] ?? null : null);
         if ($closedAt instanceof \DateTime) {
             $deal->setClosedAt(min(clone $closedAt, new \DateTime()));
         }

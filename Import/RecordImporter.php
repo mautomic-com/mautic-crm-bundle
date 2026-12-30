@@ -113,6 +113,11 @@ abstract class RecordImporter implements ResetInterface
         }
     }
 
+    protected function parseDate(ImportRow $row, string $field, ImportOptions $options): void
+    {
+        $this->parse($row, $field, static fn (): ?\DateTime => ValueParser::date($row->get($field), $options->isDayFirst, $options->getTimeZone()));
+    }
+
     /**
      * A person who isn't a user of Mautic is no reason to leave the record out.
      */

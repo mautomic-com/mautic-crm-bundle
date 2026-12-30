@@ -64,9 +64,10 @@ final class ValueParser
     }
 
     /**
-     * @param bool $isDayFirst whether 03/04/2027 is the 3rd of April; dates with a year first or with dots are clear
+     * @param bool               $isDayFirst whether 03/04/2027 is the 3rd of April; dates with a year first or with dots are clear
+     * @param \DateTimeZone|null $timeZone   of a time that comes without one. A day without a time stays the same day.
      */
-    public static function date(string $text, bool $isDayFirst): ?\DateTime
+    public static function date(string $text, bool $isDayFirst, ?\DateTimeZone $timeZone = null): ?\DateTime
     {
         if ('' === $text) {
             return null;
@@ -99,7 +100,12 @@ final class ValueParser
         }
 
         $zone = $match[8] ?? '';
-        $date = new \DateTime('now', '' === $zone ? null : new \DateTimeZone('Z' === strtoupper($zone) ? 'UTC' : $zone));
+        if ('' !== $zone) {
+            $timeZone = new \DateTimeZone('Z' === strtoupper($zone) ? 'UTC' : $zone);
+        } elseif ('' === ($match[4] ?? '')) {
+            $timeZone = null;
+        }
+        $date = new \DateTime('now', $timeZone);
         $date->setDate((int) $year, (int) $month, (int) $day)->setTime($hour, (int) ($match[5] ?? 0), (int) ($match[6] ?? 0));
 
         return $date->setTimezone(new \DateTimeZone(date_default_timezone_get()));

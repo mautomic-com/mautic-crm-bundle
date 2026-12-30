@@ -88,7 +88,7 @@ final class NoteImporter extends RecordImporter
             $row->errors[] = $this->trans('error.no_text');
         }
 
-        $this->parse($row, 'date', static fn (): ?\DateTime => ValueParser::date($row->get('date'), $options->isDayFirst));
+        $this->parseDate($row, 'date', $options);
         $this->findUser($row, 'author', $options);
         $this->findDeal($row);
         $this->findContact($row);

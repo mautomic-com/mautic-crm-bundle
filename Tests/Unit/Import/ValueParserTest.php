@@ -82,6 +82,29 @@ class ValueParserTest extends TestCase
         yield ['1801404300000', true, '2027-01-31 14:05'];
     }
 
+    /**
+     * The default zone of the tests is UTC.
+     */
+    #[DataProvider('timeZoneProvider')]
+    public function testDateInAnotherTimeZone(string $text, string $expected): void
+    {
+        $date = ValueParser::date($text, true, new \DateTimeZone('America/New_York'));
+        $this->assertSame($expected, $date?->setTimezone(new \DateTimeZone(date_default_timezone_get()))->format('Y-m-d H:i'));
+    }
+
+    /**
+     * @return iterable<array{string, string}>
+     */
+    public static function timeZoneProvider(): iterable
+    {
+        yield ['2027-01-31 22:05', '2027-02-01 03:05'];
+        yield ['2027-07-31 2:05 PM', '2027-07-31 18:05'];
+        yield ['2027-01-31', '2027-01-31 00:00'];
+        yield ['2027-01-31T14:05:10Z', '2027-01-31 14:05'];
+        yield ['2027-01-31T14:05:10+02:00', '2027-01-31 12:05'];
+        yield ['1801404300000', '2027-01-31 14:05'];
+    }
+
     #[DataProvider('wrongProvider')]
     public function testWrongValues(string $type, string $text): void
     {

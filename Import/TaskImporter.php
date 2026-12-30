@@ -111,7 +111,7 @@ final class TaskImporter extends RecordImporter
         }
 
         foreach (['due_date', 'completed_at', 'created'] as $field) {
-            $this->parse($row, $field, static fn (): ?\DateTime => ValueParser::date($row->get($field), $options->isDayFirst));
+            $this->parseDate($row, $field, $options);
         }
         $this->findUser($row, 'owner', $options);
         $this->findDeal($row);

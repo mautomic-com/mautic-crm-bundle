@@ -1,5 +1,5 @@
 {# What an import would do, before anything is saved. Needs import, options, preview, headers, examples, fields, missing,
-   hasId, users, and stages and pipelines for deals. #}
+   hasId, users, timeZones, and stages and pipelines for deals. #}
 {% extends '@MauticCore/Default/content.html.twig' %}
 
 {% block mauticContent %}mautomic_crm_import{% endblock %}
@@ -145,6 +145,14 @@
                   <select id="import-dates" name="dates" class="form-control not-chosen">
                       <option value="day">{{ 'mautomic_crm.import.dates.day'|trans }}</option>
                       <option value="month"{{ options.isDayFirst ? '' : ' selected' }}>{{ 'mautomic_crm.import.dates.month'|trans }}</option>
+                  </select>
+              </div>
+              <div>
+                  <label class="control-label" for="import-time-zone">{{ 'mautomic_crm.import.time_zone'|trans }}</label>
+                  <select id="import-time-zone" name="timeZone" class="form-control not-chosen">
+                      {% for zone in timeZones %}
+                          <option value="{{ zone }}"{{ zone == options.getTimeZone().name ? ' selected' }}>{{ zone|replace({'_': ' '}) }}</option>
+                      {% endfor %}
                   </select>
               </div>
           </div>

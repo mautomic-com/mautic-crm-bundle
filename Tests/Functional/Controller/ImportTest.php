@@ -259,6 +259,22 @@ class ImportTest extends MauticMysqlTestCase
         $this->assertSame('2027-01-05 00:30:00', $this->connection->fetchOne('SELECT due_date FROM '.MAUTIC_TABLE_PREFIX.'mautomic_tasks'));
     }
 
+    public function testTimesInAnotherTimeZone(): void
+    {
+        $page = $this->upload("Record ID,Deal Name,Deal Stage,Close Date,Create Date\n1,Won,Won,2026-01-10 23:30,2026-01-05 22:00\n2,Open,Lead,2026-01-10,2026-01-05");
+        $form = $page->filter('#import-options')->form();
+        $this->assertSame('UTC', $form['timeZone']->getValue());
+        $form['timeZone']->setValue('America/New_York');
+        $page = $this->send($form, 'update');
+        $this->assertSame('America/New_York', $page->filter('#import-time-zone option[selected]')->attr('value'));
+        $this->send($page->filter('#import-options')->form(), 'import');
+        $this->testSymfonyCommand('mautomic:import');
+
+        $rows = $this->connection->fetchAllAssociative('SELECT date_added, close_date, closed_at FROM '.MAUTIC_TABLE_PREFIX.'mautomic_deals ORDER BY external_id');
+        $this->assertSame(['date_added' => '2026-01-06 03:00:00', 'close_date' => '2026-01-10', 'closed_at' => '2026-01-11 04:30:00'], $rows[0]);
+        $this->assertSame(['date_added' => '2026-01-05 00:00:00', 'close_date' => '2026-01-10', 'closed_at' => null], $rows[1]);
+    }
+
     public function testPermissions(): void
     {
         $hers = $this->createDeal('Hers', $this->pipeline, 'Lead', $this->createUser('anna', self::OWN));

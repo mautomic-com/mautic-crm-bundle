@@ -21,6 +21,7 @@ final readonly class ImportOptions
      * @param array<array-key, int>                          $users      name in the file, see key() => user, or 0 for nobody
      * @param array<array-key, array{name: string, id: int}> $people     owners and authors in an imported file
      * @param bool                                           $isHubSpot  a step of "Move from HubSpot"
+     * @param string|null                                    $timeZone   of times without one, or null for the one of the user
      */
     public function __construct(
         public array $mapping = [],
@@ -31,7 +32,13 @@ final readonly class ImportOptions
         public array $users = [],
         public bool $isHubSpot = false,
         public array $people = [],
+        public ?string $timeZone = null,
     ) {
+    }
+
+    public function getTimeZone(): \DateTimeZone
+    {
+        return new \DateTimeZone($this->timeZone ?? date_default_timezone_get());
     }
 
     public static function key(string $name): string
