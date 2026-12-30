@@ -1,0 +1,19 @@
+{# Mautic's page of a report, with a warning when its row "Totals" adds up amounts in different currencies #}
+{% extends '@MauticReport/Report/details.html.twig' %}
+
+{% block content %}
+  {%- set currencies = {} -%}
+  {%- set alias = columns['d.currency'].alias|default('') -%}
+  {%- for row in data -%}
+    {%- if row[alias] is defined -%}
+      {%- set currencies = currencies|merge({('c' ~ row[alias]|upper): true}) -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {% if currencies|length > 1 and report.aggregators|filter(a => a.column == 'd.amount' and a.function != 'COUNT') is not empty %}
+    <div class="col-xs-12">
+      <div class="alert alert-warning mt-16 mb-16" id="report-currencies">{{ 'mautomic_crm.report.many_currencies'|trans }}</div>
+    </div>
+  {% endif %}
+
+  {{ parent() }}
+{% endblock %}
