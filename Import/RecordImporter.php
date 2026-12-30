@@ -64,12 +64,20 @@ abstract class RecordImporter implements ResetInterface
     abstract public function save(ImportRow $row): int;
 
     /**
+     * When several columns fit a field, the first of its names decides, not the order in the file: HubSpot sorts columns
+     * by name, so "Body preview" comes before "Note body".
+     *
      * @param string[] $headers
      *
      * @return array<int, string> number of the column => field, each field once
      */
     public function guessMapping(array $headers): array
     {
+        $columns = [];
+        foreach ($headers as $column => $header) {
+            $columns[self::normalize($header)] ??= $column;
+        }
+
         $fields = [];
         foreach ($this->getFields() as $field => $name) {
             foreach ([$name, ...$this->getAliases()[$field] ?? []] as $alias) {
@@ -78,12 +86,13 @@ abstract class RecordImporter implements ResetInterface
         }
 
         $mapping = [];
-        foreach ($headers as $column => $header) {
-            $field = $fields[self::normalize($header)] ?? null;
-            if (null !== $field && !in_array($field, $mapping, true)) {
+        foreach ($fields as $alias => $field) {
+            $column = $columns[$alias] ?? null;
+            if (null !== $column && !in_array($field, $mapping, true)) {
                 $mapping[$column] = $field;
             }
         }
+        ksort($mapping);
 
         return $mapping;
     }
@@ -185,17 +194,25 @@ abstract class RecordImporter implements ResetInterface
     }
 
     /**
-     * People of tasks and notes: the first contact that is in Mautic.
+     * People of tasks and notes: the first contact that is in Mautic. When none of them is, the preview says who is missing.
      */
     protected function findContact(ImportRow $row): void
     {
-        foreach (array_keys(ValueParser::people($row->get('contact'))['people']) as $email) {
-            if (is_int($this->records->findContactId((string) $email))) {
+        ['people' => $people, 'unknown' => $unknown] = ValueParser::people($row->get('contact'));
+        $warnings                                    = [];
+        foreach ($people as $email => $name) {
+            $known = $this->records->findContactId((string) $email);
+            if (is_int($known)) {
                 $row->data['contact'] = (string) $email;
 
                 return;
             }
+            $warnings[] = $this->trans(false === $known ? 'warning.hidden' : 'warning.contact', ['%name%' => $name ?: (string) $email]);
         }
+        foreach ($unknown as $name) {
+            $warnings[] = $this->trans('warning.no_email', ['%name%' => $name]);
+        }
+        array_push($row->warnings, ...$warnings);
     }
 
     /**

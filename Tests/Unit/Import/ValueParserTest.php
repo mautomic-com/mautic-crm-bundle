@@ -134,6 +134,17 @@ class ValueParserTest extends TestCase
             ValueParser::people('Jane Doe (Jane@example.com); Tom <tom@example.com>, ann@example.com;Bob Smith')
         );
         $this->assertSame(['people' => [], 'unknown' => []], ValueParser::people(''));
+
+        // The second byte of "ą" is a line break in other encodings
+        $this->assertSame(
+            ['people' => ['anna@example.com' => 'Anna Bąk'], 'unknown' => ['Wąski']],
+            ValueParser::people("Anna Bąk (anna@example.com)\nWąski")
+        );
+        // Contacts without a name have an address instead of it
+        $this->assertSame(
+            ['people' => ['new@example.com' => 'old@example.com', 'tom@example.com' => ''], 'unknown' => []],
+            ValueParser::people('old@example.com (new@example.com);tom@example.com (tom@example.com)')
+        );
     }
 
     public function testText(): void

@@ -69,7 +69,8 @@ final class NoteImporter extends RecordImporter
             'deal'        => ['associated deal', 'associated deals', 'deal name', 'deal'],
             'contact'     => ['associated contact', 'associated contacts', 'contact', 'contact email', 'email'],
             'date'        => ['activity date', 'create date', 'created', 'date', 'hs timestamp'],
-            'author'      => ['activity created by', 'created by', 'activity assigned to', 'author', 'owner'],
+            // HubSpot shows the note as written by the person it is assigned to. "Activity created by" can be a number.
+            'author'      => ['activity assigned to', 'created by user id', 'activity created by', 'created by', 'author', 'owner'],
             'type'        => ['activity type', 'type', 'engagement type'],
         ];
     }
