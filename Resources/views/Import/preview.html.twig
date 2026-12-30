@@ -96,35 +96,10 @@
               {% endif %}
           {% endif %}
 
-          <h4>{{ 'mautomic_crm.import.columns'|trans }}</h4>
-          <div class="crm-import__scroll">
-              <table class="table" id="import-columns">
-                  <thead>
-                      <tr>
-                          <th scope="col">{{ 'mautomic_crm.import.column'|trans }}</th>
-                          <th scope="col">{{ 'mautomic_crm.import.example'|trans }}</th>
-                          <th scope="col">{{ 'mautomic_crm.import.goes_to'|trans }}</th>
-                      </tr>
-                  </thead>
-                  <tbody>
-                  {% for column, header in headers %}
-                      <tr>
-                          <td><label for="import-column-{{ column }}">{{ header ?: '#' ~ (column + 1) }}</label></td>
-                          <td><div class="crm-import__example" title="{{ examples[column]|default('')|u.truncate(300) }}">{{ examples[column]|default('')|u.truncate(80, '…') }}</div></td>
-                          <td>
-                              <select id="import-column-{{ column }}" name="mapping[{{ column }}]" class="form-control not-chosen">
-                                  <option value="">{{ 'mautomic_crm.import.leave_out'|trans }}</option>
-                                  {% for field, name in fields %}
-                                      <option value="{{ field }}"{{ field == (options.mapping[column] ?? null) ? ' selected' }}>{{ name }}</option>
-                                  {% endfor %}
-                              </select>
-                          </td>
-                      </tr>
-                  {% endfor %}
-                  </tbody>
-              </table>
-          </div>
-
+          <h4>{{ 'mautomic_crm.import.whole_file'|trans }}</h4>
+          {% if preview.withoutStage %}
+              <div class="alert alert-warning" id="import-without-stage">{{ 'mautomic_crm.import.without_stage'|trans({'%count%': preview.withoutStage}) }}</div>
+          {% endif %}
           <div class="crm-import__options">
               {% if type == 'deals' %}
                   <div>
@@ -156,6 +131,21 @@
                   </select>
               </div>
           </div>
+
+          {# An export with all properties has hundreds of columns, and only a few of them go to Mautic #}
+          {% set used = headers|filter((header, column) => options.mapping[column] is defined) %}
+          {% set unused = headers|filter((header, column) => options.mapping[column] is not defined) %}
+          {% set unused = unused|filter((header, column) => examples[column] is defined) + unused|filter((header, column) => examples[column] is not defined) %}
+          <h4>{{ 'mautomic_crm.import.columns'|trans }}</h4>
+          {% if used is not empty %}
+              {{ _self.columns('import-columns', used, examples, fields, options.mapping) }}
+          {% endif %}
+          {% if unused is not empty %}
+              <details class="crm-import__unused"{{ missing is not empty ? ' open' }}>
+                  <summary>{{ 'mautomic_crm.import.unused'|trans({'%count%': unused|length}) }}</summary>
+                  {{ _self.columns('import-unused-columns', unused, examples, fields, options.mapping) }}
+              </details>
+          {% endif %}
 
           <div class="crm-import__actions">
               <button type="submit" name="task" value="import" id="import-start" class="btn btn-primary btn-nospin"{{ preview.ready == 0 or missing is not empty ? ' disabled' }}>{{ ('mautomic_crm.import.start.' ~ type)|trans({'%count%': preview.ready}) }}</button>
@@ -192,3 +182,33 @@
       })();
   </script>
 {% endblock %}
+
+{% macro columns(id, headers, examples, fields, mapping) %}
+  <div class="crm-import__scroll">
+      <table class="table" id="{{ id }}">
+          <thead>
+              <tr>
+                  <th scope="col">{{ 'mautomic_crm.import.column'|trans }}</th>
+                  <th scope="col">{{ 'mautomic_crm.import.example'|trans }}</th>
+                  <th scope="col">{{ 'mautomic_crm.import.goes_to'|trans }}</th>
+              </tr>
+          </thead>
+          <tbody>
+          {% for column, header in headers %}
+              <tr>
+                  <td><label for="import-column-{{ column }}">{{ header ?: '#' ~ (column + 1) }}</label></td>
+                  <td><div class="crm-import__example" title="{{ examples[column]|default('')|u.truncate(300) }}">{{ examples[column]|default('')|u.truncate(80, '…') }}</div></td>
+                  <td>
+                      <select id="import-column-{{ column }}" name="mapping[{{ column }}]" class="form-control not-chosen">
+                          <option value="">{{ 'mautomic_crm.import.leave_out'|trans }}</option>
+                          {% for field, name in fields %}
+                              <option value="{{ field }}"{{ field == (mapping[column] ?? null) ? ' selected' }}>{{ name }}</option>
+                          {% endfor %}
+                      </select>
+                  </td>
+              </tr>
+          {% endfor %}
+          </tbody>
+      </table>
+  </div>
+{% endmacro %}

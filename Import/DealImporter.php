@@ -291,6 +291,7 @@ final class DealImporter extends RecordImporter
         if ($found instanceof Stage) {
             $row->data['stage'] = (int) $found->getId();
             $row->data['type']  = $found->getType();
+            $row->isStageMissing = '' === $stage;
 
             return;
         }

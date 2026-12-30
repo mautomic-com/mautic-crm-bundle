@@ -33,6 +33,9 @@ final class ImportRow
     /** Whether it is about a deal that isn't in Mautic. */
     public bool $isDealMissing = false;
 
+    /** Whether it is a new deal, and the file doesn't say in which stage. */
+    public bool $isStageMissing = false;
+
     /** @var array<string, array{name: string, id: int|null}> stage or user that isn't in Mautic, and what to use instead */
     public array $choices = [];
 

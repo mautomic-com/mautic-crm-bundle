@@ -259,6 +259,41 @@ class ImportTest extends MauticMysqlTestCase
         $this->assertSame('2027-01-05 00:30:00', $this->connection->fetchOne('SELECT due_date FROM '.MAUTIC_TABLE_PREFIX.'mautomic_tasks'));
     }
 
+    public function testDealsWithoutAStageAreCounted(): void
+    {
+        $file = "Record ID,Deal Name,Pipeline,Deal Stage\n1,Nothing,,\n2,Only the pipeline,Sales,\n3,Both,Sales,Proposal";
+        $page = $this->upload($file);
+        $this->assertSame('2 deals have no stage in the file. They will be open deals in the first stage of their pipeline.', trim($page->filter('#import-without-stage')->text()));
+        $this->assertCount(0, $page->filter('#import-row-warnings'));
+        $this->import($page);
+        $this->assertSame(['Lead', 'Lead', 'Proposal'], array_values(array_map(static fn (Deal $deal): ?string => $deal->getStage()?->getName(), $this->deals())));
+
+        // They are here now, so an update leaves them where they are
+        $this->assertCount(0, $this->upload($file)->filter('#import-without-stage'));
+    }
+
+    public function testColumnsThatAreLeftOutAreFolded(): void
+    {
+        $headers = static fn (Crawler $page, string $table): array => $page->filter($table.' tbody label')->each(static fn (Crawler $label): string => $label->text());
+        $page    = $this->upload("Empty,Deal ID,Unknown,Deal Name\n,7,x,Website");
+        $this->assertSame(['Deal ID', 'Deal Name'], $headers($page, '#import-columns'));
+        $this->assertSame(['Unknown', 'Empty'], $headers($page, '#import-unused-columns'));
+        $this->assertSame('2 columns are left out', $page->filter('details summary')->text());
+        $this->assertNull($page->filter('details')->attr('open'));
+
+        // Another column takes the place of the first one
+        $form = $page->filter('#import-options')->form();
+        $form['mapping[3]']->setValue('');
+        $form['mapping[2]']->setValue('name');
+        $page = $this->send($form, 'update');
+        $this->assertSame(['Deal ID', 'Unknown'], $headers($page, '#import-columns'));
+        $this->import($page);
+        $this->assertSame(['x'], array_keys($this->deals()));
+
+        // Something is missing, so all columns are there to choose from
+        $this->assertNotNull($this->upload("Something\nx")->filter('details')->attr('open'));
+    }
+
     public function testTimesInAnotherTimeZone(): void
     {
         $page = $this->upload("Record ID,Deal Name,Deal Stage,Close Date,Create Date\n1,Won,Won,2026-01-10 23:30,2026-01-05 22:00\n2,Open,Lead,2026-01-10,2026-01-05");
