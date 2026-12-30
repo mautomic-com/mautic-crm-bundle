@@ -135,7 +135,9 @@ class ImportTest extends MauticMysqlTestCase
 
         // Imported before this column was known
         $deals['Waiting']->setStageSince(new \DateTime());
+        $this->em->persist($deals['Waiting']);
         $this->em->flush();
+        $this->assertStringStartsWith($today, (string) $this->connection->fetchOne('SELECT stage_since FROM '.MAUTIC_TABLE_PREFIX."mautomic_deals WHERE name = 'Waiting'"));
         $this->import($this->upload($file));
         $this->assertSame('2026-03-01', $this->deals()['Waiting']->getStageSince()?->format('Y-m-d'));
         $this->assertCount(0, $this->em->getRepository(DealStageChange::class)->findAll());

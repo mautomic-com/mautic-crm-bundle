@@ -82,6 +82,12 @@ columns are used:
 
 A note without text, or with neither a deal nor a contact that is in Mautic, is skipped and listed in the report.
 
+## Import again
+
+Every step can be done again, for example with another time zone. HubSpot's data then replaces what is in Mautic, also the days
+on which deals were created and closed, and nothing is created twice. An empty cell doesn't delete anything. If your team already
+works in Mautic, their changes to the same fields are lost, so do it before they start.
+
 ## Compare
 
 Open three deals in both systems and compare amount, stage, people, and the timeline. The report of each step has the number

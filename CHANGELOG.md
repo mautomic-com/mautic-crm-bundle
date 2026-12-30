@@ -28,7 +28,11 @@ Versions follow the git tags, which Packagist reads as releases.
   "Note body" (#114).
 - Names with "ą" were cut in the import, and a person whose name was an email address got this one instead of their own (#115).
 
-If you have already moved from HubSpot, import the same files again: deals and notes are corrected, and nothing is created twice.
+- Importing the files again in **Move from HubSpot** kept the days on which records were created and closed, even when they were
+  wrong. It corrects them now (#111).
+
+If you have already moved from HubSpot, you can import the same files again: this corrects the days and the notes, and nothing is
+created twice. Changes made in Mautic since then to the same fields are replaced by what is in the files.
 
 ## [1.0.13-beta] - 2026-12-29
 

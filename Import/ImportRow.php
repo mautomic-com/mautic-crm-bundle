@@ -40,9 +40,11 @@ final class ImportRow
     public array $choices = [];
 
     /**
-     * @param array<string, string> $values text from the file by field, without empty ones
+     * @param array<string, string> $values    text from the file by field, without empty ones
+     * @param bool                  $isHubSpot a step of "Move from HubSpot": the days of creating and closing in the file also
+     *                                         replace those of records that are already here
      */
-    public function __construct(public readonly array $values)
+    public function __construct(public readonly array $values, public readonly bool $isHubSpot = false)
     {
     }
 

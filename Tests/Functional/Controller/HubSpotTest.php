@@ -141,6 +141,39 @@ class HubSpotTest extends MauticMysqlTestCase
         $this->assertSame('2025-03-04', $note->getDateAdded()?->format('Y-m-d'));
     }
 
+    public function testImportingAgainCorrectsTheDays(): void
+    {
+        $files = [
+            'deals' => "Record ID,Deal Name,Deal Stage,Close Date,Create Date,Date entered current stage\n1,Won,Won,2026-01-10 12:00,2026-01-05 12:00,2026-01-09 12:00\n2,No date,Lost,,2026-01-05 12:00,2026-01-09 12:00",
+            'tasks' => "Record ID,Task Title,Associated Deal IDs,Created at\n3,Call,1,2026-01-05 12:00",
+            'notes' => "Record ID,Note body,Associated Deal IDs,Activity date\n4,Hello,1,2026-01-05 12:00",
+        ];
+        $this->import($this->upload($files['deals'], 'deals', true));
+        foreach ($this->deals() as $deal) {
+            $deal->setClosedAt(new \DateTime());
+            $this->em->persist($deal);
+        }
+        $this->em->flush();
+
+        // From Deals > Import, a deal keeps the day it was closed here
+        $this->import($this->upload($files['deals']));
+        $this->assertSame((new \DateTime())->format('Y-m-d'), $this->deals()['Won']->getClosedAt()?->format('Y-m-d'));
+
+        foreach (['UTC' => '12:00', 'America/New_York' => '17:00'] as $zone => $time) {
+            foreach ($files as $type => $file) {
+                $form = $this->upload($file, $type, true)->filter('#import-options')->form();
+                $form['timeZone']->setValue($zone);
+                $this->import($this->send($form, 'update'));
+            }
+            $deals = $this->deals();
+            $this->assertSame('2026-01-05 '.$time, $deals['Won']->getDateAdded()?->format('Y-m-d H:i'));
+            $this->assertSame('2026-01-10 '.$time, $deals['Won']->getClosedAt()?->format('Y-m-d H:i'));
+            $this->assertSame('2026-01-09 '.$time, $deals['No date']->getClosedAt()?->format('Y-m-d H:i'));
+            $this->assertSame('2026-01-05 '.$time, $this->em->getRepository(Task::class)->findOneBy([])?->getDateAdded()?->format('Y-m-d H:i'));
+            $this->assertSame('2026-01-05 '.$time, $this->em->getRepository(Note::class)->findOneBy([])?->getDateAdded()?->format('Y-m-d H:i'));
+        }
+    }
+
     public function testMissingContactsAreNamed(): void
     {
         $contact = new Lead();

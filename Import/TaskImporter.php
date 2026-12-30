@@ -129,6 +129,8 @@ final class TaskImporter extends RecordImporter
         if (null === $row->recordId) {
             $task->setIsPublished(true);
             $task->setDateAdded($data['created'] ?? new \DateTime());
+        } elseif ($row->isHubSpot && null !== $data['created']) {
+            $task->setDateAdded($data['created']);
         }
 
         $task->setExternalId(self::getId($row));

@@ -223,7 +223,7 @@ class ImportRunner
                     $byField[$field] = $values[$column];
                 }
             }
-            $chunk[$number] = ['row' => new ImportRow($byField), 'values' => $values, 'offset' => $end];
+            $chunk[$number] = ['row' => new ImportRow($byField, $options->isHubSpot), 'values' => $values, 'offset' => $end];
 
             if (count($chunk) === $size) {
                 $importer->load(array_column($chunk, 'row'), $options);

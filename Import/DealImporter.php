@@ -187,6 +187,8 @@ final class DealImporter extends RecordImporter
         if (null === $row->recordId) {
             $deal->setIsPublished(true);
             $deal->setDateAdded($data['created'] ?? new \DateTime());
+        } elseif ($row->isHubSpot && null !== $data['created']) {
+            $deal->setDateAdded($data['created']);
         }
 
         if ($row->has('external_id')) {
@@ -379,8 +381,9 @@ final class DealImporter extends RecordImporter
             return;
         }
 
-        // The expected date is only a guess for deals this file closes, others know their day
-        $closedAt = $row->data['closed_at'] ?? (null === $deal->getClosedAt() ? $row->data['closed_on'] ?? $row->data['stage_since'] ?? null : null);
+        // The expected date is only a guess for deals this file closes, others know their day. In HubSpot it is the day of closing.
+        $isClosedByFile = null === $deal->getClosedAt() || ($row->isHubSpot && isset($row->data['stage']));
+        $closedAt       = $row->data['closed_at'] ?? ($isClosedByFile ? $row->data['closed_on'] ?? $row->data['stage_since'] ?? null : null);
         if ($closedAt instanceof \DateTime) {
             $deal->setClosedAt(min(clone $closedAt, new \DateTime()));
         }

@@ -124,6 +124,8 @@ final class NoteImporter extends RecordImporter
         if (null === $row->recordId) {
             $note->setIsPublished(true);
             $note->setDateAdded($data['date'] ?? new \DateTime());
+        } elseif ($row->isHubSpot && null !== $data['date']) {
+            $note->setDateAdded($data['date']);
         }
 
         $author = isset($data['author']) ? $this->records->getUser($data['author']) : null;
