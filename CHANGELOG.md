@@ -20,6 +20,7 @@ Versions follow the git tags, which Packagist reads as releases.
 - The preview of tasks and notes names contacts that aren't in Mautic. They used to be left out without a word (#117).
 
 ### Fixed
+- The sales dashboard showed an error after choosing **All pipelines**, or another currency while all pipelines were shown.
 - Imported deals seemed to have come to their stage on the day of the import, so nothing was stuck for weeks after a move. The
   import now reads **Date entered current stage** (#111).
 - Closed deals without a close date counted as closed on the day of the import. They now count on the day they came to their
@@ -27,15 +28,11 @@ Versions follow the git tags, which Packagist reads as releases.
 - Notes from HubSpot lost their line breaks, and the end when they were long, because the import took "Body preview" instead of
   "Note body" (#114).
 - Names with "ą" were cut in the import, and a person whose name was an email address got this one instead of their own (#115).
-
 - Importing the files again in **Move from HubSpot** kept the days on which records were created and closed, even when they were
   wrong. It corrects them now (#111).
 
 If you have already moved from HubSpot, you can import the same files again: this corrects the days and the notes, and nothing is
 created twice. Changes made in Mautic since then to the same fields are replaced by what is in the files.
-
-### Fixed
-- The sales dashboard showed an error after choosing **All pipelines**, or another currency while all pipelines were shown.
 
 ## [1.0.13-beta] - 2026-12-29
 
