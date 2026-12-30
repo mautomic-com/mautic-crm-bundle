@@ -68,6 +68,7 @@ final class DealImporter extends RecordImporter
             'currency'      => 'mautomic_crm.deal.currency',
             'close_date'    => 'mautomic_crm.deal.close_date',
             'closed_at'     => 'mautomic_crm.export.closed_at',
+            'stage_since'   => 'mautomic_crm.import.field.stage_since',
             'owner'         => 'mautomic_crm.deal.owner',
             'company'       => 'mautomic_crm.deal.company',
             'contact'       => 'mautomic_crm.deal.contact',
@@ -103,6 +104,7 @@ final class DealImporter extends RecordImporter
             'amount'        => ['value', 'deal amount', 'deal value'],
             'currency'      => ['deal currency code', 'currency code'],
             'close_date'    => ['close date', 'closedate'],
+            'stage_since'   => ['date entered current stage', 'hs v2 date entered current stage'],
             'owner'         => ['deal owner', 'hubspot owner'],
             'company'       => ['associated company', 'associated company primary', 'primary associated company', 'company name', 'organization'],
             'contact_email' => ['email', 'contact email'],
@@ -136,8 +138,13 @@ final class DealImporter extends RecordImporter
 
         $this->findStage($row, $options);
         $this->parse($row, 'amount', static fn (): ?string => ValueParser::amount($row->get('amount')));
-        foreach (['close_date', 'closed_at', 'created'] as $field) {
+        foreach (['close_date', 'closed_at', 'stage_since', 'created'] as $field) {
             $this->parse($row, $field, static fn (): ?\DateTime => ValueParser::date($row->get($field), $options->isDayFirst));
+        }
+
+        $isClosed = in_array($row->data['type'] ?? null, [Stage::TYPE_WON, Stage::TYPE_LOST], true);
+        if ($isClosed && null === $row->recordId && [] === $row->errors && null === ($row->data['closed_at'] ?? $row->data['close_date'] ?? $row->data['stage_since'])) {
+            $row->warnings[] = $this->trans('warning.closed_today');
         }
 
         $currency = strtoupper($row->get('currency') ?: (null === $row->recordId || $row->has('amount') ? (string) $options->currency : ''));
@@ -218,7 +225,7 @@ final class DealImporter extends RecordImporter
         }
         $this->addPeople($deal, $data['people']);
 
-        $this->dealModel->saveImported($deal);
+        $this->dealModel->saveImported($deal, null === $stage ? null : $data['stage_since']);
 
         $customValues = [];
         foreach ($this->getCustomFields() as $key => $field) {
@@ -357,7 +364,7 @@ final class DealImporter extends RecordImporter
     }
 
     /**
-     * A deal that is already won or lost was closed on its close date, not today.
+     * A deal that is already won or lost was closed on its close date, or without one when it came to its stage, not today.
      */
     private function setClosing(Deal $deal, ImportRow $row): void
     {
@@ -367,7 +374,7 @@ final class DealImporter extends RecordImporter
         }
 
         // The expected date is only a guess for deals this file closes, others know their day
-        $closedAt = $row->data['closed_at'] ?? (null === $deal->getClosedAt() ? $row->data['close_date'] ?? null : null);
+        $closedAt = $row->data['closed_at'] ?? (null === $deal->getClosedAt() ? $row->data['close_date'] ?? $row->data['stage_since'] ?? null : null);
         if ($closedAt instanceof \DateTime) {
             $deal->setClosedAt(min(clone $closedAt, new \DateTime()));
         }

@@ -10,11 +10,13 @@ use Mautic\LeadBundle\Entity\Lead;
 use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealField;
+use MauticPlugin\MautomicCrmBundle\Entity\DealStageChange;
 use MauticPlugin\MautomicCrmBundle\Entity\Import;
 use MauticPlugin\MautomicCrmBundle\Entity\Pipeline;
 use MauticPlugin\MautomicCrmBundle\Tests\Functional\ImportTrait;
 use MauticPlugin\MautomicCrmBundle\Tests\Functional\RecordsTrait;
 use MauticPlugin\MautomicCrmBundle\Tests\Functional\UsersTrait;
+use Symfony\Component\DomCrawler\Crawler;
 
 class ImportTest extends MauticMysqlTestCase
 {
@@ -104,6 +106,47 @@ class ImportTest extends MauticMysqlTestCase
         $this->assertCount(3, $deals);
         $this->assertSame('13000.00', $deals['Website for Acme']->getAmount());
         $this->assertCount(1, $deals['Website for Acme']->getPeople());
+    }
+
+    public function testDealsKeepTheDayTheyCameToTheirStage(): void
+    {
+        $file = <<<'CSV'
+            Record ID,Deal Name,Deal Stage,Close Date,Date entered current stage
+            1,Waiting,Proposal,,2026-03-01 12:00
+            2,Lost without a date,Lost,,2026-02-16 19:08
+            3,Won,Won,2026-01-10 12:00,2026-01-12 12:00
+            4,Nobody knows when,Lost,,
+            5,From the future,Lead,,2099-01-01 12:00
+            CSV;
+        $page = $this->upload($file);
+        $this->assertSame(['Row 5: The deal is closed, but the file doesn\'t say when. It will count as closed today.'], $page->filter('#import-row-warnings li')->each(static fn (Crawler $row): string => $row->text()));
+        $this->import($page);
+
+        $deals = $this->deals();
+        $today = (new \DateTime())->format('Y-m-d');
+        $this->assertSame('2026-03-01', $deals['Waiting']->getStageSince()?->format('Y-m-d'));
+        $this->assertNull($deals['Waiting']->getClosedAt());
+        $this->assertSame('2026-02-16', $deals['Lost without a date']->getClosedAt()?->format('Y-m-d'));
+        $this->assertNull($deals['Lost without a date']->getCloseDate());
+        $this->assertSame('2026-01-10', $deals['Won']->getClosedAt()?->format('Y-m-d'));
+        $this->assertSame('2026-01-12', $deals['Won']->getStageSince()?->format('Y-m-d'));
+        $this->assertSame($today, $deals['Nobody knows when']->getClosedAt()?->format('Y-m-d'));
+        $this->assertSame($today, $deals['From the future']->getStageSince()?->format('Y-m-d'));
+
+        // Imported before this column was known
+        $deals['Waiting']->setStageSince(new \DateTime());
+        $this->em->flush();
+        $this->import($this->upload($file));
+        $this->assertSame('2026-03-01', $this->deals()['Waiting']->getStageSince()?->format('Y-m-d'));
+        $this->assertCount(0, $this->em->getRepository(DealStageChange::class)->findAll());
+
+        // A later file has the next stage, and a file without a stage changes nothing
+        $this->import($this->upload("Record ID,Deal Name,Deal Stage,Date entered current stage\n1,Waiting,Won,2026-04-01 12:00"));
+        $this->import($this->upload("Record ID,Deal Name,Date entered current stage\n1,Waiting,2026-05-01 12:00"));
+        $this->assertSame('2026-04-01', $this->deals()['Waiting']->getStageSince()?->format('Y-m-d'));
+        $changes = $this->em->getRepository(DealStageChange::class)->findAll();
+        $this->assertCount(1, $changes);
+        $this->assertSame(['2026-03-01', '2026-04-01'], [$changes[0]->getFromSince()?->format('Y-m-d'), $changes[0]->getChangedAt()->format('Y-m-d')]);
     }
 
     public function testAnEmptyCellDoesNotDeleteAnything(): void
