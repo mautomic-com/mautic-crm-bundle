@@ -48,7 +48,8 @@ class DashboardController extends CommonController
             $this->throwAccessDenied();
         }
 
-        $pipelineId = $request->query->getInt('pipeline') ?: null;
+        // "All pipelines" is empty, and getInt() refuses that
+        $pipelineId = (int) $request->query->get('pipeline') ?: null;
         $currencies = $this->forecastModel->getCurrencies($pipelineId);
         $currency   = $this->forecastModel->chooseCurrency($currencies, $request->query->get('currency'));
 
