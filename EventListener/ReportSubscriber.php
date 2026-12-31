@@ -128,8 +128,18 @@ final class ReportSubscriber implements EventSubscriberInterface
     public function onReportPreSave(ReportEvent $event): void
     {
         $report = $event->getReport();
+        if (!self::isAboutDeals($report)) {
+            return;
+        }
+
+        // ReportVisibility needs to know who saved it. Mautic doesn't record it when only the owner was changed.
+        $user = $this->userHelper->getUser(true);
+        if (null !== $user) {
+            $report->setModifiedBy($user);
+        }
+
         // Mautic adds nothing up in a report without groups
-        if (!self::isAboutDeals($report) || [] === $report->getGroupBy()) {
+        if ([] === $report->getGroupBy()) {
             return;
         }
 

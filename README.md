@@ -246,13 +246,17 @@ and choose the average of **Days in the previous stage**.
   **To stage** "empty".
 - The row **Totals** has the average of the rows above it, not of all moves.
 
+About all three:
+
 - **Who sees what:** everybody sees in a report only the deals they may see in the CRM, also on Mautic's dashboard. A report sent by
-  email on a schedule has the deals its author may see, whoever gets it. It is empty when the author was deleted or can't sign in
-  any more. To export, a user needs Mautic's own permission for exporting reports, not the one for the export of deals.
+  email has the deals that both its **Owner** and the person who saved it last may see, whoever gets it. It is empty when the owner
+  was deleted or can't sign in any more. To export, a user needs Mautic's own permission for exporting reports, not the one for the export of deals.
 - **Currencies:** a report that adds up amounts gets a row for each currency when you save it, unless it has a filter by one
   currency. Mautic's row **Totals** still adds everything up, so ignore it when there is more than one currency. The page of the
   report warns about it, an exported file doesn't.
 - In exported files Mautic writes sums without cents.
+- A report that is too big for an email is kept in Mautic as a file. Whoever may view the report can download it, with the deals of
+  the person it was made for. So give the permission to view reports of others only to people who may see these deals.
 
 ## Inbox
 

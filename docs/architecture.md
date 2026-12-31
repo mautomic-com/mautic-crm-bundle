@@ -123,9 +123,10 @@ later due date and `snoozedUntil`, which hides it from the queues also when both
 
 Reports need care, because Mautic checks who may open a report but not what is in it:
 
-- `ReportVisibility` says whose deals a report may show. In the cron job for scheduled reports nobody is logged in, so the author
-  of the report counts. It reads the author's permissions itself, because `CorePermissions::isGranted()` remembers its answers
-  without the user, and the next report can be by somebody else.
+- `ReportVisibility` says whose deals a report may show. In the cron job for scheduled reports nobody is logged in, so the owner
+  of the report counts, together with the person who saved it last. The owner alone isn't enough: whoever may edit a report can
+  choose another one, or send the report of somebody else to their own address. It reads the permissions itself, because
+  `CorePermissions::isGranted()` remembers its answers without the user, and the next report can be by somebody else.
 - Mautic keeps the content of a dashboard widget in a cache which users share. `ReportSubscriber` adds the user to the parameters
   of a widget with deals, which are a part of the key.
 - Mautic ignores the `formula` of a filter for "not equal", "empty" and "not empty", and fails on "contains" for numbers and days.

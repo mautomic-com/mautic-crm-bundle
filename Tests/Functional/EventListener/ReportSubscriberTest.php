@@ -208,6 +208,63 @@ class ReportSubscriberTest extends MauticMysqlTestCase
         $this->assertSame([], $this->getRows($report));
     }
 
+    public function testChangingTheOwnerOfAScheduledReportShowsNoOtherDeals(): void
+    {
+        $edit    = ['report:reports' => ['viewown', 'viewother', 'create', 'editown', 'editother']];
+        $seller  = $this->createUser('seller', self::OWN + $edit);
+        $manager = $this->createUser('manager', self::OTHERS + $edit);
+        $admin   = $this->getAdmin();
+        $this->createThreeDeals($seller);
+        $own = ['Created by seller', 'Deal of seller'];
+        $all = ['Created by seller', 'Deal of admin', 'Deal of seller'];
+
+        $ofSeller = $this->createReport(ReportSubscriber::DEALS, ['d.name']);
+        $ofAdmin  = $this->createReport(ReportSubscriber::DEALS, ['d.name']);
+        foreach ([[$ofSeller, $seller], [$ofAdmin, $admin]] as [$report, $owner]) {
+            $report->setCreatedBy($owner);
+            $this->em->persist($report);
+        }
+        $this->em->flush();
+        $this->assertSame($own, $this->getScheduledNames($ofSeller));
+        $this->assertSame($all, $this->getScheduledNames($ofAdmin));
+
+        // The seller chooses the administrator as the owner, and nothing else
+        $this->loginAs($seller);
+        $crawler = $this->client->request(Request::METHOD_GET, '/s/reports/edit/'.$ofSeller->getId());
+        $form    = $crawler->selectButton('Save')->form();
+        $form['report[createdBy]']->setValue((string) $admin->getId());
+        $this->client->submit($form);
+        $this->assertResponseIsSuccessful();
+        $this->em->clear();
+        $saved = $this->em->find(Report::class, $ofSeller->getId());
+        $this->assertSame($admin->getId(), $saved->getCreatedBy());
+        $this->assertSame($own, $this->getScheduledNames($saved));
+
+        // Mautic doesn't notice a change of the owner alone, and wouldn't record who made it
+        $this->loginAs($seller);
+        $saved->setModifiedBy(null);
+        $saved->resetChanges();
+        $this->getReportModel()->saveEntity($saved);
+        $this->assertSame($seller->getId(), $saved->getModifiedBy());
+
+        // The seller has the report of the administrator sent to them
+        $this->loginAs($seller);
+        $this->client->xmlHttpRequest(Request::METHOD_GET, '/s/reports/schedule/'.$ofAdmin->getId().'/now');
+        $this->assertResponseIsSuccessful();
+        $this->em->clear();
+        $sent = $this->em->find(Report::class, $ofAdmin->getId());
+        $this->assertSame('seller@example.com', $sent->getToAddress());
+        $this->assertSame($own, $this->getScheduledNames($sent));
+
+        // Somebody who may see all deals can change it without a loss
+        $sent->setModifiedBy($manager);
+        $this->assertSame($all, $this->getScheduledNames($sent));
+        // Two people with only their own deals have none in common
+        $sent->setCreatedBy($this->createUser('other', self::OWN + $edit));
+        $sent->setModifiedBy($seller);
+        $this->assertSame([], $this->getScheduledNames($sent));
+    }
+
     public function testWidgetOfAnotherUserIsNotTakenFromTheCache(): void
     {
         $seller  = $this->createUser('seller', self::OWN + self::REPORTS);
@@ -531,6 +588,20 @@ class ReportSubscriberTest extends MauticMysqlTestCase
     private function getNames(array $filters, string $source = ReportSubscriber::DEALS): array
     {
         $names = array_column($this->getRows($this->createReport($source, ['d.name'], $filters)), 'deal_name');
+        sort($names);
+
+        return $names;
+    }
+
+    /**
+     * The deals in a report made by a cron job, where nobody is logged in.
+     *
+     * @return string[]
+     */
+    private function getScheduledNames(Report $report): array
+    {
+        static::getContainer()->get(TokenStorageInterface::class)->setToken(null);
+        $names = array_column($this->getRows($report), 'deal_name');
         sort($names);
 
         return $names;
