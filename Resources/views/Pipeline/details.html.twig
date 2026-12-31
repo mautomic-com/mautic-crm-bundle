@@ -202,7 +202,8 @@
           gap: 12px;
           overflow-x: auto;
           padding-bottom: 12px;
-          align-items: flex-start;
+          /* All columns are as tall as the tallest one */
+          align-items: stretch;
       }
       .crm-board__column {
           flex: 0 0 272px;
@@ -239,6 +240,8 @@
           display: flex;
           flex-direction: column;
           gap: 8px;
+          /* Fills the column, so a deal can be dropped anywhere in it */
+          flex: 1 1 auto;
           min-height: 60px;
           max-height: 520px;
           padding: 6px 8px 10px;
