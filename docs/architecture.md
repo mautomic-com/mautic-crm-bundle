@@ -95,7 +95,7 @@ Entity (loadMetadata() with ClassMetadataBuilder)  →  Repository (extends Comm
 | Audit log | Deal create/update entries | `EventListener/DealSubscriber.php` |
 | Task list | "Add to queue" batch button | `EventListener/TaskButtonSubscriber.php` |
 | Main dashboard | "My tasks" widget | `EventListener/DashboardSubscriber.php` |
-| Reports | The data sources "Deals" and "Won and lost deals" | `EventListener/ReportSubscriber.php`, `Report/` |
+| Reports | The data sources "Deals", "Won and lost deals" and "Stage changes of deals" | `EventListener/ReportSubscriber.php`, `Report/` |
 | Notifications and email | Task reminders, sent by `mautomic:tasks:send-reminders` (cron) | `Command/SendTaskRemindersCommand.php`, `Helper/TaskReminder.php` |
 | Plugin install and update | The list of lost reasons to start with | `EventListener/DefaultLostReasonsSubscriber.php` |
 | Own events | Pre/post save and delete for each entity, `DEAL_STAGE_CHANGED` with the `DealStageChange`, and `DEAL_STAGE_ENTERED`, also for a new deal | `MautomicCrmEvents.php` |
@@ -130,7 +130,10 @@ Reports need care, because Mautic checks who may open a report but not what is i
   of a widget with deals, which are a part of the key.
 - Mautic ignores the `formula` of a filter for "not equal", "empty" and "not empty", and fails on "contains" for numbers and days.
   `DealColumns` therefore uses real columns as keys, and lists the operators that work.
-- A report that adds up `d.amount` is grouped by currency when it is saved, see `onReportPreSave()`.
+- A report that adds up `d.amount` is grouped by currency when it is saved, see `onReportPreSave()`. A column that is chosen and
+  added up is removed from the chosen ones there, because the page of such a report fails in Mautic.
+- `StageChangeColumns` joins the moves as a subquery with names and days ready. As formulas they would split groups, because
+  Mautic groups also by the columns inside a formula.
 
 Templates style themselves with Mautic's CSS custom properties (`--layer-01`, `--text-primary`, …) with fallbacks,
 so they follow whatever admin theme is active. The plugin ships no CSS for other plugins and expects none.

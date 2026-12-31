@@ -30,7 +30,7 @@ final class DealColumns
     private const EQUALS_OR_EMPTY = self::EQUALS + ['empty' => 'mautic.core.operator.isempty', 'notEmpty' => 'mautic.core.operator.isnotempty'];
 
     /** Mautic offers "contains" and the like for numbers and days, too, and then fails on them */
-    private const COMPARISONS = self::EQUALS_OR_EMPTY + [
+    public const COMPARISONS = self::EQUALS_OR_EMPTY + [
         'gt'  => 'mautic.core.operator.greaterthan',
         'gte' => 'mautic.core.operator.greaterthanequals',
         'lt'  => 'mautic.core.operator.lessthan',
@@ -218,7 +218,7 @@ final class DealColumns
      *
      * @return array<string, string>
      */
-    private static function day(string $column, string $label, string $alias): array
+    public static function day(string $column, string $label, string $alias): array
     {
         return ['label' => $label, 'type' => 'datetime', 'alias' => $alias, 'groupByFormula' => "DATE({$column})"];
     }
@@ -229,7 +229,7 @@ final class DealColumns
      *
      * @return array<string, mixed>
      */
-    private static function select(array $column, array $list, bool $canBeEmpty = false): array
+    public static function select(array $column, array $list, bool $canBeEmpty = false): array
     {
         return [
             'label'     => $column['label'],

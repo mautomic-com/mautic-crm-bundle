@@ -12,6 +12,7 @@ use Mautic\UserBundle\Entity\User;
 use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\DealField;
 use MauticPlugin\MautomicCrmBundle\Entity\DealFieldValue;
+use MauticPlugin\MautomicCrmBundle\Entity\DealStageChange;
 use MauticPlugin\MautomicCrmBundle\Entity\LostReason;
 use MauticPlugin\MautomicCrmBundle\EventListener\ReportSubscriber;
 use MauticPlugin\MautomicCrmBundle\Report\DealGraphs;
@@ -46,9 +47,10 @@ class ReportSubscriberTest extends MauticMysqlTestCase
         foreach (DealField::SUPPORTED_TYPES as $type) {
             $this->setField($deal, $this->createField($type), ['number' => '12.5', 'select' => 'Inbound', 'date' => '2026-05-06', 'boolean' => '1'][$type] ?? 'Some text');
         }
+        $this->em->persist(new DealStageChange($deal, $this->stage($pipeline, 'Lead'), $this->stage($pipeline, 'Won'), new \DateTime(), $this->getAdmin()));
         $this->em->flush();
 
-        foreach ([ReportSubscriber::DEALS, ReportSubscriber::CLOSED] as $source) {
+        foreach ([ReportSubscriber::DEALS, ReportSubscriber::CLOSED, ReportSubscriber::STAGE_CHANGES] as $source) {
             $columns = array_keys($this->getReportModel()->getColumnList($source)->choices);
             $this->assertContains('l.email', $columns);
             $this->assertContains('comp.companyname', $columns);
@@ -58,7 +60,7 @@ class ReportSubscriberTest extends MauticMysqlTestCase
 
             $filters = $this->getReportModel()->getFilterList($source);
             foreach ($filters->operatorChoices as $column => $operators) {
-                if (!preg_match('/^(d|s|p|lr|cf\d+)\./', (string) $column)) {
+                if (!preg_match('/^(d|s|p|lr|sc|cf\d+)\./', (string) $column)) {
                     continue;
                 }
                 foreach (array_keys($operators) as $operator) {
@@ -69,7 +71,7 @@ class ReportSubscriberTest extends MauticMysqlTestCase
                 }
             }
 
-            foreach (preg_grep('/^(d|s|p|lr|cf\d+)\./', $columns) ?: [] as $column) {
+            foreach (preg_grep('/^(d|s|p|lr|sc|cf\d+)\./', $columns) ?: [] as $column) {
                 $grouped = $this->createReport($source, [$column], [], [$column], [['column' => 'd.amount', 'function' => 'SUM']]);
                 $grouped->setTableOrder([['column' => $column, 'direction' => 'DESC']]);
                 $this->assertSame('1500.50', $this->getRows($grouped)[0]['SUM d.amount'], $column);
@@ -276,6 +278,30 @@ class ReportSubscriberTest extends MauticMysqlTestCase
         $this->assertSame(['s.name'], $report->getGroupBy());
     }
 
+    public function testColumnCanBeChosenAndAddedUp(): void
+    {
+        $this->createDeal('A', $this->createPipeline(), 'Lead', null, '100');
+        $this->em->flush();
+        $sum = [['column' => 'd.amount', 'function' => 'SUM']];
+
+        foreach ([['s.name', 'd.amount'], ['d.amount']] as $columns) {
+            $report = $this->createReport(ReportSubscriber::DEALS, $columns, [], ['s.name'], $sum);
+            $this->getReportModel()->saveEntity($report);
+            $this->assertSame(['s.name', 'd.currency'], $report->getColumns());
+            $crawler = $this->client->request(Request::METHOD_GET, '/s/reports/view/'.$report->getId());
+            $this->assertResponseIsSuccessful();
+            $this->assertStringContainsString('100', $crawler->filter('#reportTable')->text());
+        }
+
+        // Without groups Mautic adds nothing up, so the column stays
+        $report = $this->createReport(ReportSubscriber::DEALS, ['d.name', 'd.amount'], [], [], $sum);
+        $this->getReportModel()->saveEntity($report);
+        $this->assertSame(['d.name', 'd.amount'], $report->getColumns());
+        $this->assertSame([], $report->getGroupBy());
+        $this->client->request(Request::METHOD_GET, '/s/reports/view/'.$report->getId());
+        $this->assertResponseIsSuccessful();
+    }
+
     public function testGraphs(): void
     {
         $sales  = $this->createPipeline();
@@ -312,7 +338,117 @@ class ReportSubscriberTest extends MauticMysqlTestCase
         $this->assertResponseIsSuccessful();
 
         $this->assertSame('Deals', trim($crawler->filter('option[value="'.ReportSubscriber::DEALS.'"]')->text()));
+        $this->assertSame('Stage changes of deals', trim($crawler->filter('option[value="'.ReportSubscriber::STAGE_CHANGES.'"]')->text()));
         $this->assertSame('Won and lost deals', trim($crawler->filter('option[value="'.ReportSubscriber::CLOSED.'"]')->text()));
+    }
+
+    public function testStageChanges(): void
+    {
+        $sales = $this->createPipeline();
+        $admin = $this->getAdmin();
+        $deal  = $this->createDeal('Website', $sales, 'Won', $admin, '100');
+        $other = $this->createDeal('Shop', $sales, 'Proposal', null, '200');
+        // Created long ago, moved now
+        $deal->setDateAdded(new \DateTime('-1 year'));
+        $this->em->flush();
+        $this->move($deal, 'Lead', 'Proposal', '2026-05-01 09:00', '2026-05-11 08:00', $admin);
+        $this->move($deal, 'Proposal', 'Won', '2026-05-11 08:00', '2026-05-15 08:00', null, 'Spring offer');
+        $this->move($other, 'Lead', 'Proposal', null, '2026-05-20 08:00');
+        $this->move($other, 'Proposal', 'Lead', '2026-05-20 08:00', '2026-07-01 08:00');
+        $this->em->flush();
+        $name = $admin->getFirstName().' '.$admin->getLastName();
+
+        $columns = ['d.name', 'sc.from_stage', 'sc.to_stage', 'sc.days', 'sc.moved_by', 's.name'];
+        $all     = [
+            ['Website', 'Lead', 'Proposal', '10', $name, 'Won'],
+            ['Website', 'Proposal', 'Won', '4', 'Campaign: Spring offer', 'Won'],
+            ['Shop', 'Lead', 'Proposal', '', 'Automatically', 'Proposal'],
+        ];
+        $this->assertSame($all, $this->getMoves($columns), 'By the day of the move, so without the one in July');
+        $this->assertSame([$all[0]], $this->getMoves($columns, [self::filter('sc.days', 'gt', '9')]));
+        $this->assertSame([$all[2]], $this->getMoves($columns, [self::filter('sc.days', 'empty', '')]));
+        $this->assertSame([$all[1]], $this->getMoves($columns, [self::filter('sc.moved_by', 'startsWith', 'Campaign')]));
+        $this->assertSame([$all[1]], $this->getMoves($columns, [self::filter('sc.to_stage_id', 'eq', (string) $this->stage($sales, 'Won')->getId())]));
+
+        // How long deals wait in a stage. The order must not split the groups.
+        $average = $this->createReport(ReportSubscriber::STAGE_CHANGES, ['sc.from_stage', 'sc.days'], [], ['sc.from_stage'], [['column' => 'sc.days', 'function' => 'AVG'], ['column' => 'd.id', 'function' => 'COUNT']]);
+        $average->setTableOrder([['column' => 'sc.from_stage', 'direction' => 'ASC']]);
+        $this->assertSame([['Lead', 10.0, 2], ['Proposal', 4.0, 1]], array_map(static fn (array $row): array => [$row['move_from_stage'], (float) $row['AVG sc.days'], (int) $row['COUNT d.id']], $this->getRows($average, '2026-05-01', '2026-05-31')));
+    }
+
+    public function testStageChangesKeepDeletedStages(): void
+    {
+        $sales = $this->createPipeline();
+        $deal  = $this->createDeal('Website', $sales, 'Won');
+        $this->em->flush();
+        $this->move($deal, 'Lead', 'Proposal', null, '2026-05-11 08:00');
+        $this->move($deal, 'Proposal', 'Won', null, '2026-05-15 08:00');
+        $this->em->flush();
+
+        $lead     = $this->stage($sales, 'Lead');
+        $proposal = $this->stage($sales, 'Proposal');
+        $lead->setName('New lead');
+        $this->em->persist($lead);
+        $sales->removeStage($proposal);
+        $this->em->remove($proposal);
+        $this->em->flush();
+
+        $columns = ['sc.from_stage', 'sc.to_stage'];
+        $this->assertSame([['New lead', 'Proposal'], ['Proposal', 'Won']], $this->getMoves($columns));
+        $this->assertSame([['Proposal', 'Won']], $this->getMoves($columns, [self::filter('sc.from_stage_id', 'empty', '')]));
+    }
+
+    public function testStageChangesOnlyOfDealsTheReaderMaySee(): void
+    {
+        $seller = $this->createUser('seller', self::OWN + self::REPORTS);
+        $guest  = $this->createUser('guest', self::REPORTS);
+        $this->createThreeDeals($seller);
+        foreach ($this->em->getRepository(Deal::class)->findAll() as $deal) {
+            // By the seller, also the deal that isn't theirs any more
+            $this->move($deal, 'Lead', 'Proposal', null, 'now', $seller);
+        }
+        $this->em->flush();
+        $report = $this->createReport(ReportSubscriber::STAGE_CHANGES, ['d.name', 'sc.to_stage']);
+        $this->getReportModel()->saveEntity($report);
+
+        foreach ([[$seller, ['Created by seller', 'Deal of seller']], [$guest, []]] as [$user, $expected]) {
+            $this->loginAs($user);
+            $this->client->request(Request::METHOD_GET, '/s/reports/view/'.$report->getId());
+            $this->assertResponseIsSuccessful();
+            $content = (string) $this->client->getResponse()->getContent();
+            $this->assertSame($expected, array_values(array_filter(['Created by seller', 'Deal of admin', 'Deal of seller'], static fn (string $name): bool => str_contains($content, $name))));
+        }
+
+        static::getContainer()->get(TokenStorageInterface::class)->setToken(null);
+        foreach ([[$seller, 2], [$guest, 0], [$this->getAdmin(), 3], [null, 0]] as [$author, $count]) {
+            $scheduled = $this->createReport(ReportSubscriber::STAGE_CHANGES, ['d.name']);
+            $scheduled->setCreatedBy($author);
+            $this->assertCount($count, $this->getRows($scheduled), (string) $author?->getUserIdentifier());
+        }
+    }
+
+    private function move(Deal $deal, string $from, string $to, ?string $since, string $on, ?User $user = null, ?string $campaign = null): void
+    {
+        $pipeline = $deal->getPipeline();
+        $change   = new DealStageChange($deal, $this->stage($pipeline, $from), $this->stage($pipeline, $to), new \DateTime($on), $user, $campaign);
+        (new \ReflectionProperty($change, 'fromSince'))->setValue($change, null === $since ? null : new \DateTime($since));
+        $this->em->persist($change);
+    }
+
+    /**
+     * The moves in May 2026, the oldest first.
+     *
+     * @param string[]                         $columns
+     * @param array<int, array<string, mixed>> $filters
+     *
+     * @return array<int, array<int, string|null>>
+     */
+    private function getMoves(array $columns, array $filters = []): array
+    {
+        $report = $this->createReport(ReportSubscriber::STAGE_CHANGES, $columns, $filters);
+        $report->setTableOrder([['column' => 'sc.changed_at', 'direction' => 'ASC']]);
+
+        return array_map(array_values(...), $this->getRows($report, '2026-05-01', '2026-05-31'));
     }
 
     /**
@@ -382,9 +518,9 @@ class ReportSubscriberTest extends MauticMysqlTestCase
     /**
      * @return array<int, array<string, string>>
      */
-    private function getRows(Report $report): array
+    private function getRows(Report $report, string $from = '-30 days', string $to = 'now'): array
     {
-        return $this->getReportModel()->getReportData($report, null, ['dateFrom' => new \DateTime('-30 days'), 'dateTo' => new \DateTime(), 'ignoreGraphData' => true])['data'];
+        return $this->getReportModel()->getReportData($report, null, ['dateFrom' => new \DateTime($from), 'dateTo' => new \DateTime($to), 'ignoreGraphData' => true])['data'];
     }
 
     /**

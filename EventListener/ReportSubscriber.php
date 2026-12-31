@@ -18,23 +18,29 @@ use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use MauticPlugin\MautomicCrmBundle\Report\DealColumns;
 use MauticPlugin\MautomicCrmBundle\Report\DealGraphs;
 use MauticPlugin\MautomicCrmBundle\Report\DealQuery;
+use MauticPlugin\MautomicCrmBundle\Report\StageChangeColumns;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
- * Deals as a data source of Mautic's reports.
+ * Deals as data sources of Mautic's reports.
  *
- * The dates at the top of a report are about one column only. So there are two sources: all deals by the day they were
- * created, and closed deals by the day they were won or lost. With one, "won this quarter" would miss older deals.
+ * The dates at the top of a report are about one column only. So there are two sources with a row for each deal: all
+ * deals by the day they were created, and closed deals by the day they were won or lost. With one, "won this quarter"
+ * would miss older deals. The third one has a row for each move of a deal to another stage, by the day of the move.
  */
 final class ReportSubscriber implements EventSubscriberInterface
 {
-    public const DEALS  = 'mautomic_crm.deals';
-    public const CLOSED = 'mautomic_crm.deals.closed';
+    public const DEALS         = 'mautomic_crm.deals';
+    public const CLOSED        = 'mautomic_crm.deals.closed';
+    public const STAGE_CHANGES = 'mautomic_crm.deals.stage_changes';
+
+    private const SOURCES = [self::DEALS, self::CLOSED, self::STAGE_CHANGES];
 
     private const GROUP = 'mautomic_crm';
 
     public function __construct(
         private readonly DealColumns $columns,
+        private readonly StageChangeColumns $stageChanges,
         private readonly DealQuery $query,
         private readonly DealGraphs $graphs,
         private readonly ReportRepository $reportRepository,
@@ -59,15 +65,21 @@ final class ReportSubscriber implements EventSubscriberInterface
 
     public function onReportBuilder(ReportBuilderEvent $event): void
     {
-        if (!$event->checkContext([self::DEALS, self::CLOSED])) {
+        if (!$event->checkContext(self::SOURCES)) {
             return;
         }
 
         $columns = $this->columns->getColumns($event);
         $filters = $this->columns->getFilters($columns);
-        foreach ([self::DEALS => DealGraphs::OF_ALL, self::CLOSED => DealGraphs::OF_CLOSED] as $source => $graphs) {
-            // The first one ends the event when a single source is asked for, but both are complete by then
-            $event->addTable($source, ['display_name' => 'mautic.report.source.'.$source, 'columns' => $columns, 'filters' => $filters], self::GROUP);
+        $moves   = $this->stageChanges->getColumns($columns);
+        $sources = [
+            self::DEALS         => [$columns, $filters, DealGraphs::OF_ALL],
+            self::CLOSED        => [$columns, $filters, DealGraphs::OF_CLOSED],
+            self::STAGE_CHANGES => [$moves, $this->stageChanges->getFilters($moves, $filters), []],
+        ];
+        foreach ($sources as $source => [$sourceColumns, $sourceFilters, $graphs]) {
+            // The first one ends the event when a single source is asked for, but all are complete by then
+            $event->addTable($source, ['display_name' => 'mautic.report.source.'.$source, 'columns' => $sourceColumns, 'filters' => $sourceFilters], self::GROUP);
             foreach ($graphs as $graph => $type) {
                 $event->addGraph($source, $type, $graph);
             }
@@ -83,7 +95,10 @@ final class ReportSubscriber implements EventSubscriberInterface
         $qb = $event->getQueryBuilder();
         $this->query->build($qb, $event->getReport());
 
-        if (self::CLOSED === $event->getReport()->getSource()) {
+        if (self::STAGE_CHANGES === $event->getReport()->getSource()) {
+            $this->stageChanges->join($qb);
+            $event->applyDateFilters($qb, 'changed_at', StageChangeColumns::ALIAS);
+        } elseif (self::CLOSED === $event->getReport()->getSource()) {
             $qb->andWhere('s.stage_type <> :openStage')->setParameter('openStage', Stage::TYPE_OPEN);
             $event->applyDateFiltersWithoutNullValues($qb, 'closed_at', 'd');
         } else {
@@ -113,7 +128,13 @@ final class ReportSubscriber implements EventSubscriberInterface
     public function onReportPreSave(ReportEvent $event): void
     {
         $report = $event->getReport();
-        if (!self::isAboutDeals($report) || !self::addsUpAmounts($report) || self::hasOneCurrency($report)) {
+        // Mautic adds nothing up in a report without groups
+        if (!self::isAboutDeals($report) || [] === $report->getGroupBy()) {
+            return;
+        }
+
+        self::removeAggregatedColumns($report);
+        if (!self::addsUpAmounts($report) || self::hasOneCurrency($report)) {
             return;
         }
 
@@ -144,7 +165,18 @@ final class ReportSubscriber implements EventSubscriberInterface
 
     private static function isAboutDeals(Report $report): bool
     {
-        return in_array($report->getSource(), [self::DEALS, self::CLOSED], true);
+        return in_array($report->getSource(), self::SOURCES, true);
+    }
+
+    /**
+     * A column that is added up or averaged can't be shown by itself, too. Mautic leaves it out of the query, but then
+     * the page of the report looks for it and fails.
+     */
+    private static function removeAggregatedColumns(Report $report): void
+    {
+        $aggregated = array_diff(array_column($report->getAggregators(), 'column'), $report->getGroupBy());
+        $columns    = array_values(array_diff($report->getColumns(), $aggregated));
+        $report->setColumns($columns ?: $report->getGroupBy());
     }
 
     private static function addsUpAmounts(Report $report): bool

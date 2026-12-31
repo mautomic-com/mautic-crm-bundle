@@ -10,6 +10,8 @@ Versions follow the git tags, which Packagist reads as releases.
   day they were closed. With columns of the deal, custom fields, the primary contact and the company, filters, sums for each
   currency, five graphs, export, sending by email and widgets on Mautic's dashboard. Everybody sees only the deals they may see
   in the CRM (#121).
+- A third data source for reports, **Stage changes of deals**, with a row for each move: from which stage, to which, when, by whom
+  and after how many days. It answers how many deals came to a stage in a month, and where deals wait the longest (#122).
 
 ## [1.0.14-beta] - 2026-12-30
 
