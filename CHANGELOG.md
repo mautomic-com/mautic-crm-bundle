@@ -5,11 +5,13 @@ Versions follow the git tags, which Packagist reads as releases.
 
 ## Unreleased
 
+## [1.0.15-beta] - 2026-12-31
+
 ### Added
 - Deals in Mautic's **Reports**, as two data sources: **Deals**, by the day they were created, and **Won and lost deals**, by the
   day they were closed. With columns of the deal, custom fields, the primary contact and the company, filters, sums for each
   currency, five graphs, export, sending by email and widgets on Mautic's dashboard. Everybody sees only the deals they may see
-  in the CRM (#121).
+  in the CRM, and a report sent by email has only deals that its owner and the person who saved it last may see (#121).
 - A third data source for reports, **Stage changes of deals**, with a row for each move: from which stage, to which, when, by whom
   and after how many days. It answers how many deals came to a stage in a month, and where deals wait the longest (#122).
 
@@ -315,6 +317,7 @@ First release: deals, pipelines and stages, tasks, notes with an activity timeli
 custom deal fields, pipeline board view, campaign and segment integration, permissions,
 REST API and E2E tests.
 
+[1.0.15-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.14-beta...1.0.15-beta
 [1.0.14-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.13-beta...1.0.14-beta
 [1.0.13-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.12-beta...1.0.13-beta
 [1.0.12-beta]: https://github.com/mautomic-com/mautic-crm-bundle/compare/1.0.4-beta...1.0.12-beta
