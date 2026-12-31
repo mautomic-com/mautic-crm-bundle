@@ -223,17 +223,28 @@ The dashboard compares it with the deals won in the chosen period, by the day th
 
 ## Reports About Deals
 
-**Reports > New** has two data sources in the group **CRM**. They have the same columns, but the dates at the top of a report mean
-something else:
+**Reports > New** has three data sources in the group **CRM**. The dates at the top of a report mean something else in each:
 
-| Data source | Deals in it | The dates are about |
+| Data source | A row for each | The dates are about |
 |---|---|---|
-| **Deals** | all published deals | the day a deal was created |
-| **Won and lost deals** | closed ones | the day a deal was won or lost |
+| **Deals** | published deal | the day a deal was created |
+| **Won and lost deals** | closed deal | the day a deal was won or lost |
+| **Stage changes of deals** | move of a deal to another stage | the day of the move |
 
 So for "won value by source this quarter" choose **Won and lost deals**, filter by **Outcome** = Won, group by **Source** and add up
 **Amount**. The columns are those of the deal, your custom fields, the primary contact and the company. Graphs show created deals,
 deals by stage, the value of won deals, won and lost deals, and reasons for losing. They can be widgets on Mautic's dashboard, too.
+
+**Stage changes of deals** also has the stages a deal moved from and to, when, by whom, and the days it spent in the stage it left.
+For "how many deals came to Proposal last month" filter by **To stage**. For "where do deals wait the longest" group by **From stage**
+and choose the average of **Days in the previous stage**.
+
+- The history starts with version 1.0.8. An import adds no moves for new deals, so after moving from another CRM the report fills up
+  as you work.
+- A deal that comes to the same stage twice has two rows, so its amount is added up twice, too.
+- The other columns show the deal as it is now. A deleted stage keeps the name it had; find such moves with **From stage** or
+  **To stage** "empty".
+- The row **Totals** has the average of the rows above it, not of all moves.
 
 - **Who sees what:** everybody sees in a report only the deals they may see in the CRM, also on Mautic's dashboard. A report sent by
   email on a schedule has the deals its author may see, whoever gets it. It is empty when the author was deleted or can't sign in
