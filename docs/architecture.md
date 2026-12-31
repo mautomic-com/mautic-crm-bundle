@@ -58,6 +58,12 @@ conversation of the message it answers; `MailMessage::$rootHash`, the first mess
 answer is read first. Only text is kept: `HtmlToText` drops the HTML, and attachments are read from the mailbox on demand.
 `ImapClient` is our own, because PHP's imap extension is often missing and can't sign in with a token, which Microsoft needs.
 
+`Mail/OAuth` signs in to mailboxes with Google and Microsoft. `Providers` has their addresses and mail servers. They are in the
+code on purpose: a token never goes to a server from the form or the database. `SignIn` leads to their page and back (state and
+PKCE, kept in the session and valid once), `TokenClient` talks to them, and `AccessTokens` renews the token of a `Mailbox` when
+`MailConnection` needs one. The app of the company is in the CRM settings (`Apps`). Tests replace `Providers` and `TokenClient`
+and use the mail server in `Tests/Fixtures`.
+
 `Goal` is the goal of a person from one month on, until their next `Goal`. `SalesGoals` works out the goal of any period from
 them and compares it with `ForecastModel::getWonByPerson()`.
 

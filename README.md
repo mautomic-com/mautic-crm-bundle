@@ -261,7 +261,8 @@ About all three:
 ## Inbox
 
 **CRM > Inbox** has all messages of the mailboxes connected in **CRM Settings > Mailboxes**. [docs/inbox.md](docs/inbox.md)
-explains how to connect Gmail, Google Workspace and others, and who sees what. A cron job reads the mailboxes also when nobody
+explains how to connect Gmail, Google Workspace, Microsoft 365 and others, with a password or by
+[signing in with Google or Microsoft](docs/mailbox-sign-in.md), and who sees what. A cron job reads the mailboxes also when nobody
 has the inbox open:
 
 ```bash

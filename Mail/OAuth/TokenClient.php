@@ -100,10 +100,13 @@ class TokenClient
         $error  = $answer['error'] ?? '';
         $detail = mb_substr(trim((string) preg_replace('/\s+/', ' ', $answer['error_description'] ?? $error ?: "HTTP {$status}")), 0, 300);
 
-        throw new MailException(match (true) {
-            in_array($error, self::ENDED, true)     => MailException::SIGN_IN,
-            in_array($error, self::WRONG_APP, true) => MailException::APP,
-            default                                 => MailException::OAUTH,
-        }, $provider->getHost(), $detail);
+        $message = MailException::OAUTH;
+        if (in_array($error, self::ENDED, true)) {
+            $message = MailException::SIGN_IN;
+        } elseif (in_array($error, self::WRONG_APP, true)) {
+            $message = MailException::APP;
+        }
+
+        throw new MailException($message, $provider->getHost(), $detail);
     }
 }

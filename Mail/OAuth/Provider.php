@@ -13,9 +13,9 @@ use Symfony\Component\DependencyInjection\Attribute\Exclude;
 final readonly class Provider
 {
     /**
-     * @param string[]                                          $scopes     what the CRM asks for
-     * @param string                                            $mailScope  without this one it can't read
-     * @param array<string, string>                             $parameters more of them for the page to sign in
+     * @param string[]                                         $scopes     what the CRM asks for
+     * @param string                                           $mailScope  without this one it can't read
+     * @param array<string, string>                            $parameters more of them for the page to sign in
      * @param array{host: string, port: int, security: string} $imap
      * @param array{host: string, port: int, security: string} $smtp
      */

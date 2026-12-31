@@ -5,6 +5,11 @@ Versions follow the git tags, which Packagist reads as releases.
 
 ## Unreleased
 
+### Added
+- **Sign in with Google** for the mailboxes of the inbox, without an app password. Your company creates its own app at Google once,
+  see [docs/mailbox-sign-in.md](docs/mailbox-sign-in.md). Mailboxes with a password work as before (#131).
+- **Microsoft 365 and Outlook.com mailboxes** in the inbox, by signing in with Microsoft. They need an app in Microsoft Entra (#132).
+
 ### Changed
 - All columns of the pipeline board are as tall as the tallest one, and a deal can be dropped anywhere in a column (#129).
 

@@ -5,7 +5,11 @@ team handles them conversation by conversation.
 
 ## Connect Gmail or Google Workspace
 
-Google doesn't accept your usual password from other programs. It needs an **app password**:
+There are two ways. **Sign in with Google** needs no password, but your company creates its own app at Google first:
+[how to do it](mailbox-sign-in.md). It is the better one for Google Workspace and for several mailboxes.
+
+The other one is quicker for a single mailbox. Google doesn't accept your usual password from other programs, so it needs an
+**app password**:
 
 1. Sign in to Google as the mailbox you want to connect.
 2. Turn on [2-Step Verification](https://myaccount.google.com/signinoptions/two-step-verification) if it is off.
@@ -23,7 +27,10 @@ It works with every provider that has IMAP and SMTP with a password, which is ne
 servers from the help of the provider. We suggest `imap.` and `smtp.` with your domain; the usual ports are 993 and 465 with SSL/TLS,
 or 143 and 587 with STARTTLS.
 
-**Microsoft 365 and Outlook.com** don't accept passwords any more, only signing in on a page of Microsoft. The CRM can't do that yet.
+## Connect Microsoft 365 or Outlook.com
+
+They don't accept passwords any more, only signing in on a page of Microsoft. Your company creates its own app for that once:
+[how to do it](mailbox-sign-in.md).
 
 ## Work with the inbox
 
@@ -51,7 +58,7 @@ messages from the last week are open.
 - It reads the inbox and the sent messages. What a filter moves to another folder, or spam, doesn't come.
 - Messages are shown as text, without pictures, so a sender can't see that you opened them.
 - Attachments stay in the mailbox. When a message is deleted there, its text stays in the CRM, but its attachments are gone.
-- The password is encrypted with the key of your Mautic.
+- The password, or the access from Google or Microsoft, is encrypted with the key of your Mautic.
 - Deleting a mailbox in the CRM deletes its conversations in the CRM, not the messages in the mailbox.
 - Answers go out through the server of the mailbox, not through the one Mautic sends campaigns with.
 

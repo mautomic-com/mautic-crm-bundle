@@ -26,7 +26,7 @@
                 <div class="col-md-6">{{ form_row(form.email) }}</div>
                 <div class="col-md-6">{{ form_row(form.auth) }}</div>
             </div>
-            {% for provider, isReady in apps %}
+            {% for provider, isReady in apps|filter((isReady, provider) => not (isReady and entity.id and entity.auth == provider)) %}
                 <div class="alert alert-{{ isReady ? 'info' : 'warning' }}" data-auth="{{ provider }}" hidden>
                     {% set name = ('mautomic_crm.mailbox.auth.' ~ provider)|trans %}
                     {{ (isReady ? 'mautomic_crm.mailbox.auth.help' : 'mautomic_crm.mailbox.auth.no_app')|trans({'%provider%': name}) }}
@@ -75,6 +75,11 @@
         </div>
     </div>
   {{ form_end(form) }}
+  <style>
+      #mailbox_auth { white-space: nowrap; }
+      #mailbox_auth label { margin: 0 10px 0 2px; }
+      #mailbox_auth label:last-child { margin-right: 0; }
+  </style>
   <script>
       (function() {
           var field = function(name) { return document.getElementById('mailbox_' + name); };
