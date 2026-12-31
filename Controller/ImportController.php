@@ -97,7 +97,7 @@ class ImportController extends CommonController
             'viewParameters' => [
                 'type'      => $type,
                 'isHubSpot' => $isHubSpot,
-                'fields'    => $this->runner->getImporter($type)->getFields(),
+                'fields'    => $this->runner->getImporter($type)->getFields($isHubSpot),
                 'maxSize'   => DealFileStorage::formatSize((int) UploadedFile::getMaxFilesize()),
                 'imports'   => array_filter($this->imports->findLatest((int) $this->user->getId(), self::LATEST), static fn (Import $import): bool => $type === $import->getType()),
             ],
@@ -271,7 +271,7 @@ class ImportController extends CommonController
     {
         $post    = $request->request;
         $options = $import->getOptions();
-        $known   = $this->runner->getImporter($import->getType())->getFields();
+        $known   = $this->runner->getImporter($import->getType())->getFields($options->isHubSpot);
         $mapping = array_filter($post->all('mapping'), static fn (mixed $field): bool => is_string($field) && isset($known[$field]));
         $choices = ['stages' => $options->stages, 'users' => $options->users];
         foreach (array_keys($choices) as $kind) {
@@ -310,6 +310,7 @@ class ImportController extends CommonController
     {
         $file     = $this->runner->getFile($import);
         $importer = $this->runner->getImporter($import->getType());
+        $fields   = $importer->getFields($import->getOptions()->isHubSpot);
         $examples = [];
         $read     = 0;
         foreach ($file->read() as ['values' => $values]) {
@@ -335,8 +336,8 @@ class ImportController extends CommonController
             'preview'   => $this->runner->preview($import),
             'headers'   => $file->getHeaders(),
             'examples'  => $examples,
-            'fields'    => $importer->getFields(),
-            'missing'   => array_intersect_key($importer->getFields(), array_flip($missing)),
+            'fields'    => $fields,
+            'missing'   => array_intersect_key($fields, array_flip($missing)),
             'hasId'     => [] !== array_intersect(['external_id', 'id'], $import->getOptions()->mapping),
             'stages'    => 'deals' === $import->getType() ? $this->records->getStages() : [],
             'pipelines' => 'deals' === $import->getType() ? $this->pipelines->getChoices() : [],

@@ -47,7 +47,7 @@ final class TaskImporter extends RecordImporter
         return 'tasks';
     }
 
-    public function getFields(): array
+    public function getFields(bool $isHubSpot = false): array
     {
         return array_map($this->translator->trans(...), [
             'external_id'  => 'mautomic_crm.import.field.external_id',

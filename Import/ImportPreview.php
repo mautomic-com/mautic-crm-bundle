@@ -26,7 +26,7 @@ final class ImportPreview
     /** Rows with an error because their deal isn't in Mautic. */
     public int $withoutDeal = 0;
 
-    /** New deals for which the file has no stage. */
+    /** New deals that will be open in the first stage, because the file doesn't say where they are. */
     public int $withoutStage = 0;
 
     /** @var array<int, string[]> row => messages, only the first ones */

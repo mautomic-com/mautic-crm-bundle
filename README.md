@@ -290,7 +290,8 @@ Good to know:
 - People are matched by email address and companies by name. Missing ones are created if you may create contacts.
 - A won or lost deal is closed on "Closed on", on its close date, or on the day it came to its stage. The preview warns when the
   file has none of them, because the deal then counts as closed today. Campaigns don't start for imported deals.
-- A deal without a stage goes to the first stage of its pipeline. The preview says how many there are.
+- A deal without a stage goes to the first stage of its pipeline. The preview says how many there are. **Move from HubSpot** also
+  knows which of them were won or lost, see [the guide](docs/hubspot.md).
 - Rows with errors are skipped and can be downloaded with the reason, corrected and imported.
 
 The import runs while its page is open. A cron job finishes imports whose page was closed, and deletes uploaded files after 30

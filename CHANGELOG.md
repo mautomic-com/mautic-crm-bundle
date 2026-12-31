@@ -5,6 +5,13 @@ Versions follow the git tags, which Packagist reads as releases.
 
 ## Unreleased
 
+### Fixed
+- **Move from HubSpot** made open deals of won and lost ones when HubSpot left their stage empty. It now reads **Is Closed Won** and
+  **Is closed lost**, and puts them in the first won or lost stage of their pipeline. The preview counts only the deals that will
+  be open. Deals that are already in Mautic stay where they are, so move those from an earlier import yourself.
+- Closed deals from HubSpot with neither a close date nor the day they came to their stage counted as closed on the day of the
+  import. They now count on the day they were created.
+
 ## [1.0.15-beta] - 2026-12-31
 
 ### Added
