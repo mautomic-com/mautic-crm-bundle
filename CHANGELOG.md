@@ -5,10 +5,13 @@ Versions follow the git tags, which Packagist reads as releases.
 
 ## Unreleased
 
+### Changed
+- All columns of the pipeline board are as tall as the tallest one, and a deal can be dropped anywhere in a column (#129).
+
 ### Fixed
 - **Move from HubSpot** made open deals of won and lost ones when HubSpot left their stage empty. It now reads **Is Closed Won** and
   **Is closed lost**, and puts them in the first won or lost stage of their pipeline. The preview counts only the deals that will
-  be open. Deals that are already in Mautic stay where they are, so move those from an earlier import yourself.
+  be open. Deals that are already in Mautic stay where they are, so move those from an earlier import yourself (#130).
 - Closed deals from HubSpot with neither a close date nor the day they came to their stage counted as closed on the day of the
   import. They now count on the day they were created.
 
