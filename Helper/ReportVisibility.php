@@ -14,7 +14,9 @@ use Mautic\UserBundle\Entity\UserRepository;
 /**
  * Whose deals a report may show. Mautic checks only who may open the report, not what is in it.
  *
- * A report sent on a schedule is made by a cron job, where nobody is logged in: it has the deals its author may see.
+ * A report sent on a schedule is made by a cron job, where nobody is logged in. It has the deals which both its owner and
+ * the person who saved it last may see: everybody who may edit a report can choose another owner, or send the report of
+ * somebody else to their own address.
  */
 final class ReportVisibility
 {
@@ -35,31 +37,48 @@ final class ReportVisibility
     public function getDealsOf(Report $report): ?int
     {
         if (null === $this->userHelper->getUser(true)) {
-            return $this->getDealsOfAuthor((int) $report->getCreatedBy());
+            return $this->getDealsWithoutReader((int) $report->getCreatedBy(), (int) $report->getModifiedBy());
         }
 
         return $this->visibility->canView('deals') ? $this->visibility->onlyOf('deals') : self::NOBODY;
     }
 
-    private function getDealsOfAuthor(int $authorId): ?int
+    private function getDealsWithoutReader(int $ownerId, int $editorId): ?int
     {
-        $author = $authorId > 0 ? $this->userRepository->find($authorId) : null;
+        $owner = $ownerId > 0 ? $this->userRepository->find($ownerId) : null;
         // Somebody who can't sign in any more can't see deals either
-        if (!$author instanceof User || !$author->isPublished()) {
+        if (!$owner instanceof User || !$owner->isPublished()) {
             return self::NOBODY;
         }
 
-        if ($author->isAdmin()) {
+        $dealsOfOwner = $this->getDealsOfUser($owner);
+        if (0 === $editorId || $editorId === $ownerId) {
+            return $dealsOfOwner;
+        }
+
+        $editor        = $this->userRepository->find($editorId);
+        $dealsOfEditor = $editor instanceof User ? $this->getDealsOfUser($editor) : self::NOBODY;
+        if (null === $dealsOfOwner || null === $dealsOfEditor) {
+            return $dealsOfOwner ?? $dealsOfEditor;
+        }
+
+        // Each of them sees only their own deals, so there are none that both see
+        return self::NOBODY;
+    }
+
+    private function getDealsOfUser(User $user): ?int
+    {
+        if ($user->isAdmin()) {
             return null;
         }
 
         // Not CorePermissions::isGranted(): it remembers the answer for one user and gives it for the next one
-        $granted     = $this->permissionRepository->getPermissionsByRole($author->getRole())['mautomic_crm'] ?? [];
+        $granted     = $this->permissionRepository->getPermissionsByRole($user->getRole())['mautomic_crm'] ?? [];
         $permissions = $this->security->getPermissionObject('mautomic_crm');
         if ($permissions->isGranted($granted, 'deals', 'viewother')) {
             return null;
         }
 
-        return $permissions->isGranted($granted, 'deals', 'viewown') ? $authorId : self::NOBODY;
+        return $permissions->isGranted($granted, 'deals', 'viewown') ? (int) $user->getId() : self::NOBODY;
     }
 }
