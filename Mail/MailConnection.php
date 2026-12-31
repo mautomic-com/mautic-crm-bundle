@@ -6,8 +6,11 @@ namespace MauticPlugin\MautomicCrmBundle\Mail;
 
 use Mautic\CoreBundle\Helper\EncryptionHelper;
 use MauticPlugin\MautomicCrmBundle\Entity\Mailbox;
+use MauticPlugin\MautomicCrmBundle\Mail\OAuth\AccessTokens;
+use MauticPlugin\MautomicCrmBundle\Mail\OAuth\Providers;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\Transport\Dsn;
+use Symfony\Component\Mailer\Transport\Smtp\Auth\XOAuth2Authenticator;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransportFactory;
 use Symfony\Component\Mailer\Transport\TransportInterface;
@@ -20,8 +23,11 @@ class MailConnection
     private const GOOGLE    = '/(^|\.)(gmail|googlemail|google)\.com$/i';
     private const MICROSOFT = '/(^|\.)(outlook|office365|office|hotmail|live|microsoft)\.com$/i';
 
-    public function __construct(private readonly EncryptionHelper $encryption)
-    {
+    public function __construct(
+        private readonly EncryptionHelper $encryption,
+        private readonly Providers $providers,
+        private readonly AccessTokens $tokens,
+    ) {
     }
 
     public function setPassword(Mailbox $mailbox, #[\SensitiveParameter] string $password): void
@@ -38,8 +44,20 @@ class MailConnection
         return 1 === preg_match(self::GOOGLE, (string) $mailbox->getImapHost());
     }
 
+    /**
+     * Whether the server puts a copy of what it sends into the folder with sent messages by itself.
+     */
+    public static function keepsCopies(Mailbox $mailbox): bool
+    {
+        return !$mailbox->hasPassword() || self::isGoogle($mailbox);
+    }
+
     public function openImap(Mailbox $mailbox): ImapClient
     {
+        if (!$mailbox->hasPassword()) {
+            return $this->openImapWithToken($mailbox);
+        }
+
         $host = (string) $mailbox->getImapHost();
         if (1 === preg_match(self::MICROSOFT, $host)) {
             throw new MailException(MailException::MICROSOFT, $host);
@@ -57,20 +75,79 @@ class MailConnection
         return $client;
     }
 
+    private function openImapWithToken(Mailbox $mailbox): ImapClient
+    {
+        try {
+            return $this->tryToken($mailbox, false);
+        } catch (MailException $e) {
+            if (MailException::LOGIN !== $e->getMessage()) {
+                throw $e;
+            }
+        }
+
+        // An access token can be withdrawn before its time. A new one works, or its request says what is wrong.
+        try {
+            return $this->tryToken($mailbox, true);
+        } catch (MailException $e) {
+            throw MailException::LOGIN === $e->getMessage() ? new MailException(MailException::TOKEN, $e->server, $e->detail) : $e;
+        }
+    }
+
+    private function tryToken(Mailbox $mailbox, bool $isNew): ImapClient
+    {
+        $token  = $this->tokens->get($mailbox, $isNew);
+        $server = $this->providers->get($mailbox)->imap;
+        $client = new ImapClient($server['host'], $server['port'], $server['security']);
+        try {
+            $client->loginWithToken((string) $mailbox->getUsername(), $token);
+        } catch (MailException $e) {
+            $client->close();
+
+            throw $e;
+        }
+
+        return $client;
+    }
+
     public function getSmtp(Mailbox $mailbox): TransportInterface
     {
-        return (new EsmtpTransportFactory())->create(new Dsn(
-            Mailbox::SSL === $mailbox->getSmtpSecurity() ? 'smtps' : 'smtp',
-            (string) $mailbox->getSmtpHost(),
+        ['host' => $host, 'port' => $port, 'security' => $security] = $this->getSmtpServer($mailbox);
+
+        $smtp = (new EsmtpTransportFactory())->create(new Dsn(
+            Mailbox::SSL === $security ? 'smtps' : 'smtp',
+            $host,
             $mailbox->getUsername(),
-            $this->getPassword($mailbox),
-            $mailbox->getSmtpPort(),
+            $mailbox->hasPassword() ? $this->getPassword($mailbox) : $this->tokens->get($mailbox),
+            $port,
             [
                 // STARTTLS is required, or not used at all: never "when the server offers it"
-                'auto_tls'    => Mailbox::NONE === $mailbox->getSmtpSecurity() ? 'false' : 'true',
-                'require_tls' => Mailbox::NONE === $mailbox->getSmtpSecurity() ? 'false' : 'true',
+                'auto_tls'    => Mailbox::NONE === $security ? 'false' : 'true',
+                'require_tls' => Mailbox::NONE === $security ? 'false' : 'true',
             ]
         ));
+        if (!$mailbox->hasPassword() && $smtp instanceof EsmtpTransport) {
+            // Never the token as if it were a password
+            $smtp->setAuthenticators([new XOAuth2Authenticator()]);
+        }
+
+        return $smtp;
+    }
+
+    public function explainSmtpError(Mailbox $mailbox, TransportExceptionInterface $e): MailException
+    {
+        $isOff = !$mailbox->hasPassword() && str_contains($e->getMessage(), 'SmtpClientAuthentication is disabled');
+
+        return new MailException($isOff ? MailException::SMTP_OFF : MailException::SMTP, $this->getSmtpServer($mailbox)['host'], $e->getMessage(), $e);
+    }
+
+    /**
+     * @return array{host: string, port: int, security: string}
+     */
+    private function getSmtpServer(Mailbox $mailbox): array
+    {
+        return $mailbox->hasPassword()
+            ? ['host' => (string) $mailbox->getSmtpHost(), 'port' => $mailbox->getSmtpPort(), 'security' => $mailbox->getSmtpSecurity()]
+            : $this->providers->get($mailbox)->smtp;
     }
 
     /**
@@ -88,7 +165,7 @@ class MailConnection
             $smtp->start();
             $smtp->stop();
         } catch (TransportExceptionInterface $e) {
-            throw new MailException(MailException::SMTP, (string) $mailbox->getSmtpHost(), $e->getMessage(), $e);
+            throw $this->explainSmtpError($mailbox, $e);
         }
     }
 

@@ -20,6 +20,14 @@ final class MailException extends \RuntimeException
     public const ANSWER    = 'mautomic_crm.mailbox.error.answer';
     public const PASSWORD  = 'mautomic_crm.mailbox.error.password';
     public const SMTP      = 'mautomic_crm.mailbox.error.smtp';
+    public const SMTP_OFF  = 'mautomic_crm.mailbox.error.smtp_off';
+
+    // Signing in with Google or Microsoft
+    public const SIGN_IN = 'mautomic_crm.mailbox.error.sign_in';
+    public const APP     = 'mautomic_crm.mailbox.error.app';
+    public const SCOPE   = 'mautomic_crm.mailbox.error.scope';
+    public const TOKEN   = 'mautomic_crm.mailbox.error.token';
+    public const OAUTH   = 'mautomic_crm.mailbox.error.oauth';
 
     /**
      * @param self::* $key

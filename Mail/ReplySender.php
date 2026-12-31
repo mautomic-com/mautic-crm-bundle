@@ -74,7 +74,7 @@ class ReplySender
         try {
             $sent = $this->connection->getSmtp($mailbox)->send($email);
         } catch (TransportExceptionInterface $e) {
-            throw new MailException(MailException::SMTP, (string) $mailbox->getSmtpHost(), $e->getMessage(), $e);
+            throw $this->connection->explainSmtpError($mailbox, $e);
         }
 
         // It is on its way, so from here nothing may look like a failure
@@ -87,8 +87,7 @@ class ReplySender
         $this->threads->saveEntity($thread);
         $this->messages->saveEntity($message);
 
-        // Google saves a copy by itself
-        if (!MailConnection::isGoogle($mailbox)) {
+        if (!MailConnection::keepsCopies($mailbox)) {
             $this->saveCopy($thread, $sent?->toString() ?? $email->toString());
         }
 

@@ -7,6 +7,7 @@ namespace MauticPlugin\MautomicCrmBundle\Entity;
 use Doctrine\ORM\Mapping as ORM;
 use Mautic\CoreBundle\Doctrine\Mapping\ClassMetadataBuilder;
 use Mautic\CoreBundle\Entity\FormEntity;
+use MauticPlugin\MautomicCrmBundle\Mail\MailException;
 use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\Constraints\Email;
 use Symfony\Component\Validator\Constraints\Length;
@@ -26,6 +27,13 @@ class Mailbox extends FormEntity
 
     public const SECURITY = [self::SSL, self::TLS, self::NONE];
 
+    public const PASSWORD  = 'password';
+    public const GOOGLE    = 'google';
+    public const MICROSOFT = 'microsoft';
+
+    /** Ways to sign in */
+    public const AUTH = [self::PASSWORD, self::GOOGLE, self::MICROSOFT];
+
     private ?int $id = null;
 
     private ?string $name = null;
@@ -36,6 +44,11 @@ class Mailbox extends FormEntity
 
     /** Encrypted with the secret key of this Mautic */
     private ?string $password = null;
+
+    private string $auth = self::PASSWORD;
+
+    /** From Google or Microsoft, encrypted like the password; null until somebody signs in there */
+    private ?string $token = null;
 
     private ?string $imapHost = null;
 
@@ -82,6 +95,8 @@ class Mailbox extends FormEntity
         $builder->addNamedField('email', 'string', 'email');
         $builder->addNamedField('username', 'string', 'username', true);
         $builder->addNamedField('password', 'text', 'password');
+        $builder->createField('auth', 'string')->length(191)->option('default', self::PASSWORD)->build();
+        $builder->addNamedField('token', 'text', 'token', true);
         $builder->addNamedField('imapHost', 'string', 'imap_host');
         $builder->addNamedField('imapPort', 'integer', 'imap_port');
         $builder->addNamedField('imapSecurity', 'string', 'imap_security');
@@ -104,6 +119,7 @@ class Mailbox extends FormEntity
         $metadata->addPropertyConstraint('email', new Email(['message' => 'mautomic_crm.mailbox.email.required']));
         $metadata->addPropertyConstraint('email', new Length(['max' => 191]));
         $metadata->addPropertyConstraint('username', new Length(['max' => 191]));
+        $metadata->addPropertyConstraint('auth', new Choice(['choices' => self::AUTH]));
 
         foreach (['imap', 'smtp'] as $kind) {
             $metadata->addPropertyConstraint($kind.'Host', new NotBlank(['message' => 'mautomic_crm.mailbox.host.required']));
@@ -175,6 +191,47 @@ class Mailbox extends FormEntity
         $this->password = $password;
 
         return $this;
+    }
+
+    public function getAuth(): string
+    {
+        return $this->auth;
+    }
+
+    public function setAuth(?string $auth): self
+    {
+        $this->isChanged('auth', $auth);
+        $this->auth = $auth ?? self::PASSWORD;
+
+        return $this;
+    }
+
+    public function hasPassword(): bool
+    {
+        return self::PASSWORD === $this->auth;
+    }
+
+    public function getToken(): ?string
+    {
+        return $this->token;
+    }
+
+    /**
+     * @param string|null $token encrypted, see Mail\OAuth\AccessTokens
+     */
+    public function setToken(?string $token): self
+    {
+        $this->token = $token;
+
+        return $this;
+    }
+
+    /**
+     * Whether nobody has signed in yet at Google or Microsoft, or has to do it again.
+     */
+    public function needsSignIn(): bool
+    {
+        return !$this->hasPassword() && (null === $this->token || MailException::SIGN_IN === $this->error);
     }
 
     public function getImapHost(): ?string
@@ -320,6 +377,14 @@ class Mailbox extends FormEntity
         $this->checkedAt   = $now;
         $this->error       = $error;
         $this->errorDetail = $detail;
+
+        return $this;
+    }
+
+    public function clearError(): self
+    {
+        $this->error       = null;
+        $this->errorDetail = null;
 
         return $this;
     }

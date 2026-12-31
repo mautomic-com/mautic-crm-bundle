@@ -23,12 +23,16 @@ final class CrmSettings implements ResetInterface
     public const IMPORT_USERS  = 'import_users';
     public const IMPORT_STAGES = 'import_stages';
 
+    /** Apps for signing in to mailboxes, see Mail\OAuth\Apps */
+    public const MAIL_APPS = 'mail_apps';
+
     private const DEFAULTS = [
         self::FILE_TYPES    => ['pdf', 'doc', 'docx', 'odt', 'xls', 'xlsx', 'ods', 'csv', 'ppt', 'pptx', 'odp', 'txt', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'zip', 'eml', 'msg'],
         self::FILE_MAX_SIZE => 10,
         self::ASSISTANT     => false,
         self::IMPORT_USERS  => [],
         self::IMPORT_STAGES => [],
+        self::MAIL_APPS     => [],
     ];
 
     /** @var array<string, mixed>|null */
@@ -75,6 +79,14 @@ final class CrmSettings implements ResetInterface
     public function getImportStages(): array
     {
         return array_map(intval(...), (array) $this->all()[self::IMPORT_STAGES]);
+    }
+
+    /**
+     * @return array<string, array{id: string, secret: string, tenant: string}> provider => app, with the secret encrypted
+     */
+    public function getMailApps(): array
+    {
+        return (array) $this->all()[self::MAIL_APPS];
     }
 
     /**

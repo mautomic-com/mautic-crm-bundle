@@ -1,0 +1,47 @@
+{# Apps for signing in to mailboxes. Needs form, redirectUri and isSecure. #}
+{% extends '@MauticCore/Default/content.html.twig' %}
+
+{% block mauticContent %}mautomic_crm_settings{% endblock %}
+
+{% block headerTitle %}{{ 'mautomic_crm.settings'|trans }}{% endblock %}
+
+{% block content %}
+  <div class="row">
+      <div class="col-md-3 height-auto">
+          {{ include('@MautomicCrm/Settings/_sidebar.html.twig', {'activeTab': 'mailboxes'}) }}
+      </div>
+      <div class="col-md-9 height-auto">
+          <div class="pa-md crm-mail-apps">
+              <h4>{{ 'mautomic_crm.mail_apps'|trans }}</h4>
+              <p>
+                  {{ 'mautomic_crm.mail_apps.intro'|trans }}
+                  <a href="https://github.com/mautomic-com/mautic-crm-bundle/blob/main/docs/mailbox-sign-in.md" target="_blank" rel="noopener noreferrer">{{ 'mautomic_crm.mail_apps.guide'|trans }}</a>
+              </p>
+              {% if not isSecure %}<div class="alert alert-warning">{{ 'mautomic_crm.mail_apps.insecure'|trans }}</div>{% endif %}
+              <div class="form-group">
+                  <label class="control-label" for="redirect-address">{{ 'mautomic_crm.mail_apps.redirect'|trans }}</label>
+                  <input type="text" readonly class="form-control" id="redirect-address" value="{{ redirectUri }}" onfocus="this.select()">
+                  <p class="help-text">{{ 'mautomic_crm.mail_apps.redirect.help'|trans }}</p>
+              </div>
+              {{ form_start(form) }}
+                  <h5>{{ 'mautomic_crm.mailbox.auth.google'|trans }}</h5>
+                  {{ form_row(form.google_id) }}
+                  {{ form_row(form.google_secret) }}
+                  <h5>{{ 'mautomic_crm.mailbox.auth.microsoft'|trans }}</h5>
+                  {{ form_row(form.microsoft_id) }}
+                  {{ form_row(form.microsoft_secret) }}
+                  {{ form_row(form.microsoft_tenant) }}
+                  <p class="help-text">{{ 'mautomic_crm.mail_apps.microsoft_tenant.help'|trans }}</p>
+                  <button type="submit" class="btn btn-primary">{{ 'mautic.core.form.save'|trans }}</button>
+                  <p class="help-text">{{ 'mautomic_crm.mail_apps.remove'|trans }}</p>
+              {{ form_end(form) }}
+          </div>
+      </div>
+  </div>
+  <style>
+      .crm-mail-apps { max-width: 640px; }
+      .crm-mail-apps h4 { margin: 0 0 16px; }
+      .crm-mail-apps h5 { margin: 32px 0 12px; font-weight: 600; }
+      .crm-mail-apps .help-text { margin-top: 8px; color: var(--text-secondary, #525252); font-size: 12px; }
+  </style>
+{% endblock %}

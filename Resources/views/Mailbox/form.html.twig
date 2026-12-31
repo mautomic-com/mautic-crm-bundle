@@ -7,11 +7,33 @@
 {% endblock %}
 
 {% block content %}
+  {% if entity.id and not entity.hasPassword %}
+      {% set provider = ('mautomic_crm.mailbox.auth.' ~ entity.auth)|trans %}
+      <form method="post" action="{{ path('mautic_mautomic_crm_mailbox_sign_in', {'objectId': entity.id}) }}" id="mailbox-sign-in" class="alert alert-{{ entity.needsSignIn ? 'warning' : 'success' }}">
+          <input type="hidden" name="_token" value="{{ csrf_token(constant('MauticPlugin\\MautomicCrmBundle\\Controller\\MailboxSignInController::CSRF_TOKEN_ID')) }}">
+          <p>
+              {%- if entity.token is null %}{{ 'mautomic_crm.mailbox.sign_in.next'|trans({'%provider%': provider, '%email%': entity.username}) }}
+              {%- elseif entity.needsSignIn %}{{ 'mautomic_crm.mailbox.sign_in.ended'|trans({'%provider%': provider}) }}
+              {%- else %}{{ 'mautomic_crm.mailbox.sign_in.done'|trans({'%account%': account ?: entity.username}) }}{% endif -%}
+          </p>
+          <button type="submit" class="btn btn-{{ entity.needsSignIn ? 'primary' : 'tertiary btn-sm' }}">{{ (entity.needsSignIn ? 'mautomic_crm.mailbox.sign_in' : 'mautomic_crm.mailbox.sign_in.again')|trans({'%provider%': provider}) }}</button>
+      </form>
+  {% endif %}
   {{ form_start(form) }}
     <div class="box-layout" id="mailbox-form">
         <div class="col-md-9 height-auto bdr-r pa-md">
             <div class="row">
                 <div class="col-md-6">{{ form_row(form.email) }}</div>
+                <div class="col-md-6">{{ form_row(form.auth) }}</div>
+            </div>
+            {% for provider, isReady in apps %}
+                <div class="alert alert-{{ isReady ? 'info' : 'warning' }}" data-auth="{{ provider }}" hidden>
+                    {% set name = ('mautomic_crm.mailbox.auth.' ~ provider)|trans %}
+                    {{ (isReady ? 'mautomic_crm.mailbox.auth.help' : 'mautomic_crm.mailbox.auth.no_app')|trans({'%provider%': name}) }}
+                    {% if not isReady %}<a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_mail_apps') }}">{{ 'mautomic_crm.mail_apps'|trans }}</a>{% endif %}
+                </div>
+            {% endfor %}
+            <div class="row" data-auth="password">
                 <div class="col-md-6">{{ form_row(form.newPassword) }}</div>
             </div>
             <div class="alert alert-info" id="mailbox-google" hidden>
@@ -23,6 +45,7 @@
                 <div class="col-md-6">{{ form_row(form.name) }}</div>
                 <div class="col-md-6">{{ form_row(form.since) }}</div>
             </div>
+            <div data-auth="password">
             <h4 class="mt-lg mb-sm">{{ 'mautomic_crm.mailbox.servers'|trans }}</h4>
             <p>
                 <button type="button" class="btn btn-tertiary btn-sm btn-nospin" id="mailbox-use-google">{{ 'mautomic_crm.mailbox.use_google'|trans }}</button>
@@ -38,6 +61,7 @@
                         </div>
                     </div>
                 {% endfor %}
+            </div>
             </div>
             <div class="row">
                 <div class="col-md-6">{{ form_row(form.username) }}</div>
@@ -66,9 +90,18 @@
               guessed = imap;
               showHelp();
           }
+          var form = document.getElementById('mailbox-form');
+          function getAuth() { return form.querySelector('[name="mailbox[auth]"]:checked').value; }
           function showHelp() {
-              document.getElementById('mailbox-google').hidden = !/(^|\.)(gmail|googlemail|google)\.com$/i.test(field('imapHost').value);
-              document.getElementById('mailbox-microsoft').hidden = !/(^|\.)(outlook|office365|office|hotmail|live|microsoft)\.com$/i.test(field('imapHost').value);
+              var auth = getAuth();
+              form.querySelectorAll('[data-auth]').forEach(function(part) { part.hidden = part.dataset.auth !== auth; });
+              // A hidden field can't ask to be filled in
+              form.querySelectorAll('[data-auth="password"] [required], [data-auth="password"] [data-required]').forEach(function(input) {
+                  input.dataset.required = '1';
+                  input.required = auth === 'password';
+              });
+              document.getElementById('mailbox-google').hidden = auth !== 'password' || !/(^|\.)(gmail|googlemail|google)\.com$/i.test(field('imapHost').value);
+              document.getElementById('mailbox-microsoft').hidden = auth !== 'password' || !/(^|\.)(outlook|office365|office|hotmail|live|microsoft)\.com$/i.test(field('imapHost').value);
           }
           field('email').addEventListener('change', function() {
               var domain = (field('email').value.split('@')[1] || '').trim().toLowerCase();
@@ -77,6 +110,7 @@
               else useServers('imap.' + domain, 'smtp.' + domain);
           });
           field('imapHost').addEventListener('input', showHelp);
+          form.addEventListener('change', showHelp);
           document.getElementById('mailbox-use-google').addEventListener('click', function() { useServers('imap.gmail.com', 'smtp.gmail.com'); });
           showHelp();
       })();

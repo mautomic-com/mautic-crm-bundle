@@ -5,13 +5,32 @@ declare(strict_types=1);
 namespace MauticPlugin\MautomicCrmBundle\Controller;
 
 use Mautic\CoreBundle\Controller\AbstractStandardFormController;
+use MauticPlugin\MautomicCrmBundle\Entity\Mailbox;
+use MauticPlugin\MautomicCrmBundle\Mail\OAuth\AccessTokens;
+use MauticPlugin\MautomicCrmBundle\Mail\OAuth\Apps;
+use Symfony\Component\Form\Form;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Contracts\Service\Attribute\Required;
 
 class MailboxController extends AbstractStandardFormController
 {
+    private Apps $apps;
+
+    private AccessTokens $tokens;
+
+    /** A saved mailbox in which somebody has to sign in with Google or Microsoft next */
+    private ?Mailbox $toSignIn = null;
+
+    #[Required]
+    public function autowireMailboxController(Apps $apps, AccessTokens $tokens): void
+    {
+        $this->apps   = $apps;
+        $this->tokens = $tokens;
+    }
+
     protected function getTemplateBase(): string
     {
         return '@MautomicCrm/Mailbox';
@@ -65,5 +84,47 @@ class MailboxController extends AbstractStandardFormController
     public function batchDeleteAction(Request $request): JsonResponse|RedirectResponse
     {
         return parent::batchDeleteStandard($request);
+    }
+
+    protected function afterEntitySave($entity, Form $form, $action, $pass = null): void
+    {
+        $this->toSignIn = $entity instanceof Mailbox && $entity->needsSignIn() ? $entity : null;
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @param string               $action
+     *
+     * @return array<string, mixed>
+     */
+    protected function getPostActionRedirectArguments(array $args, $action): array
+    {
+        if (null === $this->toSignIn) {
+            return $args;
+        }
+
+        // Back to the mailbox, where the button to sign in is
+        return [
+            'returnUrl'       => $this->generateUrl($this->getActionRoute(), ['objectAction' => 'edit', 'objectId' => $this->toSignIn->getId()]),
+            'viewParameters'  => ['objectId' => $this->toSignIn->getId(), 'ignorePost' => true],
+            'contentTemplate' => static::class.'::editAction',
+        ] + $args;
+    }
+
+    /**
+     * @param array<string, mixed> $args
+     * @param string               $action
+     *
+     * @return array<string, mixed>
+     */
+    protected function getViewArguments(array $args, $action): array
+    {
+        if (in_array($action, ['new', 'edit'], true)) {
+            $mailbox                           = $args['viewParameters']['entity'];
+            $args['viewParameters']['apps']    = array_combine(Apps::PROVIDERS, array_map($this->apps->has(...), Apps::PROVIDERS));
+            $args['viewParameters']['account'] = $mailbox->hasPassword() ? null : $this->tokens->getAccount($mailbox);
+        }
+
+        return $args;
     }
 }

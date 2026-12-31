@@ -9,8 +9,8 @@ use Symfony\Component\DependencyInjection\Attribute\Exclude;
 /**
  * The few commands of IMAP (RFC 3501) that the CRM needs. It opens folders read-only and never marks messages as read.
  *
- * Mautic's own mailbox classes use PHP's imap extension, which can only sign in with a password. This one leaves room
- * for signing in with a token, which Microsoft requires.
+ * Mautic's own mailbox classes use PHP's imap extension, which can only sign in with a password. This one can also sign in
+ * with a token, which Microsoft requires.
  */
 #[Exclude]
 final class ImapClient
@@ -61,8 +61,21 @@ final class ImapClient
 
     public function login(string $username, #[\SensitiveParameter] string $password): void
     {
+        $this->signIn('LOGIN', [$username, $password]);
+    }
+
+    public function loginWithToken(string $username, #[\SensitiveParameter] string $token): void
+    {
+        $this->signIn('AUTHENTICATE XOAUTH2 '.base64_encode("user={$username}\1auth=Bearer {$token}\1\1"));
+    }
+
+    /**
+     * @param string[] $arguments
+     */
+    private function signIn(#[\SensitiveParameter] string $command, #[\SensitiveParameter] array $arguments = []): void
+    {
         try {
-            $this->command('LOGIN', [$username, $password]);
+            $this->command($command, $arguments);
         } catch (MailException $e) {
             if (MailException::ANSWER !== $e->getMessage() || '' === $e->detail) {
                 throw $e;
@@ -212,6 +225,11 @@ final class ImapClient
         $answers = [];
         while (true) {
             $answer = $this->readAnswer();
+            if (str_starts_with($answer['line'], '+')) {
+                // Google explains here why it refuses a token, and waits for an empty line before it says "NO"
+                $this->write("\r\n");
+                continue;
+            }
             if (str_starts_with($answer['line'], $tag.' ')) {
                 if (1 !== preg_match('/^\S+ OK/i', $answer['line'])) {
                     throw new MailException(MailException::ANSWER, $this->host, trim((string) preg_replace('/^\S+ (NO|BAD) (\[[^\]]*\] )?/i', '', $answer['line'])));

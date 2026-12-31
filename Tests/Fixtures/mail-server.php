@@ -25,7 +25,10 @@ $uids = static function (string $folder) use ($root): array {
     return $uids;
 };
 
-$imap = static function (array &$client, string $line) use ($root, $uids): string {
+// The file "access" has the token that works now
+$isTokenRight = static fn (string $answer): bool => base64_decode($answer) === "user=sales@example.com\1auth=Bearer ".@file_get_contents("{$root}/access")."\1\1";
+
+$imap = static function (array &$client, string $line) use ($root, $uids, $isTokenRight): string {
     [$tag, $rest] = explode(' ', $line, 2) + [1 => ''];
     preg_match_all('/"((?:\\\\.|[^"\\\\])*)"/', $rest, $quoted);
     $quoted = array_map(stripslashes(...), $quoted[1]);
@@ -33,6 +36,20 @@ $imap = static function (array &$client, string $line) use ($root, $uids): strin
 
     if (str_starts_with($rest, 'LOGIN')) {
         return 'secret' === ($quoted[1] ?? '') ? "{$tag} OK Logged in\r\n" : "{$tag} NO [AUTHENTICATIONFAILED] Wrong password\r\n";
+    }
+    if (1 === preg_match('/^AUTHENTICATE XOAUTH2 (\S+)$/', $rest, $match)) {
+        if ($isTokenRight($match[1])) {
+            return "{$tag} OK Logged in\r\n";
+        }
+        $client['refused'] = $tag;
+
+        return '+ '.base64_encode('{"status":"400"}')."\r\n";
+    }
+    if (isset($client['refused'])) {
+        $tag = $client['refused'];
+        unset($client['refused']);
+
+        return '' === $line ? "{$tag} NO [AUTHENTICATIONFAILED] Invalid credentials\r\n" : "{$tag} BAD Expected an empty line\r\n";
     }
     if (str_starts_with($rest, 'LIST')) {
         return "* LIST (\\HasNoChildren) \"/\" INBOX\r\n* LIST (\\HasNoChildren \\Sent) \"/\" \"Sent\"\r\n{$tag} OK Done\r\n";
@@ -72,7 +89,7 @@ $imap = static function (array &$client, string $line) use ($root, $uids): strin
     return "{$tag} BAD Unknown command\r\n";
 };
 
-$smtp = static function (array &$client, string $line) use ($root, $uids): string {
+$smtp = static function (array &$client, string $line) use ($root, $uids, $isTokenRight): string {
     if (isset($client['data'])) {
         if ('.' !== $line) {
             $client['data'] .= (str_starts_with($line, '..') ? substr($line, 1) : $line)."\r\n";
@@ -90,8 +107,16 @@ $smtp = static function (array &$client, string $line) use ($root, $uids): strin
     [$command, $argument] = explode(' ', $line, 2) + [1 => ''];
     switch (strtoupper($command)) {
         case 'EHLO':
-            return "250-localhost\r\n250 AUTH PLAIN\r\n";
+            return "250-localhost\r\n250 AUTH PLAIN XOAUTH2\r\n";
         case 'AUTH':
+            if (str_starts_with($argument, 'XOAUTH2 ')) {
+                if (is_file("{$root}/smtp-off")) {
+                    return "535 5.7.139 Authentication unsuccessful, SmtpClientAuthentication is disabled for the Tenant.\r\n";
+                }
+
+                return $isTokenRight(substr($argument, 8)) ? "235 Welcome\r\n" : "535 Wrong token\r\n";
+            }
+
             return str_ends_with((string) base64_decode(substr($argument, 6)), "\0secret") ? "235 Welcome\r\n" : "535 Wrong password\r\n";
         case 'RCPT':
             if (str_contains($argument, 'refused@')) {

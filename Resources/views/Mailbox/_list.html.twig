@@ -30,7 +30,8 @@
                     </td>
                     <td>{{ item.email }}</td>
                     <td>
-                        {% if item.error %}<span class="text-danger">{{ item.error|trans({'%server%': item.imapHost, '%detail%': item.errorDetail}) }}</span>
+                        {% if item.needsSignIn %}<span class="text-danger">{{ 'mautomic_crm.mailbox.error.sign_in'|trans }}</span>
+                        {% elseif item.error %}<span class="text-danger">{{ item.error|trans({'%server%': item.imapHost, '%detail%': item.errorDetail}) }}</span>
                         {% elseif item.checkedAt %}{{ 'mautomic_crm.inbox.checked'|trans({'%date%': dateToText(item.checkedAt)}) }}
                         {% else %}{{ 'mautomic_crm.mailbox.state.new'|trans }}{% endif %}
                     </td>

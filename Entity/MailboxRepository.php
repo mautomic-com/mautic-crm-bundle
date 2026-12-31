@@ -88,4 +88,31 @@ class MailboxRepository extends CommonRepository
             ->getQuery()
             ->execute();
     }
+
+    /**
+     * Right away and alone, because the old token may not work any more. When somebody has signed in anew in the meantime,
+     * their token stays.
+     */
+    public function replaceToken(Mailbox $mailbox, string $token): void
+    {
+        $unitOfWork = $this->_em->getUnitOfWork();
+        $before     = $mailbox->getToken();
+        $isSaved    = $before === ($unitOfWork->getOriginalEntityData($mailbox)['token'] ?? null);
+        $mailbox->setToken($token);
+        if (!$isSaved) {
+            return;
+        }
+
+        $this->_em->createQueryBuilder()
+            ->update(Mailbox::class, 'mb')
+            ->set('mb.token', ':token')
+            ->where('mb.id = :id')
+            ->andWhere('mb.token = :before')
+            ->setParameter('token', $token)
+            ->setParameter('before', $before)
+            ->setParameter('id', $mailbox->getId())
+            ->getQuery()
+            ->execute();
+        $unitOfWork->setOriginalEntityProperty(spl_object_id($mailbox), 'token', $token);
+    }
 }

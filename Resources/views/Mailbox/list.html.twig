@@ -14,6 +14,9 @@
             {{ include('@MautomicCrm/Settings/_sidebar.html.twig', {'activeTab': 'mailboxes'}) }}
         </div>
         <div class="col-md-9 height-auto">
+            {% if permissions['mautomic_crm:settings:edit'] %}
+                <p class="pt-md"><a data-toggle="ajax" href="{{ path('mautic_mautomic_crm_mail_apps') }}"><i class="ri-key-2-line mr-xs" aria-hidden="true"></i>{{ 'mautomic_crm.mail_apps'|trans }}</a></p>
+            {% endif %}
             <div id="page-list-wrapper" class="{% if items|length > 0 or searchValue is not empty %}panel {% endif %}panel-default">
                 {{ include('@MauticCore/Helper/list_toolbar.html.twig', {
                     'searchValue': searchValue,

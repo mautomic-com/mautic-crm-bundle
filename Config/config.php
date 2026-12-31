@@ -233,6 +233,22 @@ return [
                 'path'       => '/mautomic-crm/settings/deal-fields/{objectAction}/{objectId}',
                 'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\DealFieldController::executeAction',
             ],
+            'mautic_mautomic_crm_mail_apps' => [
+                'path'       => '/mautomic-crm/settings/mailbox-apps',
+                'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\MailboxSignInController::appsAction',
+            ],
+            'mautic_mautomic_crm_mailbox_sign_in' => [
+                'path'         => '/mautomic-crm/settings/mailbox-sign-in/{objectId}',
+                'controller'   => 'MauticPlugin\MautomicCrmBundle\Controller\MailboxSignInController::startAction',
+                'method'       => 'POST',
+                'requirements' => ['objectId' => '\d+'],
+            ],
+            // People enter this address at Google and Microsoft, so it can't change
+            'mautic_mautomic_crm_mailbox_signed_in' => [
+                'path'       => '/mautomic-crm/mailbox-signed-in',
+                'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\MailboxSignInController::finishAction',
+                'method'     => 'GET',
+            ],
             'mautic_mautomic_crm_mailbox_index' => [
                 'path'       => '/mautomic-crm/settings/mailboxes/{page}',
                 'controller' => 'MauticPlugin\MautomicCrmBundle\Controller\MailboxController::indexAction',
