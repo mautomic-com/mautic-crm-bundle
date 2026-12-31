@@ -5,6 +5,9 @@ Versions follow the git tags, which Packagist reads as releases.
 
 ## Unreleased
 
+### Changed
+- All columns of the pipeline board are as tall as the tallest one, and a deal can be dropped anywhere in a column.
+
 ## [1.0.15-beta] - 2026-12-31
 
 ### Added

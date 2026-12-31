@@ -40,6 +40,13 @@ class PipelineBoardCest
         $I->waitForText($deal, 15, $this->column($from));
         $I->hideDebugToolbar();
 
+        // The empty column is as tall as the one with the deal, and takes deals down to its bottom
+        [$heights, $gaps] = $I->executeJS('const columns = Array.from(document.querySelectorAll(".board-column"));'
+            .'return [columns.map(c => c.offsetHeight), columns.map(c => Math.round(c.getBoundingClientRect().bottom - c.querySelector(".board-drop-zone").getBoundingClientRect().bottom))];');
+        $I->assertCount(2, $heights);
+        $I->assertSame($heights[0], $heights[1]);
+        $I->assertLessThanOrEqual(1, max($gaps));
+
         $this->drag(
             $I,
             $this->column($from)."//*[contains(@class, 'board-deal-card')]",
