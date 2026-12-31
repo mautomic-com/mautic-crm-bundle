@@ -209,6 +209,8 @@
           flex: 0 0 272px;
           min-width: 250px;
           max-width: 300px;
+          /* The header stays, the cards scroll */
+          max-height: 590px;
           display: flex;
           flex-direction: column;
           background: var(--layer-01, #f4f4f4);
@@ -243,7 +245,6 @@
           /* Fills the column, so a deal can be dropped anywhere in it */
           flex: 1 1 auto;
           min-height: 60px;
-          max-height: 520px;
           padding: 6px 8px 10px;
           overflow-y: auto;
           border: 2px dashed transparent;
