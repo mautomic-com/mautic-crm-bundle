@@ -19,6 +19,9 @@ final class DealImporter extends RecordImporter
 {
     private const FIELD_PREFIX = 'cf_';
 
+    /** Columns that only "Move from HubSpot" reads, and the type of stage they mean. */
+    private const CLOSED_IN_HUBSPOT = ['is_lost' => Stage::TYPE_LOST, 'is_won' => Stage::TYPE_WON];
+
     private DealModel $dealModel;
 
     private DealFieldRepository $dealFields;
@@ -53,17 +56,25 @@ final class DealImporter extends RecordImporter
         return 'deals';
     }
 
-    public function getFields(): array
+    public function getFields(bool $isHubSpot = false): array
     {
-        if (null !== $this->fields) {
-            return $this->fields;
-        }
+        $this->fields ??= $this->findFields();
 
+        return $isHubSpot ? $this->fields : array_diff_key($this->fields, self::CLOSED_IN_HUBSPOT);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function findFields(): array
+    {
         $names = [
             'external_id'   => 'mautomic_crm.import.field.external_id',
             'name'          => 'mautomic_crm.deal.name',
             'pipeline'      => 'mautomic_crm.deal.pipeline',
             'stage'         => 'mautomic_crm.deal.stage',
+            'is_won'        => 'mautomic_crm.import.field.is_won',
+            'is_lost'       => 'mautomic_crm.import.field.is_lost',
             'amount'        => 'mautomic_crm.deal.amount',
             'currency'      => 'mautomic_crm.deal.currency',
             'close_date'    => 'mautomic_crm.deal.close_date',
@@ -82,12 +93,12 @@ final class DealImporter extends RecordImporter
             'id'            => 'mautomic_crm.export.id',
         ];
 
-        $this->fields = array_map($this->translator->trans(...), $names);
+        $fields = array_map($this->translator->trans(...), $names);
         foreach ($this->getCustomFields() as $key => $field) {
-            $this->fields[$key] = (string) $field->getLabel();
+            $fields[$key] = (string) $field->getLabel();
         }
 
-        return $this->fields;
+        return $fields;
     }
 
     public function getRequiredFields(): array
@@ -101,6 +112,8 @@ final class DealImporter extends RecordImporter
             'external_id'   => ['record id', 'deal id', 'external id', 'hs object id', 'hubspot id'],
             'name'          => ['deal name', 'name', 'dealname', 'title', 'opportunity name'],
             'stage'         => ['deal stage', 'dealstage'],
+            'is_won'        => ['is closed won', 'hs is closed won'],
+            'is_lost'       => ['is closed lost', 'hs is closed lost'],
             'amount'        => ['value', 'deal amount', 'deal value'],
             'currency'      => ['deal currency code', 'currency code'],
             'close_date'    => ['close date', 'closedate'],
@@ -148,7 +161,7 @@ final class DealImporter extends RecordImporter
         }
 
         $isClosed = in_array($row->data['type'] ?? null, [Stage::TYPE_WON, Stage::TYPE_LOST], true);
-        if ($isClosed && null === $row->recordId && [] === $row->errors && null === ($row->data['closed_at'] ?? $row->data['closed_on'] ?? $row->data['stage_since'])) {
+        if ($isClosed && null === $row->recordId && [] === $row->errors && null === ($row->data['closed_at'] ?? $row->data['closed_on'] ?? $row->data['stage_since'] ?? ($row->isHubSpot ? $row->data['created'] : null))) {
             $row->warnings[] = $this->trans('warning.closed_today');
         }
 
@@ -291,9 +304,11 @@ final class DealImporter extends RecordImporter
         }
         $found ??= $this->records->findStage($pipeline, $stage, $options->pipeline);
         if ($found instanceof Stage) {
-            $row->data['stage'] = (int) $found->getId();
-            $row->data['type']  = $found->getType();
-            $row->isStageMissing = '' === $stage;
+            $closing             = '' === $stage ? $this->findClosingStage($row, $found) : null;
+            $row->isStageMissing = '' === $stage && null === $closing;
+            $found               = $closing ?? $found;
+            $row->data['stage']  = (int) $found->getId();
+            $row->data['type']   = $found->getType();
 
             return;
         }
@@ -306,6 +321,36 @@ final class DealImporter extends RecordImporter
 
         $row->choices['stage'] = ['name' => $name, 'id' => null];
         $row->errors[]         = $this->trans('error.stage', ['%name%' => $name]);
+    }
+
+    /**
+     * HubSpot can leave out the stage of a deal, and still say in other columns that it was won or lost.
+     *
+     * @param Stage $stage where the deal would go as an open one
+     *
+     * @return Stage|null the first won or lost stage of the same pipeline; null when the deal is open, or there is no such stage
+     */
+    private function findClosingStage(ImportRow $row, Stage $stage): ?Stage
+    {
+        if (!$row->isHubSpot) {
+            return null;
+        }
+
+        foreach (self::CLOSED_IN_HUBSPOT as $field => $type) {
+            if (!ValueParser::isYes($row->get($field))) {
+                continue;
+            }
+            if ($type === $stage->getType()) {
+                return $stage;
+            }
+            foreach ($stage->getPipeline()?->getStages() ?? [] as $candidate) {
+                if ($type === $candidate->getType()) {
+                    return $candidate;
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -373,6 +418,7 @@ final class DealImporter extends RecordImporter
 
     /**
      * A deal that is already won or lost was closed on its close date, or without one when it came to its stage, not today.
+     * When HubSpot knows neither, the day it was created is closer than today, but never replaces a day that is known here.
      */
     private function setClosing(Deal $deal, ImportRow $row): void
     {
@@ -384,6 +430,9 @@ final class DealImporter extends RecordImporter
         // The expected date is only a guess for deals this file closes, others know their day. In HubSpot it is the day of closing.
         $isClosedByFile = null === $deal->getClosedAt() || ($row->isHubSpot && isset($row->data['stage']));
         $closedAt       = $row->data['closed_at'] ?? ($isClosedByFile ? $row->data['closed_on'] ?? $row->data['stage_since'] ?? null : null);
+        if ($row->isHubSpot && null === $deal->getClosedAt()) {
+            $closedAt ??= $row->data['created'] ?? null;
+        }
         if ($closedAt instanceof \DateTime) {
             $deal->setClosedAt(min(clone $closedAt, new \DateTime()));
         }

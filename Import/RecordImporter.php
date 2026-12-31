@@ -33,9 +33,11 @@ abstract class RecordImporter implements ResetInterface
     abstract public function getType(): string;
 
     /**
+     * @param bool $isHubSpot with the fields that only a step of "Move from HubSpot" reads
+     *
      * @return array<string, string> field => name for people
      */
-    abstract public function getFields(): array;
+    abstract public function getFields(bool $isHubSpot = false): array;
 
     /**
      * Fields a file can't do without.
@@ -71,7 +73,7 @@ abstract class RecordImporter implements ResetInterface
      *
      * @return array<int, string> number of the column => field, each field once
      */
-    public function guessMapping(array $headers): array
+    public function guessMapping(array $headers, bool $isHubSpot = false): array
     {
         $columns = [];
         foreach ($headers as $column => $header) {
@@ -79,7 +81,7 @@ abstract class RecordImporter implements ResetInterface
         }
 
         $fields = [];
-        foreach ($this->getFields() as $field => $name) {
+        foreach ($this->getFields($isHubSpot) as $field => $name) {
             foreach ([$name, ...$this->getAliases()[$field] ?? []] as $alias) {
                 $fields[self::normalize($alias)] ??= $field;
             }

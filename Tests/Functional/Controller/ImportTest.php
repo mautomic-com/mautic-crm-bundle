@@ -265,7 +265,7 @@ class ImportTest extends MauticMysqlTestCase
     {
         $file = "Record ID,Deal Name,Pipeline,Deal Stage\n1,Nothing,,\n2,Only the pipeline,Sales,\n3,Both,Sales,Proposal";
         $page = $this->upload($file);
-        $this->assertSame('2 deals have no stage in the file. They will be open deals in the first stage of their pipeline.', trim($page->filter('#import-without-stage')->text()));
+        $this->assertSame('2 deals will be open in the first stage of their pipeline, because the file has no stage for them.', trim($page->filter('#import-without-stage')->text()));
         $this->assertCount(0, $page->filter('#import-row-warnings'));
         $this->import($page);
         $this->assertSame(['Lead', 'Lead', 'Proposal'], array_values(array_map(static fn (Deal $deal): ?string => $deal->getStage()?->getName(), $this->deals())));

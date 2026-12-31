@@ -6,7 +6,9 @@ namespace MauticPlugin\MautomicCrmBundle\Tests\Functional\Controller;
 
 use Mautic\CoreBundle\Test\MauticMysqlTestCase;
 use Mautic\LeadBundle\Entity\Lead;
+use MauticPlugin\MautomicCrmBundle\Entity\Deal;
 use MauticPlugin\MautomicCrmBundle\Entity\Note;
+use MauticPlugin\MautomicCrmBundle\Entity\Stage;
 use MauticPlugin\MautomicCrmBundle\Entity\Task;
 use MauticPlugin\MautomicCrmBundle\Tests\Functional\ImportTrait;
 use MauticPlugin\MautomicCrmBundle\Tests\Functional\RecordsTrait;
@@ -174,6 +176,105 @@ class HubSpotTest extends MauticMysqlTestCase
         }
     }
 
+    /**
+     * HubSpot can leave out the stage of a deal, and still say that it was won or lost.
+     */
+    public function testClosedDealsWithoutAStage(): void
+    {
+        $sales = $this->em->getRepository(Stage::class)->findOneBy(['name' => 'Lost'])?->getPipeline();
+        $this->createPipeline('Partners');
+        $this->em->flush();
+        $file = <<<'CSV'
+            Record ID,Deal Name,Pipeline,Deal Stage,Is Closed Won,Is closed lost,Close Date,Date entered current stage,Create Date
+            1,Lost,,,false,true,2025-03-10 12:00,2025-03-08 12:00,2025-02-01 12:00
+            2,Won,Partners,,true,false,2025-04-10 12:00,,2025-02-01 12:00
+            3,Lost without a close date,Partners,,false,true,,2025-03-08 12:00,2025-02-01 12:00
+            4,Only created,,,false,true,,,2025-02-01 12:00
+            5,Nobody knows when,,,true,false,,,
+            6,Open,,,false,false,,,2025-02-01 12:00
+            7,The stage wins,Sales,Proposal,false,true,,,2025-02-01 12:00
+            8,Lost in its stage,Sales,Lost,true,false,,,2025-02-01 12:00
+            CSV;
+        $form = $this->upload($file, 'deals', true)->filter('#import-options')->form();
+        $form['pipeline']->setValue((string) $sales->getId());
+        $page = $this->send($form, 'update');
+        $this->assertSame(['8', '0', '0'], $this->counts($page));
+        $this->assertSame('1 deal will be open in the first stage of its pipeline, because the file has no stage for it.', trim($page->filter('#import-without-stage')->text()));
+        $this->assertSame(["Row 6: The deal is closed, but the file doesn't say when. It will count as closed today."], $page->filter('#import-row-warnings li')->each(static fn (Crawler $row): string => $row->text()));
+        $this->import($page);
+
+        $this->assertSame([
+            'Lost'                      => ['Sales', 'Lost', '2025-03-10'],
+            'Won'                       => ['Partners', 'Won', '2025-04-10'],
+            'Lost without a close date' => ['Partners', 'Lost', '2025-03-08'],
+            'Only created'              => ['Sales', 'Lost', '2025-02-01'],
+            'Nobody knows when'         => ['Sales', 'Won', (new \DateTime())->format('Y-m-d')],
+            'Open'                      => ['Sales', 'Lead', null],
+            'The stage wins'            => ['Sales', 'Proposal', null],
+            'Lost in its stage'         => ['Sales', 'Lost', '2025-02-01'],
+        ], $this->places());
+    }
+
+    public function testClosedDealsWithoutAStageStayWhereTheyWereMoved(): void
+    {
+        $file = "Record ID,Deal Name,Deal Stage,Is closed lost,Create Date\n1,Back again,,true,2025-02-01 12:00\n2,Still lost,,true,2025-02-01 12:00\n3,Lost by name,Lost,true,2025-02-01 12:00";
+        $this->import($this->upload($file, 'deals', true));
+        $deals = $this->deals();
+        $deals['Back again']->setStage($this->em->getRepository(Stage::class)->findOneBy(['name' => 'Proposal']));
+        $deals['Still lost']->setClosedAt(new \DateTime('2025-06-01 12:00'));
+        $deals['Lost by name']->setClosedAt(new \DateTime('2025-06-01 12:00'));
+        array_map($this->em->persist(...), array_values($deals));
+        $this->em->flush();
+
+        $page = $this->upload($file, 'deals', true);
+        $this->assertCount(0, $page->filter('#import-without-stage'));
+        $this->assertSame(['0', '3', '0'], $this->counts($this->import($page)));
+        // The day of creating is only a guess, so it doesn't replace a day that is known
+        $this->assertSame([
+            'Back again'   => ['Sales', 'Proposal', null],
+            'Still lost'   => ['Sales', 'Lost', '2025-06-01'],
+            'Lost by name' => ['Sales', 'Lost', '2025-06-01'],
+        ], $this->places());
+    }
+
+    public function testClosedDealsOfAPipelineThatIsNotInMautic(): void
+    {
+        $partners = $this->createPipeline('Partners');
+        $this->em->flush();
+        $page = $this->upload("Record ID,Deal Name,Pipeline,Deal Stage,Is closed lost\n1,Lost,Old pipeline,,true\n2,Open,Old pipeline,,false", 'deals', true);
+        $this->assertSame(['0', '0', '2'], $this->counts($page));
+
+        // The chosen stage is for open deals, and tells the pipeline of the others
+        $form = $page->filter('#import-options')->form();
+        $form['stages[1][id]']->setValue((string) $this->stage($partners, 'Proposal')->getId());
+        $this->import($this->send($form, 'update'));
+        $this->assertSame(['Lost' => ['Partners', 'Lost'], 'Open' => ['Partners', 'Proposal']], array_map(static fn (array $place): array => array_slice($place, 0, 2), $this->places()));
+    }
+
+    public function testAPipelineWithoutALostStage(): void
+    {
+        $sales = $this->em->getRepository(Stage::class)->findOneBy(['name' => 'Lost'])?->getPipeline();
+        $this->em->remove($this->stage($sales, 'Lost'));
+        $this->em->flush();
+
+        // It has to be open then, and the preview says so
+        $page = $this->upload("Record ID,Deal Name,Deal Stage,Is closed lost\n1,Lost,,true", 'deals', true);
+        $this->assertCount(1, $page->filter('#import-without-stage'));
+        $this->import($page);
+        $this->assertSame(['Lost' => ['Sales', 'Lead', null]], $this->places());
+    }
+
+    public function testOtherFilesHaveNoColumnsOfHubSpot(): void
+    {
+        $file = "Record ID,Deal Name,Deal Stage,Is closed lost\n1,Shop,,true";
+        $this->assertCount(1, $this->upload($file, 'deals', true)->filter('#import-columns option[value=is_lost][selected]'));
+
+        $page = $this->upload($file);
+        $this->assertCount(0, $page->filter('option[value=is_lost]'));
+        $this->import($page);
+        $this->assertSame(['Shop' => ['Sales', 'Lead', null]], $this->places());
+    }
+
     public function testMissingContactsAreNamed(): void
     {
         $contact = new Lead();
@@ -219,6 +320,14 @@ class HubSpotTest extends MauticMysqlTestCase
         $this->client->request('GET', '/s/mautomic-crm/settings/hubspot');
 
         $this->assertSame(403, $this->client->getResponse()->getStatusCode());
+    }
+
+    /**
+     * @return array<string, array{string|null, string|null, string|null}> pipeline, stage and day of closing by the name of the deal
+     */
+    private function places(): array
+    {
+        return array_map(static fn (Deal $deal): array => [$deal->getPipeline()?->getName(), $deal->getStage()?->getName(), $deal->getClosedAt()?->format('Y-m-d')], $this->deals());
     }
 
     private function wizard(): Crawler

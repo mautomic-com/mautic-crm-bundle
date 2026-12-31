@@ -68,7 +68,7 @@ class ImportRunner
         $name   = $upload->getClientOriginalName();
         $upload->move($this->getFolder(), $stored);
 
-        $options = $options->with(['mapping' => $this->getImporter($type)->guessMapping($file->getHeaders())]);
+        $options = $options->with(['mapping' => $this->getImporter($type)->guessMapping($file->getHeaders(), $options->isHubSpot)]);
         $import  = new Import($type, mb_substr($name, -191), $stored, $total, $options, $user);
         $this->imports->saveEntity($import);
 

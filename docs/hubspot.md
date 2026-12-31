@@ -33,8 +33,10 @@ In Mautic click **Import a file** in step 1. Check the preview:
 - **Match stages** lists the stages that aren't in Mautic.
 - **Match users** lists the owners who aren't users of Mautic. HubSpot adds "(Deactivated User)" to the names of people who left;
   choose who gets their deals, or nobody. The choice is remembered for the next files.
-- Deals without a stage are counted above the options. They become open deals in the first stage of their pipeline, also when
-  they were closed long ago, so give them a stage in HubSpot first if there are many.
+- HubSpot can leave the stage of a deal empty. When **Is Closed Won** or **Is closed lost** says `true`, the deal goes to the
+  first won or lost stage of its pipeline, or of the pipeline chosen in the options when the file doesn't name one.
+- The other deals without a stage are counted above the options. They become open deals in the first stage of their pipeline.
+  So do closed ones when the pipeline has no won or lost stage; add it first.
 - People come to a deal only if the file has their email address. Otherwise the preview lists the names that are left out.
 - Look at one date and one amount, and choose whether 03/04/2027 is in March or April.
 - **Times in the file are in** the time zone of your HubSpot account. The files don't say which one it is. Yours is suggested;
@@ -42,8 +44,8 @@ In Mautic click **Import a file** in step 1. Check the preview:
 - Only the columns that go to Mautic are shown. The others are in **columns are left out**, and you can map them there.
 
 A won or lost deal gets its close date from HubSpot as the day it was closed, so your charts per month are right. Without a
-close date it is the day the deal came to its stage. **Date entered current stage** also tells how long an open deal has been
-waiting, so stuck deals are found right after the move.
+close date it is the day the deal came to its stage, and without that one the day it was created. **Date entered current stage**
+also tells how long an open deal has been waiting, so stuck deals are found right after the move.
 
 ## 2. People
 
@@ -85,8 +87,9 @@ A note without text, or with neither a deal nor a contact that is in Mautic, is 
 ## Import again
 
 Every step can be done again, for example with another time zone. HubSpot's data then replaces what is in Mautic, also the days
-on which deals were created and closed, and nothing is created twice. An empty cell doesn't delete anything. If your team already
-works in Mautic, their changes to the same fields are lost, so do it before they start.
+on which deals were created and closed, and nothing is created twice. An empty cell doesn't delete anything, and a deal whose
+stage is empty in the file stays in the stage it has in Mautic. If your team already works in Mautic, their changes to the same
+fields are lost, so do it before they start.
 
 ## Compare
 
